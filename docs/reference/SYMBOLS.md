@@ -10,17 +10,17 @@ Architecture.MD / DataModel.MD explain the why.
 Every achievement / Flamingo Challenge with the rule to win it, for the Console page's export (D45). Built from
 - name_and_rule:12 / csv_bytes:18
 
-### `app/backend/achievements.py` (1323 lines)
+### `app/backend/achievements.py` (1572 lines)
 Achievements (D17): 5-79 from the old ECRanked stat.js comments, thresholds from the rule text; 80+ are new
-- `WEAPONS`:17 / `ORDNANCES`:18 / `TACMODS`:19 / `SLOTS`:20 / `MEDAL_LEVELS`:23 / `MAPS`:24 / `UNRELEASED_WEAPONS`:25 / `GEAR_ICONS`:28 / `LATE_GEAR`:33 / `ONLY_SHARE`:37 / `USED_SHARE`:38 / `UNTOUCHABLE_GAME_S`:39 / `FULL_GAME_S`:40 / `WEEK_MIN_IN_BOUNDS_S`:41 / `WEEK_MIN_DAYS`:42 / `MIN_IN_BOUNDS_S`:43 / `LOADOUT_USED_S`:44 / `SEASON_MIN_GAMES`:45 / `SPEED_MIN_GAMES`:46 / `GEAR_VETERAN`:49 / `GEAR_DAY`:50 / `GEAR_WEEK`:51 / `WEEK_GEAR_FREE`:52 / `TIERS`:53 / **class Game**:57 [won:92, day:96, start_dt:100, week:104, _shares:108, _only:119, share:123, seconds_used:126, _used:132, used:135, loadouts_played:138, main_loadout:143] / **class Rule**:152 / `LEVELS`:175 / four_medals:178 / _levelled:184 / level_tier:196 / unlock_threshold:201 / _num:206 / `HARDER_TOP`:210 / _harder:213 / `ALL_TIME_RAISE`:227 / _all_time:230 / `PLATINUM_EASIER`:243 / _easier_platinum:246 / `VETERAN_HARDER`:255 / `VETERAN_TOP`:259 / _scaled:262 / _ladder:422 / _tiered:439 / clamp:444 / ratio:448 / _only:452 / _count:459 / **class _AvgValue**:463 [_value:472, first_reached:482] / _full:497 / _gearhead_run:506 / `PEW_PEW_MIN_S`:525 / `PEW_PEW_MAX_DEATHS`:526 / _pew_pew_proof:529 / _released_gear:552 / _loadouts_tried:559 / _loadouts_used:569 / loadouts_to_try:574 / `LOADOUT_RULE_ID`:585 / `RELEASED`:586 / _equipables_used:589 / _days_all_equipables:597 / _games_using:602 / _only_games:606 / _all_used:618 / _win_streak:623 / _day_streak:634 / _fewest_wins:644 / _least_used:649 / _least_used_equipable:653 / _v4:657 / _on_the_map:668 / _away_from_mates:672 / _untouchable:680 / _if_on_the_map:685 / _both_arms:690 / `ARM_SHARE`:695 / _arm_game:698 / _switch_hitter:705 / _capture:710 / _payload:714 / _pub:718 / _pct:722 / _week_average:726 / _build_rules:730 / `_NOTE_MAP_IDS`:993 / `_NOTE_MIN_IDS`:994 / `_NOTE_4V4_IDS`:995 / `_NOTE_ONLY_IDS`:996 / rule_notes:1007 / _rule_notes:1014 / _tuned:1036 / `RETIRED_IDS`:1057 / `_TAG`:1060 / plain_name:1063 / `RULES`:1067 / `MEGA_COMBAT`:1072 / `COLOUR_ART`:1077 / icon_file:1080 / tier:1091 / `WEEK`:1095 / `MONTH`:1096 / `ROLLING`:1097 / _rolling_weeks:1100 / _monotone:1119 / _week_key:1124 / _used_periods:1130 / _groups:1135 / _reached_gold:1151 / evaluate:1156 / `PERIOD_SECTIONS`:1192 / `SECTION_MIN_RULES`:1193 / section_of:1196 / achiever_facts:1203 / overall:1224 / mega_combat_games:1228 / in_window:1234 / unlock_dates:1240 / medal_times:1273
+- `WEAPONS`:17 / `ORDNANCES`:18 / `TACMODS`:19 / `SLOTS`:20 / `MEDAL_LEVELS`:23 / `MAPS`:24 / `UNRELEASED_WEAPONS`:25 / `GEAR_ICONS`:28 / `LATE_GEAR`:33 / `ONLY_SHARE`:37 / `USED_SHARE`:38 / `MIN_PER_TEAM`:39 / `UNTOUCHABLE_GAME_S`:41 / `FULL_GAME_S`:42 / `WEEK_MIN_IN_BOUNDS_S`:43 / `WEEK_MIN_DAYS`:44 / `MIN_IN_BOUNDS_S`:45 / `LOADOUT_USED_S`:46 / `SEASON_MIN_GAMES`:47 / `SPEED_MIN_GAMES`:52 / `GAME_MIN_IN_BOUNDS_S`:53 / `GEAR_VETERAN`:58 / `GEAR_DAY`:59 / `GEAR_WEEK`:60 / `WEEK_GEAR_FREE`:61 / `TIERS`:62 / **class Game**:66 [won:101, day:105, start_dt:109, week:113, _shares:117, _only:128, share:132, seconds_used:135, _used:141, used:144, loadouts_played:147, main_loadout:152] / **class Rule**:161 / `LEVELS`:184 / four_medals:187 / _levelled:193 / level_tier:205 / unlock_threshold:210 / _num:215 / `HARDER_TOP`:219 / _harder:222 / `ALL_TIME_RAISE`:236 / _all_time:239 / `PLATINUM_EASIER`:252 / _easier_platinum:255 / `VETERAN_HARDER`:264 / `VETERAN_TOP`:268 / _scaled:271 / _ladder:450 / _tiered:467 / clamp:472 / ratio:476 / _only:480 / _count:487 / **class _AvgValue**:491 [counts:502, _value:506, first_reached:518] / **class _BestRunAvg**:536 [_windows:544, first_reached:566] / _full:570 / _gearhead_run:579 / `PEW_PEW_MIN_S`:598 / `PEW_PEW_MAX_DEATHS`:599 / _pew_pew_proof:602 / _released_gear:625 / _loadouts_tried:632 / _loadouts_used:642 / loadout_hints:647 / loadouts_to_try:663 / `LOADOUT_RULE_ID`:674 / `RELEASED`:675 / _equipables_used:678 / `ALL_GEAR`:686 / `VERSATILE_ITEMS`:687 / _days_all_equipables:690 / _games_using:702 / _only_games:706 / _all_used:718 / _win_streak:723 / _day_streak:734 / _fewest_wins:744 / _least_used:749 / _least_used_equipable:753 / _v4:757 / _on_the_map:769 / _away_from_mates:773 / _untouchable:781 / _if_on_the_map:786 / _both_arms:791 / `ARM_SHARE`:796 / _arm_game:799 / _switch_hitter:806 / _capture:811 / _capture_minutes:815 / _contested_minutes:820 / _payload:825 / _pub:829 / _pct:833 / _week_average:837 / _build_rules:841 / `_NOTE_MAP_IDS`:1134 / `_NOTE_MIN_IDS`:1135 / `FULL_LOBBY_RULE_ID`:1136 / `_NOTE_ONLY_IDS`:1137 / rule_notes:1151 / _rule_notes:1158 / _tuned:1182 / `RETIRED_IDS`:1206 / `_TAG`:1209 / plain_name:1212 / `RULES`:1216 / `WEEK_SPREAD_EXEMPT`:1226 / _days_adding:1229 / spread_week:1238 / `RULES`:1261 / `MEGA_COMBAT`:1266 / `COLOUR_ART`:1271 / icon_file:1274 / tier:1285 / `WEEK`:1289 / `MONTH`:1290 / `DAY`:1291 / `ROLLING`:1292 / _rolling_weeks:1295 / _monotone:1314 / _week_key:1319 / _used_periods:1325 / _groups:1330 / _reached_gold:1348 / `LEAST_USED_ITEMS`:1356 / per_item:1364 / requirements:1370 / evaluate:1398 / `PERIOD_SECTIONS`:1440 / `SECTION_MIN_RULES`:1441 / section_of:1444 / achiever_facts:1451 / overall:1472 / mega_combat_games:1476 / in_window:1482 / unlock_dates:1489 / medal_times:1522
 
-### `app/backend/admin_actions.py` (530 lines)
+### `app/backend/admin_actions.py` (598 lines)
 Everything that changes data. The website is read-only (user, 2026-10-30): these run from the admin console
-- `REPAIRABLE`:17 / `AGGRESSIVE_REPAIRABLE`:19 / `WINDOW_KEYS`:20 / `MEGA_WINDOW_KEYS`:21 / `SITE_PERMISSIONS`:26 / `CLOUD_PERMISSIONS`:27 / `PERMISSIONS`:29 / `ROLE_KEYS`:30 / `ROLE_LABELS`:36 / **class AdminError**:43 / hidden_failure:49 / unrepairable:54 / prioritise:67 / _replay:73 / reprocess:82 / _request_repair:91 / repair:96 / repairable_failures:109 / repair_all_failed:117 / repair_aggressive:126 / _request_aggressive:140 / aggressive_failures:147 / repair_aggressive_all_failed:156 / reprocess_all:165 / queue_missing:173 / scan:191 / missing_replays:202 / forget_missing:213 / hide_unrepairable:230 / unhide:239 / merge_players:254 / unmerge_player:275 / challenge_window:287 / mega_window_own:292 / mega_window:298 / discord_roles:305 / _role_id:311 / add_discord_role:318 / remove_discord_role:326 / _save_discord_roles:333 / `VISIBILITY_KEY`:339 / `VISIBILITY`:340 / achievements_visibility:347 / set_achievements_visibility:352 / `MEGA_VISIBILITY_KEY`:360 / mega_visibility:363 / set_mega_visibility:370 / mega_visible:378 / achievements_started:390 / achievements_started_for:396 / achievements_launched:401 / previews_can_see:408 / achievements_counting:413 / set_challenge_window:418 / set_mega_window:435 / `HIDDEN_STATS_KEY`:455 / `STAT_GROUPS`:458 / hidden_stats:464 / set_stats_hidden:469 / _players_key:478 / hidden_players:482 / set_player_stats_hidden:488 / `LOG_OUTPUT_MAX`:508 / log_command:511 / command_log:521
+- `REPAIRABLE`:17 / `AGGRESSIVE_REPAIRABLE`:19 / `WINDOW_KEYS`:20 / `MEGA_WINDOW_KEYS`:21 / `SITE_PERMISSIONS`:26 / `CLOUD_PERMISSIONS`:27 / `PERMISSIONS`:29 / `ROLE_KEYS`:30 / `ROLE_LABELS`:36 / **class AdminError**:43 / hidden_failure:49 / unrepairable:54 / prioritise:67 / _replay:73 / reprocess:82 / _request_repair:91 / repair:96 / repairable_failures:109 / repair_all_failed:117 / repair_aggressive:126 / _request_aggressive:140 / aggressive_failures:147 / repair_aggressive_all_failed:156 / reprocess_all:165 / queue_missing:173 / scan:191 / missing_replays:202 / forget_missing:213 / hide_unrepairable:230 / unhide:239 / newest_seen:254 / group_main:261 / merge_players:267 / _move_pins:298 / _move_hidden:308 / unmerge_player:321 / challenge_window:333 / mega_window_own:338 / parse_start:344 / parse_end:357 / has_started:364 / window_active:369 / mega_window:375 / discord_roles:382 / _role_id:388 / add_discord_role:395 / remove_discord_role:403 / _save_discord_roles:410 / `VISIBILITY_KEY`:416 / `VISIBILITY`:417 / achievements_visibility:424 / set_achievements_visibility:429 / `MEGA_VISIBILITY_KEY`:437 / mega_visibility:440 / set_mega_visibility:447 / mega_visible:455 / achievements_started:466 / achievements_started_for:471 / achievements_launched:476 / previews_can_see:483 / achievements_counting:488 / set_challenge_window:493 / set_mega_window:505 / `HIDDEN_STATS_KEY`:520 / `STAT_GROUPS`:523 / hidden_stats:529 / set_stats_hidden:534 / _players_key:543 / hidden_players:547 / set_player_stats_hidden:553 / `LOG_OUTPUT_MAX`:573 / log_command:576 / command_log:589
 
-### `app/backend/aliases.py` (150 lines)
+### `app/backend/aliases.py` (151 lines)
 Player merges (D34): an admin declares that alias user ids belong to a main user id.
-- alias_map:18 / ids_of:23 / _replays_of:29 / _requeue:36 / **class MergeResult**:42 / merge:47 / _group_by_pid:103 / _chunks:110 / _keep_first_seen:115 / _touch_main_player:125 / _requeue_list:134 / unmerge:140
+- alias_map:18 / ids_of:23 / _replays_of:29 / _requeue:36 / **class MergeResult**:42 / merge:48 / _group_by_pid:104 / _chunks:111 / _keep_first_seen:116 / _touch_main_player:126 / _requeue_list:135 / unmerge:141
 
 ### `app/backend/antivirus.py` (463 lines)
 Virus / malware scanning of Open Cloud uploads (user, 2026-11-10: ClamAV on upload, files held until scanned).
@@ -28,21 +28,21 @@ Virus / malware scanning of Open Cloud uploads (user, 2026-11-10: ClamAV on uplo
 
 ### `app/backend/api/__init__.py` (1 lines)
 
-### `app/backend/api/achievements.py` (584 lines)
+### `app/backend/api/achievements.py` (675 lines)
 Achievements / Flamingo Challenges per player, rarity, recent unlocks, the achievement ranking, and the
-- `RARITY_MIN_GAMES`:37 / `RECENT_DAYS`:38 / _window_info:43 / visible:52 / require_launched:59 / counted_window:65 / get_challenges:73 / `REVEALED_IDS`:89 / _peek:92 / `PEEK`:109 / `FINGERPRINT_MASK`:114 / _stable_hash:117 / _games:123 / player_achievements:178 / `OFFLOAD_MIN_GAMES`:190 / _player_achievements:193 / _player_result:209 / `REUSE_WHILE_IMPORTING_S`:237 / `FIRST_WAIT_S`:238 / _cache_file:249 / _code_signature:258 / _signature:268 / _load_results:277 / _save_results:288 / _collector_paused:308 / _compute:326 / offload:340 / stop_offload:345 / _ranking_job:349 / _player_job:354 / _elsewhere:358 / _compute_ranking:372 / _recent:404 / _store:431 / _refresh_in_background:442 / ranking_state:458 / _key:469 / warm:476 / _everyone:484 / _ready_or_start:517 / achievement_ranking:527 / achievement_progress:531 / list_achievements:537 / _rarity:551 / _catalogue:561 / recent_unlocks:575
+- `RARITY_MIN_GAMES`:38 / `RECENT_DAYS`:39 / _window_info:44 / visible:52 / require_launched:59 / counted_window:65 / get_challenges:73 / `REVEALED_IDS`:92 / _peek:95 / `PEEK`:112 / `FINGERPRINT_MASK`:117 / _stable_hash:120 / _games:126 / player_achievements:183 / player_stamp:208 / _player_job_spec:236 / **class _NoRequest**:243 / prebuild_player:250 / `OFFLOAD_MIN_GAMES`:259 / _player_achievements:262 / _player_result:278 / `REUSE_WHILE_IMPORTING_S`:306 / `FIRST_WAIT_S`:307 / _cache_file:318 / _code_signature:327 / _signature:337 / _load_results:346 / _save_results:357 / _collector_paused:377 / _compute:395 / offload:409 / stop_offload:414 / _ranking_job:418 / _player_job:423 / _elsewhere:427 / _compute_ranking:441 / _recent:473 / _store:500 / _refresh_in_background:511 / ranking_state:527 / _key:538 / warm:545 / _everyone:553 / _ready_or_start:586 / `LEAGUE_REFRESH_S`:596 / _counted:600 / achievement_ranking:617 / achievement_progress:621 / list_achievements:628 / _rarity:642 / _catalogue:652 / recent_unlocks:666
 
 ### `app/backend/api/admin.py` (75 lines)
 Staff endpoints under /api/admin: the Status page (admins and console users) and achievement icons (D43, changed
 - require_icon_editor:16 / status:23 / icon_choices:32 / **class IconChoice**:38 / set_icon:43 / upload_icon:54
 
-### `app/backend/api/arena.py` (283 lines)
+### `app/backend/api/arena.py` (329 lines)
 Mega Prizes tab data (Preview role only; Arena counting is separate from Combat, see arena.py).
-- `TARGET`:21 / `SEARCH_LIMIT`:22 / `CLOSEST`:23 / `IMAGES`:24 / `IMAGE_DIR`:25 / _require_preview:28 / visible:37 / image:45 / `MEGA_CACHE_S`:57 / `_MEGA_LOCK`:58 / _remember:61 / _cached_totals:80 / progress:86 / _progress:93 / _replay_history:123 / combat_totals:158 / `TOP`:190 / _moves:193 / top_combat:206 / top_arena:215 / _closest_combat:225 / _combat_winners:231 / _period:236 / player:243 / search:266
+- `TARGET`:23 / `ARENA_FIRST_DAY`:26 / `SEARCH_LIMIT`:27 / `CLOSEST`:28 / `IMAGES`:29 / `IMAGE_DIR`:30 / _require_preview:33 / visible:42 / image:50 / `MEGA_CACHE_S`:62 / `_MEGA_LOCK`:63 / _remember:66 / _cached_totals:85 / _cached_arena:90 / _bounds:95 / arena_totals:104 / progress:138 / _progress:145 / _replay_history:172 / combat_totals:207 / `TOP`:236 / _moves:239 / top_combat:252 / top_arena:261 / _closest_combat:270 / _combat_winners:276 / _period:281 / player:287 / search:314
 
-### `app/backend/api/auth.py` (118 lines)
+### `app/backend/api/auth.py` (121 lines)
 Discord login for achievement previews (D41). Only GET requests: the website stays read-only (D38).
-- _safe_next:20 / _settings:27 / me:35 / login:53 / _why:67 / _exchange_failure:72 / callback:85 / logout:113
+- _safe_next:20 / _settings:27 / me:35 / login:56 / _why:70 / _exchange_failure:75 / callback:88 / logout:116
 
 ### `app/backend/api/avatars.py` (101 lines)
 Small Discord pictures for the name lists (user, 2026-11-06): Players, Leaderboard, Achievements.
@@ -56,9 +56,9 @@ Open Cloud endpoints (cloud.py): Discord login + the Cloud view / Cloud edit per
 Combat stats endpoints (user, 2026-11-04): the game's own counters and the event-log numbers from the recorder's match
 - `PERIOD_PATTERN`:26 / `USER_PATH`:27 / `SESSION_PATH`:28 / `RECENT_MATCHES`:29 / `MIN_GAMES_DEFAULT`:30 / award_info:52 / _list:57 / `UNKNOWN_WEAPON`:65 / weapon_code:68 / weapon_name:79 / _weapons:93 / _main_user:101 / _where:106 / _json:115 / _rates:123 / `STAMP_TTL_S`:136 / combat_stamp:140 / _kept:153 / summary:159 / _summary:163 / stat_options:172 / award_options:177 / player:183 / _player:188 / leaderboard:258 / _leaderboard:266 / matches:315 / _matches:321 / match:339 / _match:343
 
-### `app/backend/api/console.py` (281 lines)
+### `app/backend/api/console.py` (293 lines)
 Console page (D45): admin.bat on the website, for Discord members with a role from ECHOVR_DISCORD_PREVIEW_ROLES.
-- **class Args**:34 / _required:55 / `COMMANDS`:61 / `WEB_WORDING`:97 / `SERVER_LINE`:107 / `OPTION`:108 / for_the_page:111 / require_console:118 / achievements:130 / merge_suggestions:140 / _log_row:147 / overview:153 / _discord_link:181 / players:192 / command_log:224 / achievements_csv:233 / mega_prize_winners:240 / mega_prize_winners_csv:248 / run:257
+- **class Args**:34 / _required:57 / `COMMANDS`:63 / `ADMIN_ONLY`:99 / `WEB_WORDING`:104 / `SERVER_LINE`:114 / `OPTION`:115 / for_the_page:118 / require_console:125 / achievements:137 / merge_suggestions:147 / _log_row:154 / overview:160 / _discord_link:188 / players:199 / command_log:231 / achievements_csv:240 / mega_prize_winners:247 / mega_prize_winners_csv:255 / run:264
 
 ### `app/backend/api/derived.py` (73 lines)
 Stored counts -> display stats (DataModel.MD "Derived"). Shared by match and player endpoints.
@@ -71,27 +71,35 @@ File-download responses for exports (CSV / JSON). Built in memory: exports are s
 ### `app/backend/api/imports.py` (121 lines)
 - `STATUSES`:16 / `RATE_WINDOW_MIN`:17 / _stage:20 / import_status:25 / _minutes:113
 
-### `app/backend/api/leaderboard.py` (458 lines)
+### `app/backend/api/leaderboard.py` (460 lines)
 Leaderboard (D15): the profile aggregates grouped by player, ranked by one stat.
-- `WIN_LOSS_STATS`:22 / `STATS`:24 / `GAMES_OF`:48 / `GROUPS`:51 / `HINTS`:62 / _aggregate:73 / _where:108 / _aggregate_rows:134 / _summary:142 / _values:153 / _rank:178 / `SORTS`:184 / _resort:187 / list_stats:204 / leaderboard:222 / _leaderboard:258 / _by_complete:308 / achievers:323 / list_gear:339 / `OVERVIEW_TOP`:346 / overview:350 / _overview:364 / `RECORDS_TOP`:390 / `RECORD_SCAN`:391 / `_METRES`:392 / `_IN_BOUNDS_S`:393 / `RECORDS`:395 / `_DIGITS`:406 / records:410 / _records:422
+- `WIN_LOSS_STATS`:23 / `STATS`:25 / `GAMES_OF`:49 / `GROUPS`:52 / `HINTS`:63 / _aggregate:74 / _where:109 / _aggregate_rows:135 / _summary:143 / _values:154 / _rank:179 / `SORTS`:185 / _resort:188 / list_stats:205 / leaderboard:223 / _leaderboard:259 / _by_complete:309 / achievers:324 / list_gear:341 / `OVERVIEW_TOP`:348 / overview:352 / _overview:366 / `RECORDS_TOP`:392 / `RECORD_SCAN`:393 / `_METRES`:394 / `_IN_BOUNDS_S`:395 / `RECORDS`:397 / `_DIGITS`:408 / records:412 / _records:424
 
 ### `app/backend/api/matches.py` (719 lines)
 - player_counts:34 / list_matches:42 / `CLOSE_LEFT_S`:64 / `STOMP_LEFT_S`:65 / `CLOSENESS`:69 / `FULL_LOBBY`:78 / _filtered:81 / _list_matches:112 / match_cards:122 / matches_summary:151 / _summary:168 / `MAX_THUMBNAILS`:188 / get_thumbnails:193 / _thumbnails:202 / _thumbnail:213 / _thumbnail_for:222 / player_row:228 / get_match:261 / match_detail:265 / story:316 / repair_note:333 / get_events:346 / _event_data:365 / _match_or_404:373 / _tracks:380 / get_timeline:388 / _timeline:393 / `MATCH_HEATMAP_MODES`:402 / get_match_heatmap:406 / _match_heatmap:420 / get_match_heatmap3d:443 / _match_heatmap3d:455 / `EXPORT_COLUMNS`:480 / export_rows:487 / export_match:500 / get_playback:510 / _playback:516 / `PLAYBACK_EVENTS`:552 / `MAPS_3D`:554 / `PAYLOAD_MODEL_MAPS`:555 / `BUILD_WAIT_S`:556 / `MAX_BUILD_WAITERS`:557 / `FAILED_TTL_S`:558 / _recently_failed:565 / _remember_failure:570 / _tracks3d:579 / get_playback3d:641 / _playback3d:648 / _map_objects:675 / _gear_names:692 / _speeds:696 / _loadout_runs:709
 
-### `app/backend/api/overview.py` (531 lines)
+### `app/backend/api/overview.py` (534 lines)
 Home dashboard, archive activity and global search.
-- overview:24 / _overview:30 / `WEEK_TOP`:77 / `RETURN_DAYS`:78 / _newcomers:81 / _came_back:98 / `TREND_DAYS`:113 / _trend:116 / `LATEST_MATCHES`:145 / _latest_matches:148 / latest_matches:155 / processing:164 / last_match:172 / map_heat_cards:181 / _map_heat:213 / `LIVE_HEADERS`:227 / live:231 / _last_ended:239 / activity:247 / `DAY_WINDOW`:254 / _activity:257 / search:289 / _search:295 / _top_gear:316 / `TEAM_WIN_KEYS`:345 / _player_totals:348 / `FASTEST_TOP`:361 / `FASTEST_SCAN`:362 / _fastest_players:365 / _global_stats:383 / `RANGES`:440 / players_seen:444 / _players_seen:452 / warm:490 / _warm_pages:504
+- overview:24 / _overview:30 / `WEEK_TOP`:77 / `RETURN_DAYS`:78 / _newcomers:81 / _came_back:98 / `TREND_DAYS`:113 / _trend:116 / `LATEST_MATCHES`:145 / _latest_matches:148 / latest_matches:155 / processing:164 / last_match:175 / map_heat_cards:184 / _map_heat:216 / `LIVE_HEADERS`:230 / live:234 / _last_ended:242 / activity:250 / `DAY_WINDOW`:257 / _activity:260 / search:292 / _search:298 / _top_gear:319 / `TEAM_WIN_KEYS`:348 / _player_totals:351 / `FASTEST_TOP`:364 / `FASTEST_SCAN`:365 / _fastest_players:368 / _global_stats:386 / `RANGES`:443 / players_seen:447 / _players_seen:455 / warm:493 / _warm_pages:507
 
 ### `app/backend/api/permissions.py` (104 lines)
 Permissions page (user, 2026-10-30): console users give or take away Admin (the Status page), the Console and the Preview,
 - _server_roles:24 / fixed_ids:34 / state:39 / permissions:59 / **class Change**:64 / apply:71 / change:98
 
-### `app/backend/api/players.py` (564 lines)
-- `RECENT_MATCHES`:26 / games_of:29 / search_players:36 / _search_players:46 / _filters:72 / _profile:81 / _top_speed_match:148 / _site_averages:161 / compare_players:191 / _compare_players:197 / get_player:224 / _get_player:235 / `HEATMAP_MODES`:298 / `ALL_MATCHES`:299 / `HEATMAP_STAMP`:300 / heatmap_stamp:306 / _heatmap_job:331 / _heatmap3d_job:343 / **class _NoRequest**:358 / prebuild_heatmaps:365 / _player_heatmap:375 / get_player_heatmap:408 / `HEATMAP3D_MODES`:422 / _player_heatmap3d:425 / get_player_heatmap3d:445 / get_trends:458 / _get_trends:463 / `COMPANION_WINDOWS`:500 / _mine:504 / _together:514 / get_companions:526 / _get_companions:534
+### `app/backend/api/pins.py` (95 lines)
+Pinned challenges (user, 2026-11-27): a player pins up to MAX_PINS challenges to work on; every visitor of their page
+- `MAX_PINS`:21 / owner_of:24 / pinned:34 / drop_completed:39 / _answer:53 / get_pins:60 / **class PinEdit**:67 / edit_pins:73
 
-### `app/backend/api/profiles.py` (335 lines)
+### `app/backend/api/players.py` (575 lines)
+- `RECENT_MATCHES`:26 / games_of:29 / search_players:36 / _search_players:46 / _filters:72 / _profile:81 / _top_speed_match:148 / _site_averages:161 / compare_players:191 / _compare_players:197 / get_player:224 / _get_player:235 / `HEATMAP_MODES`:298 / `ALL_MATCHES`:299 / `HEATMAP_STAMP`:300 / heatmap_stamp:306 / _heatmap_job:331 / _heatmap3d_job:343 / **class _NoRequest**:358 / prebuild_heatmaps:365 / _player_heatmap:375 / get_player_heatmap:408 / `HEATMAP3D_MODES`:422 / _player_heatmap3d:425 / get_player_heatmap3d:445 / get_trends:458 / _get_trends:463 / `COMPANION_WINDOWS`:500 / _mine:504 / _together:514 / player_bio:526 / get_companions:537 / _get_companions:545
+
+### `app/backend/api/profiles.py` (448 lines)
 Player profiles linked to Discord (user, 2026-11-02).
-- `BIO_MAX`:28 / `BIO_MAX_LINES`:29 / _now:32 / clean_bio:36 / _name_match_avatar:52 / _seen_avatar:64 / _id_avatar:77 / _account:90 / _public:98 / my_profile:115 / edit_my_profile:128 / get_profile:136 / _known_discord:160 / _own_account:166 / _discord_public:171 / get_discord_profile:185 / edit_discord_profile:196 / **class ProfileEdit**:221 / edit_profile:227 / _require_bot:256 / _discord_id:265 / _link_info:272 / **class Link**:280 / bot_link:286 / **class Unlink**:301 / bot_unlink:307 / bot_lookup:323
+- `BIO_MAX`:30 / `BIO_MAX_LINES`:31 / _now:34 / clean_bio:38 / _name_match_avatar:54 / _seen_avatar:66 / _id_avatar:79 / _account:92 / _public:101 / my_profile:122 / edit_my_profile:135 / get_profile:143 / profile_answer:148 / _known_discord:172 / _own_account:178 / _discord_public:183 / get_discord_profile:200 / edit_discord_profile:211 / **class ProfileEdit**:239 / _check_place:249 / _apply_place:258 / `DETECT_EVERY_S`:278 / _seen_place:283 / _store_place:294 / detect_place:310 / _detect_now:330 / edit_profile:337 / _require_bot:369 / _discord_id:378 / _link_info:385 / **class Link**:393 / bot_link:399 / **class Unlink**:414 / bot_unlink:420 / bot_lookup:436
+
+### `app/backend/api/public.py` (100 lines)
+Public player-stats API, v1 (user, 2026-11-27): for people and bots an admin gave a key (Console > API keys,
+- `STATS`:21 / `PLAYER`:24 / `LISTED`:25 / _refuse:28 / _presented:32 / _check:39 / find_players:57 / player_stats:68 / openapi:82
 
 ### `app/backend/api/remote_worker.py` (148 lines)
 The remote PC's side of "Process replays on another PC" (remote.py): claim queued replays, send results, give back what
@@ -101,17 +109,21 @@ The remote PC's side of "Process replays on another PC" (remote.py): claim queue
 Replays found in the share (D25). Read-only: files are added by the scanner; reprocess / repair are in the
 - **class ReplayOut**:18 [_parse_warnings:39] / **class ReplayPage**:43 / _get:48 / _with_match_ids:55 / list_replays:63 / get_replay:79
 
-### `app/backend/arena.py` (278 lines)
+### `app/backend/api_keys.py` (134 lines)
+Keys for the public player-stats API (/api/v1, api/public.py; user, 2026-11-27: "open up an API for player stats",
+- `ROW`:22 / `PREFIX`:23 / `NAME_MAX`:24 / `MEMORY_S`:25 / `TOUCH_EVERY_S`:26 / `KEY`:28 / _hash:36 / redact:40 / _load:45 / create:56 / listing:73 / revoke:79 / forget:94 / find:98 / touch:113 / wait_for:131
+
+### `app/backend/arena.py` (279 lines)
 Public Echo Arena matches per player, counted from the live Nakama match list (user, 2026-11-04). Completely
-- `URL`:21 / `MIN_PRESENT_S`:22 / `MIN_TEAM`:23 / `MIN_SEEN`:24 / `TIMEOUT_S`:25 / `MAX_BYTES`:26 / `MAX_BACKOFF_S`:27 / `KEEP_COUNTED_S`:28 / `PRUNE_EVERY_S`:29 / `ACCOUNT_REFRESH_S`:30 / `WINDOW_CHECK_S`:31 / `NON_PLAYER_TEAMS`:32 / `STATUS_OK_POLLS`:33 / _stamp:37 / is_public_arena:42 / is_public_combat:47 / **class _Kind**:52 / **class Tracker**:70 [start:86, stop:90, _fetch:94, _run:101, _in_period:113, poll:123, _collect_accounts:135, _link:166, _poll_kind:170, status:220, _purge:241, _save:252]
+- `URL`:25 / `MIN_PRESENT_S`:26 / `MIN_TEAM`:27 / `COMBAT_MIN_TEAM`:28 / `MIN_SEEN`:29 / `TIMEOUT_S`:30 / `MAX_BYTES`:31 / `MAX_BACKOFF_S`:32 / `DEDUPE_S`:33 / `TRIM_EVERY_S`:34 / `ACCOUNT_REFRESH_S`:35 / `WINDOW_CHECK_S`:36 / `NON_PLAYER_TEAMS`:37 / `STATUS_OK_POLLS`:38 / _stamp:42 / is_public_arena:47 / is_public_combat:52 / **class _Kind**:57 / **class Tracker**:75 [start:91, stop:95, _fetch:99, _run:106, _in_period:118, poll:127, _collect_accounts:136, _link:167, _poll_kind:171, status:226, _purge:247, _save:258]
 
 ### `app/backend/auth.py` (558 lines)
 Discord login, only for previewing achievements before their launch date (D41). Login = OAuth2 "identify" (who
 - `API`:23 / `AUTHORIZE_URL`:24 / `SESSION_COOKIE`:25 / `STATE_COOKIE`:26 / `ADMIN_HINT_COOKIE`:29 / `SESSION_DAYS`:30 / `STATE_S`:31 / `ROLE_CHECK_S`:32 / `ROLE_RETRY_S`:33 / `DISCORD_PER_S`:43 / `DISCORD_BURST`:44 / `DISCORD_WAIT_S`:45 / `DISCORD_PAUSE_MAX_S`:46 / `INVALID_WINDOW_S`:47 / `INVALID_MAX`:48 / **class DiscordPaused**:51 / **class DiscordLimiter**:56 [reset:61, acquire:66, record:84] / _send:112 / http_client:120 / enabled:125 / is_discord_id:131 / _bot_get:137 / `SERVER_ROLES_S`:142 / server_roles:146 / check_fixed_ids:160 / remembered_name:193 / user_name:198 / user_names:215 / `AVATAR_CHECK_S`:227 / `AVATAR_MAX_PER_MIN`:228 / `AVATAR_FILE`:229 / `AVATAR_KEEP_S`:230 / _avatar_budget:238 / _avatar_path:250 / _load_avatars:254 / _save_avatars:275 / avatar_url:295 / redirect_uri:351 / secure_cookies:355 / _key:361 / _b64:370 / _unb64:374 / sign:378 / unsign:383 / authorize_url:399 / user_from_code:406 / forget_roles:428 / _ask_roles:434 / member_roles:455 / viewer:484 / allowed:498 / _has:523 / has_preview:535 / is_admin:540 / has_console:545 / cloud_access:551
 
-### `app/backend/cache.py` (442 lines)
+### `app/backend/cache.py` (486 lines)
 Caches for answers built from the archive: home page, leaderboard, profiles, heatmaps, match views (D53). Keyed on
-- `STAMP_TTL_S`:49 / `MAX_VALUES`:50 / `MAX_RESPONSES`:51 / `MAX_RESPONSE_BYTES`:52 / `GZIP_LEVEL`:53 / `STATUS_HEADER`:54 / bump_generation:59 / data_stamp:64 / current_stamp:73 / **class Entry**:88 / **class Store**:97 [get:108, put:115, drop:125] / `DISK_FORMAT`:136 / `DISK_PRUNE_EVERY`:137 / `DISK_MAX_AGE_S`:138 / **class Disk**:141 [path:147, _read:150, used:162, stamp:169, load:174, save:183, prune:207] / _plain:227 / _disk:232 / _store:245 / `SLOW_BUILD_S`:263 / _run:266 / _used:283 / _build_now:294 / _refresh:312 / _key:335 / _saving:339 / _lookup:349 / cached:373 / _response_entry:379 / _response_bytes:387 / cached_response:392 / prebuild:402 / json_reply:416 / etag_matches:427 / reply:435
+- `STAMP_TTL_S`:49 / `MAX_VALUES`:50 / `MAX_RESPONSES`:51 / `MAX_RESPONSE_BYTES`:52 / `GZIP_LEVEL`:53 / `STATUS_HEADER`:54 / bump_generation:59 / data_stamp:64 / current_stamp:73 / **class Entry**:88 / **class Store**:97 [get:108, put:115, drop:125] / `DISK_FORMAT`:136 / `DISK_PRUNE_EVERY`:137 / `DISK_MAX_AGE_S`:138 / **class Disk**:141 [path:147, _read:150, used:162, stamp:169, load:174, save:183, prune:207] / _plain:227 / _disk:232 / _store:245 / `SLOW_BUILD_S`:263 / _run:266 / _used:283 / _build_now:294 / _refresh:312 / _key:335 / _saving:339 / _lookup:349 / cached:378 / cached_status:383 / _encoded:418 / _response_entry:426 / _response_bytes:431 / cached_response:436 / prebuild:446 / json_reply:460 / etag_matches:471 / reply:479
 
 ### `app/backend/cloud.py` (531 lines)
 Open Cloud (user, 2026-11-10): file storage on the website for Discord members with the Cloud permission. Two
@@ -125,19 +137,19 @@ Open Cloud permissions per folder (user, 2026-11-16), on top of the whole-Cloud 
 Combat stats from the recorder's match reports (user, 2026-11-04). Completely separate from the replay data: own tables
 - `COMBAT_VERSION`:33 / `FOLDER`:34 / `MAX_BYTES`:35 / `MAX_PLAYERS`:36 / `SESSION_ID`:37 / `USER_ID`:38 / `MAPS`:39 / `INT_STATS`:41 / `FLOAT_STATS`:42 / `EVENT_COUNTS`:43 / `WEAPON_MAPS`:44 / `MAX_AWARDS`:45 / award_name:70 / _award_symbol:77 / _player_awards:82 / _match_awards:90 / **class CombatFileError**:108 / **class CombatState**:113 / _number:123 / _count:131 / _weapon_counts:135 / _names:141 / parse_report:145 / save_report:211 / _process:221 / sync_once:261 / **class CombatIngest**:303 [start:315, stop:319, _run:324]
 
-### `app/backend/combat_achievements.py` (307 lines)
+### `app/backend/combat_achievements.py` (354 lines)
 Combat achievements (user, 2026-11-05): built only from the recorder's match reports (combat_matches, combat_players), kept
-- `GROUP`:28 / `MIN_PER_TEAM`:29 / `RARITY_MIN_GAMES`:30 / `RECENT_DAYS`:31 / **class CombatGame**:35 [day:52, start_dt:56] / _total:60 / _awards:68 / _rule:73 / `RETIRED_COMBAT_IDS`:170 / `COMBAT_RULES`:171 / `BINARY_COMBAT_IDS`:176 / `COMBAT_RULES`:177 / `COMBAT_RULES`:179 / _card_list:182 / load_games:191 / _player:226 / `_EMPTY`:236 / _everyone:239 / player_items:263 / player_name:269 / catalogue:275 / recent:289
+- `GROUP`:30 / `MIN_PER_TEAM`:31 / `RARITY_MIN_GAMES`:32 / `RECENT_DAYS`:33 / **class CombatGame**:37 [day:55, start_dt:59] / _total:63 / _awards:72 / `CAPTURE_POINT_MAPS`:77 / _on_the_hill:80 / _rule:85 / `RETIRED_COMBAT_IDS`:205 / `COMBAT_RULES`:206 / `BINARY_COMBAT_IDS`:211 / `COMBAT_RULES`:212 / `COMBAT_RULES`:214 / `COMBAT_RULES`:217 / `COMBAT_RULES`:219 / _card_list:222 / load_games:231 / _player:267 / `_EMPTY`:277 / _everyone:280 / everyone:304 / player_items:310 / player_name:316 / catalogue:322 / recent:336
 
 ### `app/backend/config.py` (150 lines)
 - `PROJECT_ROOT`:5 / `DEFAULT_SOURCE`:6 / `DISCORD_CLIENT_ID`:8 / `DISCORD_GUILD_ID`:9 / _secret:12 / **class Settings**:18 [from_env:95, processed_dir:136, db_path:140, combat_dir:144]
 
-### `app/backend/db.py` (184 lines)
-- **class Base**:9 / `BUSY_TIMEOUT_S`:13 / utcnow:16 / open_db:20 / open_reader:54 / warm:77 / _add_missing_columns:95 / _add_missing_indexes:111 / `DERIVED_TABLES`:121 / `PRESERVED_TABLES`:123 / `COMBAT_TABLES`:127 / `IN_PLACE_COLUMNS`:132 / _backfill_counted:135 / _add_columns_in_place:142 / _stale:156 / _rebuild_stale_tables:162
+### `app/backend/db.py` (199 lines)
+- **class Base**:9 / `BUSY_TIMEOUT_S`:13 / utcnow:16 / open_db:20 / open_reader:55 / warm:78 / _add_missing_columns:96 / _add_missing_indexes:112 / `DERIVED_TABLES`:122 / `PRESERVED_TABLES`:124 / `COMBAT_TABLES`:128 / `IN_PLACE_COLUMNS`:133 / _backfill_counted:136 / `LONE_ECHO_SINCE`:143 / _forget_old_lone_echo:146 / _add_columns_in_place:157 / _stale:171 / _rebuild_stale_tables:177
 
-### `app/backend/discord_links.py` (193 lines)
+### `app/backend/discord_links.py` (196 lines)
 Which Discord account belongs to which replay player, in one place (user, 2026-11-25: links can be wrong or broken).
-- main_id:25 / profile_of:31 / blocks_of:38 / blocked:45 / allowed:50 / is_own_id:62 / seen_discord:68 / name_match_ok:78 / discord_of:89 / account_link:100 / player_of:115 / account_name:129 / _refresh_accounts:138 / _drop:146 / link:156 / unlink:180
+- main_id:25 / profile_of:31 / blocks_of:38 / blocked:45 / allowed:50 / is_own_id:62 / seen_discord:68 / name_match_ok:78 / discord_of:89 / account_link:100 / player_of:115 / account_name:129 / _refresh_accounts:138 / _drop:146 / link:157 / unlink:183
 
 ### `app/backend/discord_names.py` (162 lines)
 Discord avatars for players not linked by the bot (user, 2026-11-02): when a player's name matches exactly one
@@ -159,7 +171,7 @@ Loadout API codes -> in-game names (source: docs/reference/gear-table.json).
 Gear use per player: how many times each weapon / ordnance / tac mod was picked, in how many games, and its share
 - `KINDS`:22 / count_picks:25 / _picks:38 / picks_in_match:52 / picks_of_player:57 / summarize:62
 
-### `app/backend/guard.py` (137 lines)
+### `app/backend/guard.py` (140 lines)
 Scraper protection for the public site (D48). Cloudflare's own bot and rate rules come first (Setup.MD); this is
 - `AI_CRAWLERS`:17 / `SCRIPT_AGENTS`:23 / `HEADER_EXEMPT`:30 / `HEADER_EXEMPT_SUFFIXES`:31 / `HEAVY`:32 / `HEAVY_COST`:33 / `REPLAY_FILE`:36 / `CONTENT_SECURITY_POLICY`:37 / `SECURITY_HEADERS`:42 / asks_for_replay_file:49 / is_https:54 / _from_inside:59 / client_ip:68 / **class RateLimiter**:78 [take:89, _prune:102] / _refuse:109 / check:113
 
@@ -171,40 +183,40 @@ Heatmap grids in minimap image space (D18). Cells are `cell_m` metres (0.1 m, us
 3D heatmaps: the heat of heatmaps.py in world-space voxels (VOX_M cubes), for the 3D view of a heatmap.
 - `VOX_M`:27 / `Y_LIMIT_M`:28 / aligned_dm:33 / aligned_y:49 / heights_of:58 / `HEIGHTS_VERSION`:75 / `HEIGHTS_NAME`:76 / heights_path:79 / encode_heights:83 / decode_heights:90 / write_heights:101 / match_heights:118 / save_heights:145 / layer_paths3d:154 / _pair:163 / read_pairs:168 / `Y_OFFSET`:184 / `DENSE_CELLS`:185 / `DENSE_PER_POINT`:186 / `FLUSH_SAMPLES`:187 / _points:190 / _keys:215 / _add:240 / _voxels:248 / voxelise:255 / grid_dims:260 / **class _Layers**:265 [add:274, _flush:280, result:287] / build_layers3d:295 / player_layers3d:318 / _fold:327 / pack:346 / unpack:359 / response:366
 
-### `app/backend/heights_warm.py` (149 lines)
+### `app/backend/heights_warm.py` (181 lines)
 Prepares the heatmaps of the most active players while the server is idle. First it writes the heights.bin files (heatmaps3d.py) of the most active pl...
-- `TOP_PLAYERS`:25 / `START_AFTER_S`:26 / `BUSY_WAIT_S`:27 / `RECHECK_S`:28 / `PROGRESS_EVERY`:29 / replay_ids:32 / players_and_maps:45 / missing:60 / write_one:70 / **class HeightsWarmer**:74 [start:80, stop:83, run_once:88, build_heatmaps:114, _run:140]
+- `TOP_PLAYERS`:26 / `TOP_CHALLENGE_PLAYERS`:27 / `START_AFTER_S`:28 / `BUSY_WAIT_S`:29 / `RECHECK_S`:30 / `PROGRESS_EVERY`:31 / replay_ids:34 / players_and_maps:47 / top_players:62 / missing:69 / write_one:79 / **class HeightsWarmer**:83 [start:89, stop:92, run_once:97, build_heatmaps:123, _prebuild_pass:136, build_challenges:156, _run:171]
 
 ### `app/backend/icons.py` (100 lines)
 Achievement icons chosen on the Console page (D43): an existing badge image or an uploaded PNG. The choice is
 - `KEY`:21 / `CUSTOM`:22 / `CUSTOM_NAME`:23 / `MAX_BYTES`:24 / `MAX_SIDE`:25 / `PNG`:26 / `BUILT_IN_DIRS`:28 / `NOT_ICONS`:29 / `ALL_RULES`:30 / `RULE_IDS`:31 / **class IconError**:34 / overrides:38 / apply:43 / custom_dir:49 / built_in:53 / available:58 / default:65 / set_icon:69 / save_upload:86
 
-### `app/backend/league.py` (200 lines)
-Echo Combat George League, Rookie League only (user, 2026-11-27: "focus only on the rookie league, ignore the varsity
-- `BASE`:30 / `POLL_S`:31 / `FIRST_S`:32 / `PACE_S`:33 / `TIMEOUT_S`:34 / `MAX_BYTES`:35 / `MAX_TEAMS`:36 / `MAX_ARCHIVES`:37 / `MAX_BACKOFF_S`:38 / `LEAGUE`:39 / `SUB_ROLE`:40 / **class Rosters**:44 / _is_discord_id:53 / _count:57 / _get:61 / _people:70 / read_rosters:76 / read_archive:105 / _now:113 / store:117 / store_archives:139 / **class LeagueSync**:162 [start:172, stop:175, sync:178, _run:189]
+### `app/backend/league.py` (235 lines)
+Echo Combat George League, both the Rookie and the Varsity League (user, 2026-11-28: every George League Special counts
+- `BASE`:33 / `POLL_S`:34 / `FIRST_S`:35 / `PACE_S`:36 / `TIMEOUT_S`:37 / `MAX_BYTES`:38 / `MAX_TEAMS`:39 / `MAX_ARCHIVES`:40 / `MAX_BACKOFF_S`:41 / `LEAGUES`:43 / `SUB_ROLE`:44 / **class Rosters**:48 / _is_discord_id:56 / _count:60 / _get:64 / _people:73 / _read_league:79 / read_rosters:102 / read_archive:115 / _now:123 / settle:127 / store:145 / store_archives:170 / **class LeagueSync**:197 [start:207, stop:210, sync:213, _run:224]
 
-### `app/backend/main.py` (267 lines)
+### `app/backend/main.py` (269 lines)
 - `FRONTEND_DIST`:37 / `KEPT_SUFFIXES`:49 / `KEPT_MAX_BYTES`:50 / `KEPT_CHECK_S`:51 / **class KeptFile**:55 / **class SinglePageApp**:65 [_keep:81, _kept_response:100, get_response:114] / create_app:137
 
 ### `app/backend/map_heat.py` (948 lines)
 All-time heat per map for the home page's "Matches per map" cards: where players have been over every counted
 - `FORMAT`:93 / `CELL_M`:98 / `NUDGE_M`:99 / `TEAMS`:100 / `TEAM_LAYER`:101 / `GEAR_GROUPS`:103 / `EXTRA_GROUPS`:107 / `SPARSE_GROUPS`:113 / `SPARSE_BLUR`:114 / `SPARSE_MIN_EXPECTED`:115 / `LAYERS`:116 / `LAYER_INDEX`:118 / `LAYER_PATTERN`:120 / `PAYLOAD_LAYERS`:125 / `PAYLOAD_MAPS`:126 / `PAYLOAD_MAX_STEP_M`:128 / `PAYLOAD_MIN_SAMPLES`:129 / `PAYLOAD_BAND_M`:130 / `PAYLOAD_SMOOTH`:131 / `PAYLOAD_SHARES`:132 / `PAYLOAD_SPEEDS`:133 / `BATCH`:134 / `READ_CHUNK`:135 / `FLUSH_SAMPLES`:136 / `FILE_NAME`:137 / `RETRY_S`:138 / `RANGES`:139 / `IDLE_S`:140 / `UPSIDE_ROLL`:141 / `POSE_MIN_VERSION`:142 / _shape:145 / _gear_layers:150 / pose_layers:158 / death_keys:174 / `_SPEED_LAYERS`:181 / sample_keys:184 / payload_counts:222 / add_keys:247 / `PEAK_QUANTILE`:264 / `TEAM_RGB`:268 / `GEAR_RAMP`:274 / `GEAR_ALPHA`:276 / `GEAR_STEPS`:277 / `VIEWS`:285 / `FAVOURED_BLUR`:288 / `FAVOURED_MIN_EXPECTED`:289 / `FAVOURED_FROM`:290 / `FAVOURED_QUANTILE`:291 / `FAVOURED_TOP`:292 / `FAVOURED_ALPHA`:293 / `FAVOURED_CAP_QUANTILE`:294 / `FAVOURED_SPIKE`:295 / _strength:299 / _team_palette:307 / _gear_palette:320 / render_teams:333 / render_gear:348 / _blur:360 / render_favoured:373 / `COMPARE_RGB`:406 / `COMPARE_FROM`:407 / `COMPARE_QUANTILE`:408 / `COMPARE_TOP`:409 / `COMPARE_ALPHA`:410 / `COMPARE_STEPS`:411 / `COMPARE_MIN_EXPECTED`:412 / _compare_palette:415 / `COMPARE_PALETTE`:427 / render_compare:430 / payload_values:456 / payload_average:470 / payload_scale:479 / render_payload:489 / `PAYLOAD_PALETTE`:515 / `READ`:523 / **class _Settings**:532 / **class MapHeat**:539 [_empty:568, _load:576, _save:606, _wanted:626, update:633, _recount:667, _reread_pending:682, _deaths:694, _hands:710, _apply:726, due:779, release_if_idle:787, ensure:799, answer:827] / _read:910 / has_flags:923 / read_poses:928
 
-### `app/backend/mega_prizes.py` (51 lines)
+### `app/backend/mega_prizes.py` (47 lines)
 Mega Prize winners report for the Console (user, 2026-11-04): the prizes are handed out by hand, so this lists who has
-- `ARENA_PRIZE`:16 / report:19 / _cell:34 / csv_bytes:41
+- `ARENA_PRIZE`:13 / report:16 / _cell:30 / csv_bytes:37
 
-### `app/backend/merge_suggestions.py` (94 lines)
+### `app/backend/merge_suggestions.py` (96 lines)
 Merge suggestions for the Console (D34 merges): player records that used the same name, which is how one person
 - `MIN_KEY_CHARS`:18 / `MAX_GROUPS`:19 / `_NOT_ALNUM`:20 / name_key:23 / suggestions:27
 
-### `app/backend/middleware.py` (128 lines)
+### `app/backend/middleware.py` (129 lines)
 Every request and answer of the site in one pure ASGI layer (it replaces four @app.middleware layers that cost
-- `PER_VISITOR`:28 / `WRITES`:29 / `UPLOAD`:30 / `BOT`:31 / `STATIC_MAX_AGE_S`:32 / `EDGE_STALE_IF_ERROR_S`:33 / _refusal:36 / _api_cache:53 / _versioned:65 / _static_cache:70 / **class SiteMiddleware**:84
+- `PER_VISITOR`:28 / `WRITES`:30 / `UPLOAD`:31 / `BOT`:32 / `STATIC_MAX_AGE_S`:33 / `EDGE_STALE_IF_ERROR_S`:34 / _refusal:37 / _api_cache:54 / _versioned:66 / _static_cache:71 / **class SiteMiddleware**:85
 
-### `app/backend/models.py` (464 lines)
+### `app/backend/models.py` (489 lines)
 Tables as specified in docs/DataModel.MD.
-- **class Replay**:9 / **class Match**:33 / **class DuplicateMatch**:68 / **class Player**:78 / **class MatchPlayer**:88 / **class MatchPlayerLoadout**:125 / **class Event**:138 / **class AppSetting**:160 / **class PlayerProfile**:170 / **class DiscordProfile**:185 / **class DiscordLinkBlock**:198 / **class NakamaAccount**:209 / **class LeagueMember**:226 / **class PlayerAlias**:246 / **class RepairRequest**:256 / **class AggressiveRepair**:265 / **class PriorityReplay**:275 / **class HiddenReplay**:283 / **class CloudLog**:293 / **class CloudRule**:311 / **class ConsoleLog**:325 / **class ArenaPlayer**:342 / **class ArenaCounted**:356 / **class NakamaCombatPlayer**:366 / **class NakamaCombatCounted**:380 / **class CombatFile**:396 / **class CombatMatch**:412 / **class CombatPlayer**:430
+- **class Replay**:9 / **class Match**:33 / **class DuplicateMatch**:68 / **class Player**:78 / **class MatchPlayer**:88 / **class MatchPlayerLoadout**:125 / **class Event**:138 / **class AppSetting**:160 / **class PlayerProfile**:170 / **class DiscordProfile**:189 / **class DiscordLinkBlock**:205 / **class NakamaAccount**:216 / **class LeagueMember**:233 / **class ChallengePin**:257 / **class PlayerAlias**:269 / **class RepairRequest**:279 / **class AggressiveRepair**:288 / **class PriorityReplay**:298 / **class HiddenReplay**:306 / **class CloudLog**:316 / **class CloudRule**:334 / **class ConsoleLog**:348 / **class ArenaPlayer**:365 / **class ArenaCounted**:380 / **class NakamaCombatPlayer**:391 / **class NakamaCombatCounted**:405 / **class CombatFile**:421 / **class CombatMatch**:437 / **class CombatPlayer**:455
 
 ### `app/backend/persist.py` (101 lines)
 MatchStats -> database rows. Callers commit, so a match is stored completely or not at all.
@@ -214,9 +226,13 @@ MatchStats -> database rows. Callers commit, so a match is stored completely or 
 What people open, remembered across restarts, so a restarted server can build those answers again before they are
 - `FILE_VERSION`:30 / `HALF_LIFE_S`:31 / `MAX_PATHS`:32 / `SAVE_EVERY_S`:33 / `SKIP`:36 / `SCOPE_MARK`:37 / `UA`:38 / _wanted:41 / **class Popular**:52 [_load:62, count:74, top:86, save:90] / _ask:114 / rebuild:140
 
-### `app/backend/profile_achievements.py` (86 lines)
+### `app/backend/profile_achievements.py` (238 lines)
 Challenges about the player's page rather than their games (user, 2026-11-26: "Edit your Bio", a special; removed and
-- `GROUP`:12 / `BIO_RULE`:13 / `LEAGUE_GROUP`:17 / _league:20 / `LEAGUE_RULE`:24 / `LEAGUE_TEAM_RULE`:25 / `LEAGUE_PLAY_RULE`:26 / `LEAGUE_WIN_RULE`:27 / `LEAGUE_SUB_RULE`:28 / `LEAGUE_RULES`:30 / `PROFILE_RULES`:32 / `NOTES`:33 / `LEAGUE_NOTES`:34 / _entry:38 / catalogue:45 / _with_page:60 / _done:73 / player_items:77
+- `GROUP`:15 / `BIO_RULE`:16 / `LEAGUE_GROUP`:20 / _league:23 / `LEAGUE_RULE`:29 / `LEAGUE_TEAM_RULE`:30 / `LEAGUE_PLAY_RULE`:31 / `LEAGUE_WIN_RULE`:32 / `LEAGUE_SUB_RULE`:33 / `LEAGUE_RULES`:35 / `PROFILE_RULES`:37 / `NOTES`:38 / `LEAGUE_NOTES`:39 / _entry:43 / catalogue:50 / _with_page:68 / _done:81 / _bio_row:85 / _bio_at:94 / player_items:99 / `EXTRA_RULES`:117 / `COUNTED_RULES`:118 / `_EXTRA_BY_ID`:119 / `_COLLECTOR`:120 / `_COLLECTOR_RULE`:121 / _collector:124 / _collector_count:128 / counted_answer:140 / profile_progress:160 / combat_progress:189 / with_league:206
+
+### `app/backend/regions.py` (109 lines)
+Where a player is from (user, 2026-11-28: "let someone pick their region, and put the region flag on their profile";
+- `COUNTRIES`:10 / `REGIONS`:21 / clean_country:32 / clean_region:42 / `_NEAREST`:54 / `REGION_OF`:72 / `NORTH_AMERICA`:73 / `SEVERAL`:74 / regions_for:77 / matching_region:84 / `US_WEST`:96 / `US_CENTRAL`:97 / region_for:101
 
 ### `app/backend/remote.py` (197 lines)
 Remote processing (user, 2026-11-02): reading replays is slow on the NAS, so another PC can do it.
@@ -226,9 +242,9 @@ Remote processing (user, 2026-11-02): reading replays is slow on the NAS, so ano
 Finds replays in the read-only share (D25) and queues new or changed files. Never writes to the share.
 - `EXTENSION`:25 / **class ScanState**:29 / **class Snapshot**:42 / _walk:48 / _written_at:69 / dirs_changed:75 / scan_once:85 / **class Scanner**:144 [start:152, scan_soon:155, stop:158, _run:163, _wait_for_change:170]
 
-### `app/backend/stats/__init__.py` (255 lines)
+### `app/backend/stats/__init__.py` (281 lines)
 Frames -> MatchStats in a single pass. No database imports.
-- `STATS_VERSION`:13 / `CAPTURE_ROUNDS_TO_WIN`:15 / `KILL_SHOWS_S`:29 / `ROUND_BACK_S`:30 / `KILL_TO_EXIT_S`:43 / `KILL_TO_EXIT_TYPICAL_S`:44 / `MAX_FRAME_GAP_S`:46 / **class _MatchEvents**:49 [_event:57, add:61] / _kill:77 / _deaths_from_kills:95 / _capture_point_winner:123 / compute:129
+- `STATS_VERSION`:13 / `CAPTURE_ROUNDS_TO_WIN`:15 / `KILL_SHOWS_S`:29 / `ROUND_BACK_S`:30 / `KILL_TO_EXIT_S`:43 / `KILL_TO_EXIT_TYPICAL_S`:44 / `MAX_FRAME_GAP_S`:46 / `HIDDEN_TOP_SPEEDS`:61 / **class _MatchEvents**:73 [_event:81, add:85] / _kill:101 / _deaths_from_kills:119 / _capture_point_winner:147 / compute:153
 
 ### `app/backend/stats/map_objects.py` (84 lines)
 Fixed objects per map, measured from real replays (2026-10-31), for drawing the playback.
@@ -268,9 +284,9 @@ Is the Echo Combat spectator bot streaming on Twitch? It only streams while a ga
 App version (user, 2026-11-01): calendar versioning, YYYY.MM.DD.N = release date + the Nth update that day, plus the
 - `VERSION`:6 / `RELEASED`:7 / short:10 / `APP_VERSION`:16
 
-### `app/backend/visibility.py` (90 lines)
+### `app/backend/visibility.py` (96 lines)
 Stats hidden from players (admin console: "hide-stats"), site-wide or for chosen players. Hidden stats are left out
-- `TTL_S`:23 / **class View**:28 [hides:32] / `ALL_SHOWN`:37 / _settings:40 / hidden_groups:52 / view:56 / win_loss:66 / ids:71 / hidden_player_ids:77 / `WIN_LOSS_KEYS`:85 / without:88
+- `TTL_S`:23 / **class View**:28 [hides:32] / `ALL_SHOWN`:37 / _settings:40 / hidden_groups:52 / view:56 / public:66 / win_loss:72 / ids:77 / hidden_player_ids:83 / `WIN_LOSS_KEYS`:91 / without:94
 
 ### `app/backend/worker.py` (493 lines)
 Processes queued replays, newest file first (D25). Parsing + stats run in a process pool;
@@ -295,9 +311,9 @@ Typed frame data. Only fields confirmed in docs/ReplayData.MD; add new ones here
 Streaming reader for .echoreplay files (zip or plain text, one `<timestamp>\t<json>` frame per line).
 - `ZIP_MAGIC`:18 / `SUPPORTED_MATCH_TYPE`:19 / `MAX_UNCOMPRESSED_BYTES`:20 / `BAD_LINE_ERRORS`:21 / _allowed_bad_lines:24 / _limited:28 / `READ_CHUNK`:37 / `META_CHUNK`:38 / _chunk_lines:41 / `LOCAL_HEADER`:59 / `SALVAGE_CHUNK`:60 / _salvage_zip_lines:63 / `CENTRAL_HEADER`:127 / `CENTRAL_MAGIC`:128 / `FRAME_START`:129 / `SESSION_IN_NAME`:130 / `HOLE`:131 / `CHECK_CHUNK`:132 / `LOOKAHEAD`:133 / `DIFF_UNIT`:134 / _zip_entries:137 / _same_copy:165 / _differences:181 / _is_frame:197 / **class _CheckedInflate**:207 [copy:220, feed:227, _check:250, take:264, finish:269] / _read_one:277 / _read_two:289 / _streams:324 / _frames:348 / _frames_in:361 / _merged:372 / _aggressive_lines:384 / _open_lines:398 / **class ClockJumps**:427 [add:445, fix:458, describe:461] / _nothing_recoverable:465 / **class ParsedReplay**:484 [_read_meta:498, frames:520] / open_replay:562
 
-### `app/admin_console.py` (1226 lines)
+### `app/admin_console.py` (1293 lines)
 Admin console: the only place data is changed (the website is read-only). Player merges, the challenge
-- `REASONS`:58 / `SERVER`:61 / open_sessions:69 / server_running:85 / when_applied:93 / games:100 / find_players:104 / describe:112 / name_of:118 / resolve:122 / confirm:143 / cmd_find:153 / cmd_merge:162 / list_merges:196 / cmd_merges:200 / cmd_unmerge:211 / `LINK_ROUTES`:228 / _account_text:232 / _print_link_now:237 / cmd_link_profile:243 / cmd_unlink_profile:272 / profile_link_report:303 / cmd_profile_links:331 / cmd_challenge:351 / cmd_mega_period:380 / _server_roles:403 / `ROLE_KINDS`:413 / cmd_discord_roles:419 / cmd_cloud_admins:463 / _discord_user:494 / cmd_admin_users:498 / cmd_discord_check:519 / cmd_hide_stats:554 / `RATE_WINDOW_MIN`:584 / cmd_status:587 / cmd_repair_failed:637 / cmd_repair_aggressive_failed:656 / describe_replay:672 / cmd_forget_missing:683 / cmd_cannot_repair:709 / cmd_hidden:730 / find_replay:759 / cmd_reprocess:775 / cmd_repair:781 / cmd_repair_aggressive:787 / cmd_scan:793 / cmd_process_missing:802 / `REPLAYS_PER_MIN`:812 / cmd_reprocess_all:815 / `REMOTE_MODES`:834 / cmd_remote_mode:837 / cmd_remote_processing:856 / `MENU`:862 / ask:889 / interactive:893 / `LOGGED`:1037 / _run_logged:1042 / main_command:1072 / main:1121
+- `REASONS`:61 / `SERVER`:64 / open_sessions:72 / server_running:88 / when_applied:96 / games:103 / find_players:107 / describe:115 / name_of:121 / resolve:125 / confirm:146 / cmd_find:156 / cmd_merge:165 / list_merges:210 / cmd_merges:214 / cmd_unmerge:225 / `LINK_ROUTES`:242 / _account_text:246 / _print_link_now:251 / cmd_link_profile:257 / cmd_unlink_profile:286 / profile_link_report:317 / cmd_profile_links:345 / cmd_challenge:365 / cmd_mega_period:394 / _server_roles:417 / `ROLE_KINDS`:427 / cmd_discord_roles:433 / cmd_cloud_admins:477 / _discord_user:508 / cmd_admin_users:512 / cmd_discord_check:533 / cmd_hide_stats:568 / `RATE_WINDOW_MIN`:598 / cmd_status:601 / cmd_repair_failed:651 / cmd_repair_aggressive_failed:670 / describe_replay:686 / cmd_forget_missing:697 / cmd_cannot_repair:723 / cmd_hidden:744 / find_replay:773 / cmd_reprocess:789 / cmd_repair:795 / cmd_repair_aggressive:801 / cmd_scan:807 / cmd_process_missing:816 / `REPLAYS_PER_MIN`:826 / cmd_reprocess_all:829 / `REMOTE_MODES`:848 / cmd_remote_mode:851 / cmd_api_key_add:870 / cmd_api_keys:891 / cmd_api_key_revoke:904 / cmd_remote_processing:913 / `MENU`:919 / ask:946 / interactive:950 / `LOGGED`:1095 / _run_logged:1100 / main_command:1130 / main:1183
 
 ### `app/remote_worker.py` (292 lines)
 Reads replays for the website on this PC instead of on the NAS (remote.py; start it with remote_worker.bat).

@@ -15,8 +15,8 @@ from .models import DiscordProfile, LeagueMember, NakamaAccount, Player, PlayerP
 GROUP = "Profile"
 BIO_RULE = Rule(277, "Edit your Bio", "Write a bio on your player page (log in with Discord, then edit it on your profile)", "game", None,
                 lambda games: 0.0, new=True, group=GROUP, counted=True, binary=True)  # counts since 2026-11-28 (user)
-# Echo Combat George League (user, 2026-11-27): Specials from the league's own site, ecgleague.com, Rookie League only
-# (Varsity ignored, user), matched by Discord id (league.py). Ids 280-284 (272 / 276 / 278 are retired ids, never reused).
+# Echo Combat George League (user, 2026-11-27): Specials from the league's own site, ecgleague.com, Rookie and Varsity
+# League (user, 2026-11-28; Rookie only until then), matched by Discord id (league.py). Ids 280-284 (272 / 276 / 278 are retired ids, never reused).
 LEAGUE_GROUP = "George League"
 
 
@@ -26,17 +26,17 @@ def _league(rule_id: int, name: str, description: str) -> Rule:
     return Rule(rule_id, name, description, "game", None, lambda games: 0.0, new=True, group=LEAGUE_GROUP, counted=True, binary=True)
 
 
-LEAGUE_RULE = _league(280, "Join Echo Combat George League", "Join the Rookie League of the Echo Combat George League (ecgleague.com): be on a Rookie team or its leaderboard")
-LEAGUE_TEAM_RULE = _league(281, "Join a George League Team", "Be on the roster of a George League Rookie team")
-LEAGUE_PLAY_RULE = _league(282, "Play a George League Match", "Play a match in the George League's Rookie League")
-LEAGUE_WIN_RULE = _league(283, "Win a George League Match", "Win a match in the George League's Rookie League")
-LEAGUE_SUB_RULE = _league(284, "Join as a George League Sub", "Sign up as a League Sub who can play in the George League's Rookie League")
+LEAGUE_RULE = _league(280, "Join Echo Combat George League", "Be on a team and play at least one match in the George League's Rookie League or Varsity League (ecgleague.com)")
+LEAGUE_TEAM_RULE = _league(281, "Join a George League Team", "Be on the roster of a George League team and play at least one match, in the Rookie League or Varsity League")
+LEAGUE_PLAY_RULE = _league(282, "Play a George League Match", "Play a match in the George League's Rookie League or Varsity League")
+LEAGUE_WIN_RULE = _league(283, "Win a George League Match", "Win a match in the George League's Rookie League or Varsity League")
+LEAGUE_SUB_RULE = _league(284, "Join as a George League Sub", "Sign up as a League Sub and play at least one match in the George League's Rookie League or Varsity League")
 # rule -> the LeagueMember column with the date it was first seen
 LEAGUE_RULES = {LEAGUE_RULE: "joined_at", LEAGUE_TEAM_RULE: "team_at", LEAGUE_PLAY_RULE: "played_at",
                 LEAGUE_WIN_RULE: "won_at", LEAGUE_SUB_RULE: "sub_at"}
 PROFILE_RULES = [BIO_RULE, *LEAGUE_RULES]
 NOTES = ["On your player page", "Discord login"]
-LEAGUE_NOTES = ["Rookie League only, from ecgleague.com, read every hour", "Matched by your Discord account",
+LEAGUE_NOTES = ["Rookie League and Varsity League, from ecgleague.com, read every hour", "Matched by your Discord account",
                 "Stays complete if you leave later"]
 
 
@@ -98,7 +98,7 @@ def _bio_at(row) -> str | None:
 
 def player_items(db, user_id: str) -> list[dict]:
     """This player's cards: the bio one is complete once their page shows a bio (the date it was last edited); the league
-    ones once their Discord account was seen doing it in the Rookie League (the date it was first seen, league.py)."""
+    ones once their Discord account was seen doing it in the Rookie or Varsity League (the date it was first seen, league.py)."""
     main = discord_links.main_id(db, user_id)
     linked = discord_links.discord_of(db, main)
     member = db.get(LeagueMember, linked[0]) if linked else None

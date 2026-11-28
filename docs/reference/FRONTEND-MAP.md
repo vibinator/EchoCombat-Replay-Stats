@@ -7,16 +7,16 @@ lines and CRLF.
 ### `app/frontend/src/achievementsAccess.ts` (27 lines)
 - exports: AchievementsAccess:5, useAchievementsAccess:16
 
-### `app/frontend/src/api.ts` (1974 lines)
-- exports: RateLimitError:7, rateLimit:16, connection:28, siteUpdate:58, reloadOnce:82, forgetAnswers:219, forViewer:325, track:343, onAnswerChange:354, forgetResponses:360, Team:365, Page:367, MatchSummary:372, MatchTag:392, MatchesSummary:395, StoryStep:408, GearItem:412, Loadout:418, GearUse:427, GearUseSet:433, MatchPlayer:439, MatchDetail:464, PlayerListItem:485, getAvatars:495, Period:497, PlayerStats:499, PlayerMatch:531, PlayerProfile:538, MatchFilters:562, listMatches:577, getMatchesSummary:580, getMatch:583, searchPlayers:585, getPlayer:588, HeatmapLayer:591, Heatmap:599, unpackCells:621, MatchEvent:649, Timeline:659, LeaderboardRow:666, Leaderboard:680, StatOption:692, StatCardRow:703, LeaderboardOverview:712, RecordRow:716, LeaderboardRecords:727, LeaderboardFilter:731, getLeaderboardOverview:738, getLeaderboardRecords:741, GearList:744, HeatmapMode:750, getMatchHeatmap:752, getMatchThumbnails:756, getTimeline:759, getPlayerHeatmap:761, LeaderboardQuery:764, getLeaderboard:780, getLeaderboardStats:785, getGear:792, matchExportUrl:794, AchievementRule:796, LEVELS:814, Achievement:816, PlayerAchievements:824, getAchievements:835, listAchievements:838, GearShare:842, GlobalStats:847, Newcomers:871, OverviewTrend:884, Overview:894, PlayersSeen:912, SearchResult:923, PlaybackGear:928, Playback:934, Playback3D:956, TrendPoint:980, Companion:990, Comparison:998, ChallengeWindow:1004, AchievementPeek:1024, Me:1031, getIconChoices:1040, setIcon:1041, uploadIcon:1047, runConsole:1055, IconRow:1063, ConsoleAchievement:1070, getConsoleAchievements:1075, CONSOLE_ACHIEVEMENTS_CSV:1076, MegaPrizeReport:1079, getMegaPrizeWinners:1088, CONSOLE_MEGA_PRIZES_CSV:1089, MergeCandidate:1092, MergeSuggestion:1103, getMergeSuggestions:1113, ConsoleLogEntry:1116, ArenaStatus:1130, ConsoleOverview:1141, ConsolePlayer:1157, getConsoleOverview:1172, searchConsolePlayers:1173, getConsoleLog:1174, ProcessingStatus:1178, getProcessingStatus:1210, Permission:1213, DiscordEntry:1214, PermissionState:1218, getPermissions:1225, changePermission:1226, AchievementRarity:1233, RecentUnlock:1238, getMe:1250, loginUrl:1252, LOGOUT_URL:1253, getHealth:1255, getOverview:1257, getProcessing:1259, getLastMatch:1261, getLatestMatches:1264, getLive:1271, getActivity:1279, getPlayersSeen:1281, MapHeatLayer:1285, MapHeat:1293, MapHeatView:1310, getMapHeat:1312, search:1314, getPlayback:1316, getTrends:1330, CompanionWindow:1332, getPlayback3d:1334, getCompanions:1335, comparePlayers:1337, getChallenges:1341, getRarity:1346, getRecentUnlocks:1347, Achiever:1350, getAchievers:1363, HeatmapLayerMode:1365, getMatchHeatmapBy:1367, getPlayerHeatmapBy:1369, Heatmap3DLayer:1374, Heatmap3D:1386, getMatchHeatmap3d:1437, getPlayerHeatmap3d:1439, PlayerBioProfile:1444, BIO_MAX:1453, getPlayerBio:1454, savePlayerBio:1455, MyProfile:1463, getMyProfile:1464, saveMyProfile:1465, MegaTopPlayer:1473, ArenaProgress:1482, getArenaProgress:1500, getMegaVisible:1502, MegaPrizeSearch:1505, MegaPlayerProgress:1510, getMegaPlayer:1516, searchMegaPrizes:1517, CombatWeapon:1520, CombatTotals:1526, CombatEvents:1544, CombatAward:1559, CombatAwardCount:1566, CombatAwardsWon:1571, CombatRecent:1573, CombatPlayerStats:1587, CombatBoardRow:1598, CombatBoard:1613, CombatStatOption:1621, CombatSummary:1628, CombatMatchItem:1635, CombatMatchPlayer:1646, CombatMatchAward:1669, CombatMatchDetail:1676, getCombatPlayer:1690, getCombatBoard:1693, getCombatStats:1696, getCombatAwards:1697, getCombatSummary:1698, listCombatMatches:1699, getCombatMatch:1701, CloudLevel:1705, CloudAccess:1706, CloudEntry:1707, CloudListing:1720, CloudTrashItem:1737, getCloudTrash:1747, CloudQuarantineItem:1755, CloudQuarantine:1764, getCloudQuarantine:1773, deleteQuarantined:1780, releaseQuarantined:1781, scanAllCloudFiles:1782, restoreCloudTrash:1784, purgeCloudTrash:1785, emptyCloudTrash:1786, CloudLogEntry:1794, getCloudLog:1806, CloudPrincipal:1809, getCloud:1815, cloudDownloadUrl:1818, makeCloudFolder:1820, renameCloud:1822, deleteCloud:1823, moveCloud:1825, CloudGrant:1833, CloudRule:1839, CloudRuleRow:1848, CloudEffective:1859, getCloudEffective:1865, CloudPermission:1868, CloudAccessState:1869, getCloudAccess:1874, changeCloudAccess:1875, getCloudRules:1881, findCloudPeople:1884, getCloudRule:1886, setCloudRule:1887, uploadCloudFile:1939
+### `app/frontend/src/api.ts` (2026 lines)
+- exports: RateLimitError:7, rateLimit:16, connection:28, siteUpdate:58, reloadOnce:82, forgetAnswers:222, forViewer:328, track:346, onAnswerChange:357, forgetResponses:363, Team:368, Page:370, MatchSummary:375, MatchTag:395, MatchesSummary:398, StoryStep:411, GearItem:415, Loadout:421, GearUse:430, GearUseSet:436, MatchPlayer:442, MatchDetail:467, PlayerListItem:488, getAvatars:498, Period:500, PlayerStats:502, PlayerMatch:534, PlayerProfile:541, MatchFilters:565, listMatches:580, getMatchesSummary:583, getMatch:586, searchPlayers:588, getPlayer:591, HeatmapLayer:594, Heatmap:602, unpackCells:624, MatchEvent:652, Timeline:662, LeaderboardRow:669, Leaderboard:683, StatOption:695, StatCardRow:706, LeaderboardOverview:715, RecordRow:719, LeaderboardRecords:730, LeaderboardFilter:734, getLeaderboardOverview:741, getLeaderboardRecords:744, GearList:747, HeatmapMode:753, getMatchHeatmap:755, getMatchThumbnails:759, getTimeline:762, getPlayerHeatmap:764, LeaderboardQuery:767, getLeaderboard:783, getLeaderboardStats:788, getGear:795, matchExportUrl:797, AchievementRule:799, LEVELS:817, Achievement:819, PlayerAchievements:834, getAchievements:846, listAchievements:849, GearShare:853, GlobalStats:858, Newcomers:882, OverviewTrend:895, Overview:905, PlayersSeen:923, SearchResult:934, PlaybackGear:939, Playback:945, Playback3D:967, TrendPoint:991, Companion:1001, Comparison:1009, ChallengeWindow:1015, AchievementPeek:1035, Me:1042, getIconChoices:1051, setIcon:1052, uploadIcon:1058, runConsole:1066, IconRow:1074, ConsoleAchievement:1081, getConsoleAchievements:1086, CONSOLE_ACHIEVEMENTS_CSV:1087, MegaPrizeReport:1090, getMegaPrizeWinners:1099, CONSOLE_MEGA_PRIZES_CSV:1100, MergeCandidate:1103, MergeSuggestion:1114, getMergeSuggestions:1124, ConsoleLogEntry:1127, ArenaStatus:1141, ConsoleOverview:1152, ConsolePlayer:1168, getConsoleOverview:1183, searchConsolePlayers:1184, getConsoleLog:1185, ProcessingStatus:1189, getProcessingStatus:1221, Permission:1224, DiscordEntry:1225, PermissionState:1229, getPermissions:1236, changePermission:1237, AchievementRarity:1244, RecentUnlock:1249, getMe:1261, loginUrl:1263, LOGOUT_URL:1264, getHealth:1266, getOverview:1268, getProcessing:1270, getLastMatch:1272, getLatestMatches:1275, getLive:1282, getActivity:1290, getPlayersSeen:1292, MapHeatLayer:1296, MapHeat:1304, MapHeatView:1321, getMapHeat:1323, search:1325, getPlayback:1327, getTrends:1341, CompanionWindow:1343, getPlayback3d:1345, getCompanions:1346, comparePlayers:1348, getChallenges:1352, getRarity:1357, getRecentUnlocks:1358, Achiever:1361, getAchievers:1374, HeatmapLayerMode:1376, getMatchHeatmapBy:1378, getPlayerHeatmapBy:1380, Heatmap3DLayer:1385, Heatmap3D:1397, getMatchHeatmap3d:1448, getPlayerHeatmap3d:1450, PlayerBioProfile:1455, ProfileEdit:1472, BIO_MAX:1479, getPlayerBio:1480, getPublicBio:1482, savePlayerBio:1483, ChallengePins:1492, getPins:1497, savePin:1498, MyProfile:1506, getMyProfile:1507, saveMyProfile:1508, MegaTopPlayer:1516, ArenaProgress:1525, getArenaProgress:1543, getMegaVisible:1548, MegaPrizeSearch:1557, MegaPlayerProgress:1562, getMegaPlayer:1568, searchMegaPrizes:1569, CombatWeapon:1572, CombatTotals:1578, CombatEvents:1596, CombatAward:1611, CombatAwardCount:1618, CombatAwardsWon:1623, CombatRecent:1625, CombatPlayerStats:1639, CombatBoardRow:1650, CombatBoard:1665, CombatStatOption:1673, CombatSummary:1680, CombatMatchItem:1687, CombatMatchPlayer:1698, CombatMatchAward:1721, CombatMatchDetail:1728, getCombatPlayer:1742, getCombatBoard:1745, getCombatStats:1748, getCombatAwards:1749, getCombatSummary:1750, listCombatMatches:1751, getCombatMatch:1753, CloudLevel:1757, CloudAccess:1758, CloudEntry:1759, CloudListing:1772, CloudTrashItem:1789, getCloudTrash:1799, CloudQuarantineItem:1807, CloudQuarantine:1816, getCloudQuarantine:1825, deleteQuarantined:1832, releaseQuarantined:1833, scanAllCloudFiles:1834, restoreCloudTrash:1836, purgeCloudTrash:1837, emptyCloudTrash:1838, CloudLogEntry:1846, getCloudLog:1858, CloudPrincipal:1861, getCloud:1867, cloudDownloadUrl:1870, makeCloudFolder:1872, renameCloud:1874, deleteCloud:1875, moveCloud:1877, CloudGrant:1885, CloudRule:1891, CloudRuleRow:1900, CloudEffective:1911, getCloudEffective:1917, CloudPermission:1920, CloudAccessState:1921, getCloudAccess:1926, changeCloudAccess:1927, getCloudRules:1933, findCloudPeople:1936, getCloudRule:1938, setCloudRule:1939, uploadCloudFile:1991
 
 ### `app/frontend/src/App.tsx` (325 lines)
 - exports: preloadPage:71, App:318
 - api.ts calls: getProcessing, loginUrl, reloadOnce
 
-### `app/frontend/src/components/AchievementsView.tsx` (1527 lines)
-- exports: keepsColours:14, GROUPS:16, NEW_GROUPS:26, isAwardCard:46, sectionId:50, themeOf:57, topicOf:165, shortHint:269, GroupedBadges:461, MegaPrizesSection:555, MegaPrizesProfile:562, ScrollToNew:854, Badge:995, ComingSoon:1171, AchievementsStrip:1193, AchievementsSummary:1247, ChallengeBanner:1335, AchievementRules:1377, AchievementsView:1503
-- api.ts calls: getAchievements, getMegaPlayer, loginUrl
+### `app/frontend/src/components/AchievementsView.tsx` (1855 lines)
+- exports: keepsColours:15, GROUPS:17, NEW_GROUPS:27, isAwardCard:47, sectionId:51, themeOf:58, topicOf:172, shortHint:278, GroupedBadges:538, MegaPrizesSection:650, MegaPrizesProfile:657, ScrollToNew:953, Badge:1094, ComingSoon:1271, AchievementsStrip:1293, AchievementsSummary:1378, ChallengeBanner:1466, AchievementRules:1492, PinnedRow:1794, AchievementsView:1829
+- api.ts calls: getAchievements, getMegaPlayer, getPins, loginUrl, savePin
 
 ### `app/frontend/src/components/Avatar.tsx` (27 lines)
 - exports: useAvatars:6, Avatar:20
@@ -100,9 +100,9 @@ lines and CRLF.
 ### `app/frontend/src/components/PlaybackView.tsx` (1111 lines)
 - exports: Clock:25, useClock:35, PlaybackView:207, PlaybackCompare:1052
 
-### `app/frontend/src/components/PlayerBio.tsx` (142 lines)
-- exports: PlayerAvatar:12, usePlayerBio:31, PlayerBio:40
-- api.ts calls: getPlayerBio, savePlayerBio
+### `app/frontend/src/components/PlayerBio.tsx` (202 lines)
+- exports: PlayerPlace:15, PlayerAvatar:33, usePlayerBio:52, PlayerBio:67
+- api.ts calls: getPlayerBio, getPublicBio, savePlayerBio
 
 ### `app/frontend/src/components/PlayerSearch.tsx` (32 lines)
 - exports: PlayerSearch:7
@@ -123,16 +123,16 @@ lines and CRLF.
 - exports: useColumns:7, WhenVisible:23, STAT_HELP:42, InfoTip:59, MoreCard:72, Skeleton:84, useActiveTabInView:103, FitText:120, EmptyState:150, ErrorBoundary:172
 - api.ts calls: forgetAnswers, reloadOnce
 
-### `app/frontend/src/format.ts` (179 lines)
-- exports: MAPS:3, MAP_MODE:6, nameSlug:9, achievementsPath:16, playerPath:22, duration:27, pct:36, num:41, int:46, hoursMinutes:51, instant:70, dateTime:81, ukDateTime:89, viewerZone:97, periodLabel:106, minimapUrl:122, title:127, modeLabel:131, teamLabel:135, scoreText:139, ruleText:148, medalRuleText:154, fileSize:168
+### `app/frontend/src/format.ts` (185 lines)
+- exports: MAPS:3, MAP_MODE:6, nameSlug:9, achievementsPath:16, playerPath:22, duration:27, pct:36, num:41, int:46, hoursMinutes:51, instant:70, dateTime:81, ukDateTime:89, periodStarted:98, viewerZone:103, periodLabel:112, minimapUrl:128, title:133, modeLabel:137, teamLabel:141, scoreText:145, ruleText:154, medalRuleText:160, fileSize:174
 
 ### `app/frontend/src/globals.d.ts` (9 lines)
 
 ### `app/frontend/src/main.tsx` (14 lines)
 
-### `app/frontend/src/pages/AchievementsPage.tsx` (199 lines)
-- exports: AchievementsPage:135
-- api.ts calls: getAchievements, getAchievers, searchPlayers
+### `app/frontend/src/pages/AchievementsPage.tsx` (256 lines)
+- exports: AchievementsPage:191
+- api.ts calls: getAchievements, getAchievers, getMyProfile, loginUrl, searchPlayers
 
 ### `app/frontend/src/pages/CloudPage.tsx` (508 lines)
 - exports: CloudPage:24
@@ -142,12 +142,12 @@ lines and CRLF.
 - exports: CombatBoard:26, CombatMatchPage:156
 - api.ts calls: getCombatBoard, getCombatMatch, listCombatMatches
 
-### `app/frontend/src/pages/ConsolePage.tsx` (1508 lines)
-- exports: ConsolePage:420
+### `app/frontend/src/pages/ConsolePage.tsx` (1554 lines)
+- exports: ConsolePage:464
 - api.ts calls: forgetResponses, getConsoleLog, getConsoleOverview, getProcessingStatus, loginUrl, runConsole, searchConsolePlayers
 
-### `app/frontend/src/pages/HomePage.tsx` (584 lines)
-- exports: HomePage:370
+### `app/frontend/src/pages/HomePage.tsx` (597 lines)
+- exports: HomePage:382
 - api.ts calls: getActivity, getCombatBoard, getLastMatch, getLatestMatches, getLive, getOverview, getPlayersSeen
 
 ### `app/frontend/src/pages/LeaderboardPage.tsx` (541 lines)
@@ -166,7 +166,7 @@ lines and CRLF.
 - exports: PermissionsPage:21, Permissions:26
 - api.ts calls: changePermission, getPermissions
 
-### `app/frontend/src/pages/PlayerPage.tsx` (664 lines)
+### `app/frontend/src/pages/PlayerPage.tsx` (665 lines)
 - exports: PlayerPage:501
 - api.ts calls: getCombatPlayer, getCompanions, getPlayer, getPlayerHeatmap3d, getPlayerHeatmapBy, getTrends
 
@@ -174,9 +174,12 @@ lines and CRLF.
 - exports: PlayersPage:10
 - api.ts calls: searchPlayers
 
-### `app/frontend/src/pages/ProfilePage.tsx` (57 lines)
-- exports: ProfilePage:10
+### `app/frontend/src/pages/ProfilePage.tsx` (64 lines)
+- exports: ProfilePage:12
 - api.ts calls: loginUrl, saveMyProfile
+
+### `app/frontend/src/regions.ts` (92 lines)
+- exports: countryName:27, flagUrl:36, COUNTRIES:39, REGIONS:44, regionLabel:54, regionsFor:83, pickerLabel:90
 
 ### `app/frontend/src/useApi.ts` (79 lines)
 - exports: ApiState:4, useApi:18, useWhileVisible:55
@@ -249,11 +252,14 @@ lines and CRLF.
 - getMatchHeatmap3d -> `/api/matches/`
 - getPlayerHeatmap3d -> `/api/players/`
 - getPlayerBio -> `/api/profiles/`
+- getPublicBio -> `/api/players/`
 - savePlayerBio -> `/api/profiles/`
+- getPins -> `/api/profiles/`
+- savePin -> `/api/profiles/`
 - getMyProfile -> `/api/profiles/me`
 - saveMyProfile -> `/api/profiles/me`
 - getArenaProgress -> `/api/arena/progress`
-- getMegaVisible -> `/api/arena/visible`
+- getMegaVisible -> `/api/challenges`
 - getMegaPlayer -> `/api/arena/player/`
 - searchMegaPrizes -> `/api/arena/search`
 - getCombatPlayer -> `/api/combat/players/`

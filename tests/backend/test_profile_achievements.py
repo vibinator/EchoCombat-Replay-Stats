@@ -47,13 +47,13 @@ def test_edit_your_bio_is_won_or_not(tmp_path):
 
 
 def test_george_league_specials_are_full_challenges():
-    """The George League Specials (user, 2026-11-27): Rookie League only, from the league's own site; they count as full
+    """The George League Specials (user, 2026-11-27): Rookie and Varsity League (user, 2026-11-28), from the league's own site; they count as full
     challenges (user, same day), Edit your Bio too since 2026-11-28."""
     assert [r.id for r in pa.LEAGUE_RULES] == [280, 281, 282, 283, 284]
     for r in pa.LEAGUE_RULES:
         assert (r.period, r.counted, r.binary, r.group) == ("game", True, True, "George League")
         assert r.id not in {x.id for x in RULES + COMBAT_RULES} and r.id in RULE_IDS
-        assert "Rookie" in r.description
+        assert "Rookie League" in r.description and "Varsity League" in r.description
     assert pa.LEAGUE_RULE.name == "Join Echo Combat George League"
 
 
@@ -66,15 +66,15 @@ def test_league_cards_follow_the_players_discord_account(tmp_path):
         db.add(NakamaAccount(user_id="n2", discord_id="223456789012345678", username="n2", display_name=None, first_seen_at="t",
                              last_seen_at="t", replay_user_id="p2", link="player_id"))  # p2: linked by the Echo match list
         db.commit()
-    # p1 is in the league and on a team, p2 in the league only, p3 nowhere; one member has no page here
-    league.store(sm, league.Rosters(league={"123456789012345678", "223456789012345678", "999999999999999999"},
-                                    on_team={"123456789012345678"}), now="2026-11-27T10:00:00")
+    # p1 joined (on a team, played) and won, p2 joined only, p3 nowhere; one member has no page here
+    joined = {"123456789012345678", "223456789012345678", "999999999999999999"}
+    league.store(sm, league.Rosters(on_team=joined, played=joined, won={"123456789012345678"}), now="2026-11-27T10:00:00")
     with sm() as db:
         one = {i["id"]: i for i in pa.player_items(db, "123456789012345678")}
         two = {i["id"]: i for i in pa.player_items(db, "p2")}
         three = {i["id"]: i for i in pa.player_items(db, "p3")}
         shares = {i["id"]: i["unlocked_share"] for i in pa.catalogue(db)}
-    L, T = pa.LEAGUE_RULE.id, pa.LEAGUE_TEAM_RULE.id
+    L, T = pa.LEAGUE_RULE.id, pa.LEAGUE_WIN_RULE.id
     assert (one[L]["tier"], one[L]["unlocked_at"], one[T]["tier"]) == ("crown", "2026-11-27", "crown")
     assert (two[L]["progress"], two[T]["progress"]) == (1.0, 0.0)
     assert three[L]["progress"] == three[T]["progress"] == 0.0
@@ -92,12 +92,12 @@ def test_won_league_cards_count_in_totals_ranking_and_medal_collector(tmp_path):
     with sm() as db:
         db.add_all([Player(user_id=u, name=u, first_seen_at="t", last_seen_at="t") for u in ("123456789012345678", "p2")])
         db.commit()
-    league.store(sm, league.Rosters(league={"123456789012345678"}, on_team={"123456789012345678"}), now="2026-11-27T10:00:00")
+    league.store(sm, league.Rosters(played={"123456789012345678"}, won={"123456789012345678"}), now="2026-11-27T10:00:00")
     with sm() as db:
         items = pa.player_items(db, "123456789012345678")
         extra = pa.profile_progress(db)
         pid1, pid2 = (db.scalar(select(Player.id).where(Player.user_id == u)) for u in ("123456789012345678", "p2"))
-    assert extra == {pid1: [0.0, 1.0, 1.0, 0.0, 0.0, 0.0]}  # no bio; joined and on a team; p2 is not in the league
+    assert extra == {pid1: [0.0, 0.0, 0.0, 1.0, 1.0, 0.0]}  # no bio; played and won (no team: not joined); p2 is not in the league
 
     # the player's own answer: Medal Collector at 4 of its first 5 -> 6 with the two league cards
     collector = {"id": mc.id, "group": mc.group, "counted": True, "progress": pa._collector(4), "count": 4, "tier": None}
@@ -116,7 +116,7 @@ def test_won_league_cards_count_in_totals_ranking_and_medal_collector(tmp_path):
     ranked = pa.with_league(data, extra)
     one, two = ranked["progress"][pid1], ranked["progress"][pid2]
     league = slice(len(RULES), len(RULES) + 6)  # Edit your Bio, the league cards; the Combat cards come after them
-    assert one[league] == [0.0, 1.0, 1.0, 0.0, 0.0, 0.0] and one[index] == pa._collector(6) and two[index] == pa._collector(4)
+    assert one[league] == [0.0, 0.0, 0.0, 1.0, 1.0, 0.0] and one[index] == pa._collector(6) and two[index] == pa._collector(4)
     assert len(one) == len(two) == len(pa.COUNTED_RULES) and data["progress"][pid1] is base  # the cached ranking is not changed
     rows = dict((p, o) for p, _, o in ranked["rows"])
     assert rows[pid1] > rows[pid2] == round(0.1 * len(RULES) / len(pa.COUNTED_RULES), 4)

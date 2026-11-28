@@ -18,6 +18,21 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.11.28.25 — 20:41
+
+- **The five George League Specials now count the Varsity League too** (user, 28 Nov), not only Rookie. Each
+  description says "Rookie League or Varsity League", and the box note says "Rookie League and Varsity League".
+- **Only real players** (user: "only real players, that actually played and was on a team"):
+  - **Join Echo Combat George League** and **Join a George League Team**: be on a team (now or before) **and** play
+    at least one match. Being on the leaderboard alone no longer counts (Varsity lists 277 sign-ups; 35 have played).
+  - **Join as a George League Sub**: the League Sub role **and** at least one match played ("they must have
+    subbed/played an actual match"). Veteran subs count now, since they can play in Varsity.
+  - **Play / Win a George League Match**: one match played / won in either league, this season or an earlier one.
+- Cards given under the old rules are checked again at the first league read after the update. A card without a match
+  played is taken back until the player plays one; real ones keep their dates. Earlier Varsity seasons are read once
+  per leaderboard player (about 5 minutes at one request a second, first read only).
+- Nothing to do: restart, and the league is read a minute later (`league_members` gets two new columns in place).
+
 ## 2026.11.28.24 — 18:23
 
 - **Top 25 fastest players checked one by one** (user, 28 Nov: "check all of them ... look for laggy and weird speeding

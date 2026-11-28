@@ -231,23 +231,27 @@ class NakamaAccount(Base):
 
 
 class LeagueMember(Base):
-    """A Discord account seen in the Echo Combat George League's Rookie League (ecgleague.com, user 2026-11-27: Rookie only,
-    Varsity ignored), for its Specials (profile_achievements.py). Only the Discord id and the dates are kept, no names. Once
-    seen it stays: leaving the league or a team later does not take a completed challenge away. Kept across rebuilds: the
-    league's past rosters cannot be read again. Dates are ISO date and time, UTC, of the read that first saw it."""
+    """A Discord account seen in the Echo Combat George League, Rookie or Varsity League (ecgleague.com; Rookie only until
+    user 2026-11-28 added Varsity), for its Specials (profile_achievements.py). Only the Discord id and the dates are kept,
+    no names. Once seen it stays: leaving the league or a team later does not take a completed challenge away. Kept across
+    rebuilds: the league's past rosters cannot be read again. Dates are ISO date and time, UTC, of the read that first saw it."""
 
     __tablename__ = "league_members"
 
     discord_id: Mapped[str] = mapped_column(primary_key=True)
-    joined_at: Mapped[str | None]  # first seen in the Rookie League: on a Rookie team (now or before) or its leaderboard
-    team_at: Mapped[str | None]  # first seen on a Rookie team's roster, current or former
+    # the cards (league.settle, user 2026-11-28): Join and Team = on a team's roster (now or before) and a match played,
+    # Sub = the League Sub role and a match played; dated when both were first seen
+    joined_at: Mapped[str | None]
+    team_at: Mapped[str | None]
     last_seen_at: Mapped[str]  # last seen in any of the reads
-    # (user, 2026-11-27: three more Specials) first seen with a Rookie match played / won (any season), and as a League Sub
-    # allowed in Rookie (not a veteran, or given an override)
+    # (user, 2026-11-27: three more Specials) first seen with a match played / won (any season, either league)
     played_at: Mapped[str | None]
     won_at: Mapped[str | None]
     sub_at: Mapped[str | None]
+    roster_at: Mapped[str | None]  # first seen on a team's roster, current or former (raw, for joined_at / team_at)
+    sub_role_at: Mapped[str | None]  # first seen with the League Sub role (raw, for sub_at)
     archive_checked: Mapped[bool | None]  # earlier Rookie seasons read once from the player's own page (/api/player/<id>)
+    varsity_checked: Mapped[bool | None]  # the same for earlier Varsity seasons (user, 2026-11-28)
 
 
 class ChallengePin(Base):
