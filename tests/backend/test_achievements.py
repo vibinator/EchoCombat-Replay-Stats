@@ -265,7 +265,7 @@ def test_teammate_proximity_targets():
 def test_new_gear_challenges():
     starburst = [game(loadout=("rifle", "heal", "loc"))] * 30
     r = by_id(evaluate(starburst))
-    assert r[105]["tier"] == "bronze" and r[108]["tier"] == "bronze" and r[105]["new"]  # 30 games on the Veteran ladder: 20 / 50 / 80 / 120 (2026-11-26)
+    assert r[105]["tier"] == "bronze" and r[108]["tier"] == "bronze" and r[105]["new"]  # 30 games on the Veteran ladder: 20 / 60 / 100 / 200 (2026-11-29)
     assert r[86]["count"] == 0  # Forbidden Arsenal: the least-used experimental weapon (only Starburst played here)
     four = [game(loadout=(w, "heal", "loc")) for w in ("rifle", "magnum", "smg", "chain")] * 2
     assert (by_id(evaluate(four))[86]["count"], by_id(evaluate(four))[86]["levels"]) == (2, list(next(x for x in RULES if x.id == 123).levels))  # the No Gun Left Behind ladder

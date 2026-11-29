@@ -18,6 +18,13 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.11.29.7 — 16:57
+
+- **The All Time gear Veteran challenges need 200 games for the top tier, not 180** (user, 29 Nov). This goes for
+  every weapon, ordnance and tac mod Veteran and for Overcharged, 23 challenges in all. The lower tiers stay at
+  20 / 60 / 100 games. Anyone between 180 and 199 games with one item drops back from the top tier until they
+  reach 200.
+
 ## 2026.11.29.6 — 14:16
 
 - **The Echo Combat Mega Prize counts 2v2 and bigger again** (user, 29 Nov: "move Combat one back to 2v2"), as it did

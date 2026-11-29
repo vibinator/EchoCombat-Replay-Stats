@@ -348,21 +348,21 @@ TUNED_LEVELS: dict[int, tuple[float, ...]] = {
     52: (4, 6, 8, 12, 18),  # Phoeniconaias minor
     53: (4, 6, 8, 12, 18),  # Phoenicopterus ruber
     54: (15, 30, 50, 65, 80),  # Who Do I Have to Pew Pew Pew to Get a Combat Update Around Here? (user, 2026-11-05: 99 / 27 / 11 / 6 / 5 players since 1 Aug; was 15/30/60/130/195, which nobody ever reached)
-    # Every gear Veteran: 20 / 60 / 100 / 180 games (user, 2026-11-28: "base it on projected data in the last 1 month"), November's
+    # Every gear Veteran: 20 / 60 / 100 / 200 games (crown 200, user, 2026-11-29, was 180; user, 2026-11-28: "base it on projected data in the last 1 month"), November's
     # pace over 4 months: the typical standard item 25 / 17 / 7.4 % silver / gold / crown of the 95 regulars (Detonator crown
     # 20 %, Arc Mine 0 %; Aug-Nov as played 0-3 % crown). Was 20 / 50 / 80 / 120 (2026-11-26, "let's say November activity holds").
-    55: (20, 40, 60, 100, 180),  # Pulsar Veteran
-    56: (20, 40, 60, 100, 180),  # Nova Veteran
-    57: (20, 40, 60, 100, 180),  # Comet Veteran
-    58: (20, 40, 60, 100, 180),  # Meteor Veteran
-    59: (20, 40, 60, 100, 180),  # Detonator Veteran
-    60: (20, 40, 60, 100, 180),  # Stun Field Veteran
-    61: (20, 40, 60, 100, 180),  # Arc Mine Veteran
-    62: (20, 40, 60, 100, 180),  # Instant Repair Veteran
-    63: (20, 40, 60, 100, 180),  # Repair Matrix Veteran
-    64: (20, 40, 60, 100, 180),  # Threat Scanner Veteran
-    65: (20, 40, 60, 100, 180),  # Energy Barrier Veteran
-    66: (20, 40, 60, 100, 180),  # Phase Shift Veteran
+    55: (20, 40, 60, 100, 200),  # Pulsar Veteran
+    56: (20, 40, 60, 100, 200),  # Nova Veteran
+    57: (20, 40, 60, 100, 200),  # Comet Veteran
+    58: (20, 40, 60, 100, 200),  # Meteor Veteran
+    59: (20, 40, 60, 100, 200),  # Detonator Veteran
+    60: (20, 40, 60, 100, 200),  # Stun Field Veteran
+    61: (20, 40, 60, 100, 200),  # Arc Mine Veteran
+    62: (20, 40, 60, 100, 200),  # Instant Repair Veteran
+    63: (20, 40, 60, 100, 200),  # Repair Matrix Veteran
+    64: (20, 40, 60, 100, 200),  # Threat Scanner Veteran
+    65: (20, 40, 60, 100, 200),  # Energy Barrier Veteran
+    66: (20, 40, 60, 100, 200),  # Phase Shift Veteran
     # 4-month challenge period (user, 2026-11-26): the ladders nobody could finish in the last real 4 months (27 Jul-26 Nov,
     # 255 regulars) made reachable; the rest already land at a 2-6 % crown and stay.
     17: (1, 3, 5, 10, 20),  # Versatile Bot: days with any 12 different items (user, 2026-11-28), November's pace over 4 months 31 / 24 / 18 / 9 % of the 95 regulars, best 30 days; was 1 / 2 / 3 / 4 with all 12 standard items (best regular 2)
@@ -396,11 +396,11 @@ TUNED_LEVELS: dict[int, tuple[float, ...]] = {
     102: (2, 4, 6, 8, 10),  # Protostar Power Trip
     103: (2, 4, 6, 8, 10),  # Quark Storm
     104: (2, 4, 6, 8, 10),  # Here, There and Everywhere
-    105: (20, 40, 60, 100, 180),  # Starburst Veteran
-    106: (20, 40, 60, 100, 180),  # Protostar Veteran
-    107: (20, 40, 60, 100, 180),  # Quark Veteran
-    108: (20, 40, 60, 100, 180),  # Translocator Veteran
-    112: (20, 40, 60, 100, 180),  # Overcharged (renamed 2026-11-26, user; was "Overclocked")
+    105: (20, 40, 60, 100, 200),  # Starburst Veteran
+    106: (20, 40, 60, 100, 200),  # Protostar Veteran
+    107: (20, 40, 60, 100, 200),  # Quark Veteran
+    108: (20, 40, 60, 100, 200),  # Translocator Veteran
+    112: (20, 40, 60, 100, 200),  # Overcharged (renamed 2026-11-26, user; was "Overclocked")
     114: (20, 22, 25, 35, 45),  # rounder numbers (user, 2026-11-27), was (18, 22, 26, 35, 46); halfway to November's pace (user, 2026-11-26);  # Lobby Regular (Activity) (2026-11-11, user: crown for about 5 % (volume) of regulars after the death and bounds corrections; was 10/19/31/47/75)
     115: (7, 8.5, 10, 12, 15),  # halfway to November's pace (user, 2026-11-26);  # Loyal Bot (2026-11-11, user: crown for about 5 % (volume) of regulars after the death and bounds corrections; was 6/11/16/23/32)
     117: (5, 12, 20, 40, 70),  # November's pace over 4 months (user, 2026-11-28): 82 / 44 / 21 / 9.5 % of the 95 regulars, was 5 / 20 / 30 / 35 (crown 22 % at that pace); rounder numbers (user, 2026-11-27), was (5, 12, 19, 30, 36); halfway to November's pace (user, 2026-11-26);  # Time Well Wasted on Kronos II (Activity) (2026-11-11, user: crown for about 5 % (volume) of regulars after the death and bounds corrections; was 3.5/7.7/14/26/43)
@@ -411,19 +411,19 @@ TUNED_LEVELS: dict[int, tuple[float, ...]] = {
     130: (5, 8, 10, 15, 20),  # Blink and You'll Miss It
     131: (2, 4, 6, 8, 10),  # Full Charge
     132: (5, 8, 10, 15, 20),  # Charged Up
-    133: (20, 40, 60, 100, 180),  # Blazar Veteran
-    134: (20, 40, 60, 100, 180),  # Dot Field Veteran
+    133: (20, 40, 60, 100, 200),  # Blazar Veteran
+    134: (20, 40, 60, 100, 200),  # Dot Field Veteran
     135: (2, 4, 6, 8, 10),  # Blazing Trail
     136: (2, 4, 6, 8, 10),  # Dot to Dot
     137: (5, 8, 10, 15, 20),  # Blazar Barrage
     138: (5, 8, 10, 15, 20),  # Dot Matrix
-    265: (20, 40, 60, 100, 180),  # Attack Drone Veteran (user, 2026-11-20: the same gear numbers)
+    265: (20, 40, 60, 100, 200),  # Attack Drone Veteran (user, 2026-11-20: the same gear numbers)
     266: (2, 4, 6, 8, 10),  # Attack Drone Ace
     267: (5, 8, 10, 15, 20),  # Attack Drone Swarm
-    269: (20, 40, 60, 100, 180),  # Umbral Veil Veteran
+    269: (20, 40, 60, 100, 200),  # Umbral Veil Veteran
     270: (2, 4, 6, 8, 10),  # Behind the Umbral Veil
     271: (5, 8, 10, 15, 20),  # Shrouded in the Umbral Veil
-    273: (20, 40, 60, 100, 180),  # Neutron Veteran
+    273: (20, 40, 60, 100, 200),  # Neutron Veteran
     274: (2, 4, 6, 8, 10),  # Neutron Star
     275: (5, 8, 10, 15, 20),  # Neutron Flux
     142: (50, 55, 60, 67.5, 75),  # Statue (2026-11-11, user: eased and rounded after the play-area bounds, spawn points and death rules were corrected (stats version 16), which made it harder; was 54/61/67/73/80)  # loosened 2026-11-11 (user): steps of at least 8 % of the crown, the lower medals eased; was 50/55/60/70/75
