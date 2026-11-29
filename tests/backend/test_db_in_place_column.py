@@ -70,3 +70,33 @@ def test_lone_echo_counts_from_an_older_read_are_forgotten(tmp_path):
     with sessions() as db:
         assert dict(db.execute(select(MatchPlayer.match_id, MatchPlayer.frames_lone_wolf_near)).all()) == {1: None, 2: 50}
     engine.dispose()
+
+
+def test_hidden_top_speeds_are_cleared_at_start(tmp_path, monkeypatch):
+    """stats.HIDDEN_TOP_SPEEDS reaches the saved rows without reading the replay again (user, 2026-11-29)."""
+    import backend.stats as stats
+    path = tmp_path / "t.db"
+    engine, _ = open_db(path, 0)
+    engine.dispose()
+    con = sqlite3.connect(path)
+    con.execute("PRAGMA foreign_keys=OFF")
+
+    def insert(table, **given):
+        columns = [r[1] for r in con.execute(f"PRAGMA table_info({table})")]
+        values = {c: 0 for c in columns} | given
+        con.execute(f"INSERT INTO {table} ({', '.join(values)}) VALUES ({', '.join('?' * len(values))})", list(values.values()))
+
+    insert("players", id=1, user_id="111", name="fake")
+    insert("players", id=2, user_id="222", name="real")
+    insert("matches", id=1, session_id="abc-1", replay_id=1)  # saved in lower case: matched without regard to case
+    insert("matches", id=2, session_id="ABC-2", replay_id=2)
+    for match, player in ((1, 1), (1, 2), (2, 1)):
+        insert("match_players", match_id=match, player_id=player, top_speed=40.0, speed_sum=7.0)
+    con.commit()
+    con.close()
+    monkeypatch.setattr(stats, "HIDDEN_TOP_SPEEDS", {("ABC-1", "111")})
+    engine, sessions = open_db(path, 0)
+    with sessions() as db:
+        rows = {(r.match_id, r.player_id): (r.top_speed, r.speed_sum) for r in db.scalars(select(MatchPlayer))}
+    assert rows == {(1, 1): (0.0, 7.0), (1, 2): (40.0, 7.0), (2, 1): (40.0, 7.0)}  # that player in that match only, only the top speed
+    engine.dispose()

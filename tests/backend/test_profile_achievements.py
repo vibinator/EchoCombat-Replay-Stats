@@ -104,7 +104,7 @@ def test_won_league_cards_count_in_totals_ranking_and_medal_collector(tmp_path):
     result = {"total": len(RULES), "completed": 3, "overall": 0.5}
     out, cards = pa.counted_answer(result, [collector] + items)
     assert out["total"] == len(RULES) + len(pa.PROFILE_RULES) and out["completed"] == 3 + 2
-    assert cards[0]["count"] == 6 and cards[0]["tier"] == "bronze" and cards[0]["progress"] == pa._collector(6)
+    assert cards[0]["count"] == 6 and cards[0]["tier"] is None and cards[0]["progress"] == pa._collector(6)
     expected = (0.5 * len(RULES) - pa._collector(4) + pa._collector(6) + 2) / (len(RULES) + 6)
     assert out["overall"] == round(expected, 4) and result["total"] == len(RULES)  # the cached one is not changed
 

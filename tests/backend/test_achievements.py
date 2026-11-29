@@ -151,7 +151,7 @@ def test_the_popup_says_what_is_left():
 def test_all_time_and_overall():
     games = [game(deaths=10) for _ in range(100)]
     r = by_id(evaluate(games))
-    assert (r[68]["tier"], r[68]["count"]) == ("gold", 1000)  # 1000 deaths: 95 / 400 / 800 / 1,400 (halfway to November's pace, 2026-11-26)
+    assert (r[68]["tier"], r[68]["count"]) == ("silver", 1000)  # 1000 deaths: 100 / 1,000 / 1,500 / 3,000 (November's pace over 4 months, 2026-11-29)
     assert (r[59]["tier"], r[59]["count"]) == ("gold", 100)  # 100 games with Detonator (ordnance id 59): 20 / 50 / 80 / 120
     assert (r[67]["tier"], r[67]["count"]) == (None, 1)  # one loadout combination, ladder 6 / 12 / ...
     assert 0 < overall(list(r.values())) < 1
@@ -268,7 +268,7 @@ def test_new_gear_challenges():
     assert r[105]["tier"] == "bronze" and r[108]["tier"] == "bronze" and r[105]["new"]  # 30 games on the Veteran ladder: 20 / 60 / 100 / 200 (2026-11-29)
     assert r[86]["count"] == 0  # Forbidden Arsenal: the least-used experimental weapon (only Starburst played here)
     four = [game(loadout=(w, "heal", "loc")) for w in ("rifle", "magnum", "smg", "chain")] * 2
-    assert (by_id(evaluate(four))[86]["count"], by_id(evaluate(four))[86]["levels"]) == (2, list(next(x for x in RULES if x.id == 123).levels))  # the No Gun Left Behind ladder
+    assert (by_id(evaluate(four))[86]["count"], by_id(evaluate(four))[86]["levels"]) == (2, [2, 5, 10, 15])  # its own ladder since 2026-11-29: No Gun Left Behind went to 2 / 10 / 20 / 30, the experimental weapons stayed
 
 
 
@@ -313,17 +313,17 @@ def test_tiered_achievements():
         return [Game(**{**game(f"2026-10-{1 + i % 28:02d}").__dict__, "team": "blue", "winner": "blue", "rounds_lost": 0})
                 for i in range(n)]
 
-    expected = {0: (None, 0.0), 1: (None, 0.125), 2: ("bronze", 0.25), 10: ("bronze", 0.25 + 8 / 18 / 4), 20: ("silver", 0.5),
-                25: ("gold", 0.75), 28: ("gold", 0.75 + 3 / 5 / 4), 30: ("crown", 1.0), 40: ("crown", 1.0)}  # 2 / 20 / 25 / 30 (2026-11-27)
+    expected = {0: (None, 0.0), 1: (None, 0.125), 2: ("bronze", 0.25), 10: ("bronze", 0.25 + 8 / 28 / 4), 30: ("silver", 0.5),
+                50: ("gold", 0.75), 60: ("gold", 0.75 + 10 / 50 / 4), 100: ("crown", 1.0), 120: ("crown", 1.0)}  # 2 / 30 / 50 / 100 (2026-11-29)
     for n, (medal, progress) in expected.items():
         r = by_id(evaluate(sweeps(n)))[93]
-        assert (r["tier"], r["count"], r["levels"]) == (medal, n, [2, 20, 25, 30]), n
+        assert (r["tier"], r["count"], r["levels"]) == (medal, n, [2, 30, 50, 100]), n
         assert r["progress"] == pytest.approx(progress, abs=1e-4), n
     rule = next(r for r in RULES if r.id == 93)
-    assert "2 bronze, 20 silver, 25 gold, 30 crown" in rule.description
+    assert "2 bronze, 30 silver, 50 gold, 100 crown" in rule.description
     assert unlock_threshold(rule) == 0.25 and unlock_threshold(next(r for r in RULES if r.id == 69)) == 0.25
     delivery = next(r for r in RULES if r.id == 94)
-    assert "Deliver the payload to the end" in delivery.description and delivery.levels == (1, 10, 15, 20)
+    assert "Deliver the payload to the end" in delivery.description and delivery.levels == (1, 15, 30, 50)
 
 
 def test_ladders_with_units_and_periods():
@@ -357,7 +357,7 @@ def test_grand_tour_and_medal_collector():
     r = by_id(evaluate([won(m) for m in ("dyson", "combustion", "fission", "surge")]))
     assert r[122]["count"] == 1 and r[122]["tier"] == "bronze"
     # Medal Collector counts every challenge at silver or better (more of them since the ladders were retuned on 2026-11-04)
-    assert r[126]["levels"] == [5, 25, 65, 98]
+    assert r[126]["levels"] == [10, 50, 90, 110]  # user, 2026-11-29 (was 5 / 25 / 65 / 98)
     r = by_id(evaluate([won("dyson", f"2026-10-{1 + i % 28:02d}") for i in range(120)]))
     golds = sum(1 for x in r.values() if x["id"] != 126 and (x["count"] >= x["levels"][1] if "levels" in x else x["progress"] >= 1))
     assert golds > 0 and r[126]["count"] == golds  # Medal Collector counts silver-or-better medals of the others
@@ -478,7 +478,7 @@ def test_one_day_targets():
 
 def test_impossible_top_medals_were_lowered():
     levels = {rule.id: rule.levels for rule in RULES}
-    assert levels[72] == (12, 14.5, 17, 19.5) and levels[73] == (2.5, 2.75, 3.0, 3.3) and levels[100] == (40, 125, 150, 225)
+    assert levels[72] == (12, 14.5, 17, 19.5) and levels[73] == (2.5, 2.75, 3.0, 3.3) and levels[100] == (40, 150, 250, 500)
     assert levels[150] == (8, 24, 32, 40) and levels[151] == (16, 24, 28, 32)  # doubled again (user, 2026-11-27)
 
 

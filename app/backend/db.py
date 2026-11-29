@@ -46,6 +46,7 @@ def open_db(db_path: Path, cache_mb: int = 0) -> tuple[Engine, sessionmaker]:
     _add_missing_indexes(engine)
     _backfill_counted(engine)
     _forget_old_lone_echo(engine)
+    _hide_top_speeds(engine)
     return engine, sessionmaker(engine, expire_on_commit=False)
 
 
@@ -152,6 +153,20 @@ def _forget_old_lone_echo(engine: Engine) -> None:
             "UPDATE match_players SET frames_lone_wolf_near = NULL WHERE frames_lone_wolf_near IS NOT NULL AND match_id IN "
             "(SELECT m.id FROM matches m JOIN replays r ON r.id = m.replay_id "
             "WHERE r.stats_version IS NULL OR CAST(r.stats_version AS INTEGER) < :since)"), {"since": LONE_ECHO_SINCE})
+
+
+def _hide_top_speeds(engine: Engine) -> None:
+    """stats.HIDDEN_TOP_SPEEDS in the rows already saved (user, 2026-11-29: Caprison- and Chroined were still on the home
+    page). The list only took effect when the replay was read again, a step by hand per replay that was missed for the
+    Fission match. Now every start clears the saved top speed of the listed (match, player) pairs: nothing to re-read.
+    Only rows still holding a speed, so it does nothing once they are cleared."""
+    from .stats import HIDDEN_TOP_SPEEDS
+    with engine.begin() as conn:
+        for session, user in sorted(HIDDEN_TOP_SPEEDS):
+            conn.execute(text(
+                "UPDATE match_players SET top_speed = 0 WHERE top_speed > 0 "
+                "AND match_id IN (SELECT id FROM matches WHERE upper(session_id) = :session) "
+                "AND player_id IN (SELECT id FROM players WHERE user_id = :user)"), {"session": session.upper(), "user": user})
 
 
 def _add_columns_in_place(engine: Engine) -> None:
