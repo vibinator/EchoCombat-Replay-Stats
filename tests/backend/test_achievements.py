@@ -536,6 +536,10 @@ def test_three_days_are_rolling_24_hours():
     launch = [at(f"2026-11-27T22:{m:02d}:00") for m in range(0, 40, 5)] * 2  # 16 Detonator games on launch night
     launch += [at("2026-11-28T22:00:00")] * 2 + [at("2026-11-29T12:00:00")] * 2  # 20 games on 3 calendar dates
     assert by_id(evaluate(launch))[34]["count"] == 5  # 2 rolling days: stops at bronze
+    # what the 3-day rule holds back, for "25 played, 1 more day and they count" (user, 2026-11-29)
+    assert by_id(evaluate(launch))[34]["held"] == {"count": 20, "days": 2, "need": 3, "tier": "crown"}
+    assert "held" not in by_id(evaluate(launch + [at("2026-11-29T22:30:00")]))[34]  # nothing held back once it counts
+    assert "held" not in by_id(evaluate(launch[:4]))[34]  # 4 games: below the cap, nothing held back
     assert by_id(evaluate(launch + [at("2026-11-29T22:30:00")]))[34]["tier"] == "crown"  # the 3rd rolling day
     assert "Silver+: 3+ different days" in rule_notes(next(r for r in RULES if r.id == 34))
 

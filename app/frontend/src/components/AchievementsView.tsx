@@ -369,6 +369,7 @@ function ChallengeRow({ a, side }: { a: AnyBadge; side: "left" | "right" }) {
           </span>
         </div>
         <span className="ch-hint">{shortHint(a)}</span>
+        {!catalogue && !done && rowLeft(a) && <span className="ch-left" title={rowLeft(a)}>{rowLeft(a)}</span>}
         {catalogue ? (
           <div className="ch-bar" role="progressbar" aria-label={a.name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(fill * 100)}>
             <div style={{ width: `${fill * 100}%` }} />
@@ -492,14 +493,19 @@ function ChallengeCard({ a, onClose }: { a: AnyBadge; onClose?: () => void }) {
         </ol>
         {!catalogue && !a.binary && a.levels && a.count != null && (
           <span className="ch-best">
-            {BEST_LABELS[a.period] ?? "Your best"}: <b>{a.count.toLocaleString(undefined, { maximumFractionDigits: 2 })}{a.unit ?? ""}</b>
+            {BEST_LABELS[a.period] ?? "Your best"}:{" "}
+            {a.held ? (
+              <><b>{a.held.count.toLocaleString(undefined, { maximumFractionDigits: 2 })}{a.unit ?? ""}</b> played, <b>{a.count.toLocaleString(undefined, { maximumFractionDigits: 2 })}{a.unit ?? ""}</b> count until you play on a {ordinal(a.held.need)} day</>
+            ) : (
+              <b>{a.count.toLocaleString(undefined, { maximumFractionDigits: 2 })}{a.unit ?? ""}</b>
+            )}
           </span>
         )}
         {!catalogue && (
           <span className="ch-status">
             {a.progress! >= 1
               ? `Completed${a.unlocked_at ? ` ${a.unlocked_at}` : ""}`
-              : a.levels && a.count != null ? levelText(a.count, a.levels, a.unit) : `${pct(a.progress)} of the way`}
+              : a.held ? heldText(a as Achievement) : a.levels && a.count != null ? levelText(a.count, a.levels, a.unit) : `${pct(a.progress)} of the way`}
           </span>
         )}
         {!catalogue && <PinButton id={a.id} done={a.progress! >= 1} label />}
@@ -1092,7 +1098,7 @@ function levelText(count: number, levels: number[], unit = ""): string {
   return `${shown.toLocaleString()}${unit} more to reach ${LEVELS[next]}`;
 }
 
-export function Badge({ a, compact = false }: { a: AchievementRule & Partial<Pick<Achievement, "progress" | "tier" | "unlocked_at" | "count" | "try_next" | "untried" | "needs" | "per_item">> & Partial<Pick<AchievementRarity, "unlocked_share" | "completed_share">>; compact?: boolean }) {
+export function Badge({ a, compact = false }: { a: AchievementRule & Partial<Pick<Achievement, "progress" | "tier" | "unlocked_at" | "count" | "try_next" | "untried" | "needs" | "per_item" | "held">> & Partial<Pick<AchievementRarity, "unlocked_share" | "completed_share">>; compact?: boolean }) {
   const tier = a.tier ?? null;
   const catalogue = a.progress === undefined;
   const frame = tier ? `${tier}.png` : "lock_clear_no_square.png";
@@ -1595,7 +1601,9 @@ const NEXT_TIERS = 5;
  *  the player's best so far, and the conditions a game must meet. */
 function nextTierHow(a: Achievement, need: number): { where: string; conditions: string } {
   const unit = a.unit ?? "";
-  const best = `${(a.count ?? 0).toLocaleString()}${unit}`;
+  const best = a.held // the 3-day rule holds some back (2026-11-29)
+    ? `${a.held.count.toLocaleString()}${unit} played, ${(a.count ?? 0).toLocaleString()}${unit} count until you play on a ${ordinal(a.held.need)} day`
+    : `${(a.count ?? 0).toLocaleString()}${unit}`;
   const goal = `${need.toLocaleString()}${unit}`;
   const where: Record<string, string> = {
     game: `In a single game: reach ${goal}. Your best game so far: ${best}.`,
@@ -1647,7 +1655,7 @@ function TierCard({ a, n, share: s, pin = false }: { a: Achievement; n: { fracti
         </div>
         {pin && <PinButton id={a.id} done={false} />}
       </div>
-      <span className="next-tier-left">{levelText(a.count ?? 0, a.levels ?? [], unit)}</span>
+      <span className="next-tier-left">{a.held ? heldText(a) : levelText(a.count ?? 0, a.levels ?? [], unit)}</span>
       <div className="next-tier-bar" role="progressbar" aria-label={`${a.name}: ${pct(n.fraction)} of the way to ${n.medal}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(n.fraction * 100)}>
         <div style={{ width: `${n.fraction * 100}%` }} />
       </div>
@@ -1674,16 +1682,51 @@ const COUNT_NOUNS = /\b(games|days|kills|assists|wins|matches|rounds|deaths|minu
 /** What is left to complete a pinned ladder (the crown, its last tier) (user, 2026-11-28: "xx more games/etc to complete"):
  *  "40 more games to complete". Best-in-one-game / 24 hours / 7 days / 30 days rules say where the rest has to come from. */
 function leftToComplete(a: Achievement): string {
+  const within: Record<string, string> = { game: " in one game", day: " within 24 hours", week: " within 7 days", month: " within 30 days" };
+  return `${moreOf(a, toCrown(a, a.count ?? 0))}${within[a.period] ?? ""} to complete`;
+}
+
+/** What is left to the crown (the last tier) from `count`. */
+function toCrown(a: Pick<Achievement, "levels">, count: number): number {
   const levels = a.levels ?? [];
-  const left = Math.max(0, Math.round(((levels[levels.length - 1] ?? 0) - (a.count ?? 0)) * 100) / 100);
+  return Math.max(0, Math.round(((levels[levels.length - 1] ?? 0) - count) * 100) / 100);
+}
+
+/** "40 more games", "3.2 m/s more", "12 more" (the noun from the rule text when it has no unit). */
+function moreOf(a: Pick<Achievement, "unit" | "description">, left: number): string {
   const shown = Number.isInteger(left) ? left : Math.ceil(left * 10) / 10; // round up: "0.0 more" would be wrong
   const n = shown.toLocaleString();
   const unit = a.unit ?? "";
   const noun = unit.trim() ? undefined : ruleText(a.description).match(COUNT_NOUNS)?.[1];
   const one = noun && shown === 1 ? (noun === "matches" ? "match" : noun.slice(0, -1)) : noun;
-  const amount = unit.trim() ? `${n}${unit} more` : one ? `${n} more ${one}` : `${n} more`; // "3.2 m/s more", "40 more games"
-  const within: Record<string, string> = { game: " in one game", day: " within 24 hours", week: " within 7 days", month: " within 30 days" };
-  return `${amount}${within[a.period] ?? ""} to complete`;
+  return unit.trim() ? `${n}${unit} more` : one ? `${n} more ${one}` : `${n} more`;
+}
+
+const ordinal = (n: number) => `${n}${n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"}`;
+const days = (n: number) => `${n} more day${n === 1 ? "" : "s"}`;
+
+/** The 3-day rule holds some back (user, 2026-11-29: "Your best 7 days: 5" was misleading for 25 games on 2 days):
+ *  "Play on 1 more day and your 25 count: that completes it" / "... and your 12 count (gold), then 8 more to complete".
+ *  A new day = 24+ hours after the last one counted (rolling). */
+function heldText(a: Achievement): string {
+  const h = a.held!;
+  const rest = toCrown(a, h.count);
+  const then = rest > 0 ? `${h.tier ? ` (${h.tier})` : ""}, then ${moreOf(a, rest)} to complete` : ": that completes it";
+  return `Play on ${days(Math.max(1, h.need - h.days))} (24+ hours after your last) and your ${h.count.toLocaleString()}${a.unit ?? ""} count${then}`;
+}
+
+/** What is left, for the list row (user, 2026-11-29: "how many left to complete, without having to click into it"):
+ *  "1 more day and your 25 count: done", "15 more games on 2 more days to complete", "40 more games to complete". */
+function rowLeft(a: AnyBadge): string {
+  if (a.progress === undefined || a.progress >= 1 || !a.levels || a.count == null) return "";
+  const x = a as Achievement;
+  if (x.held) {
+    const rest = toCrown(x, x.held.count);
+    return `${days(Math.max(1, x.held.need - x.held.days))} and your ${x.held.count.toLocaleString()}${x.unit ?? ""} count${rest > 0 ? `, then ${moreOf(x, rest)}` : ": done"}`;
+  }
+  const dayNeed = x.needs?.find((n) => /different days/.test(n.what));
+  const dayLeft = dayNeed ? Math.max(0, dayNeed.need - dayNeed.have) : 0;
+  return `${moreOf(x, toCrown(x, x.count!))}${dayLeft > 0 ? ` on ${days(dayLeft)}` : ""} to complete`;
 }
 
 // --- Pinned challenges (user, 2026-11-27) ------------------------------------------------------------------------------

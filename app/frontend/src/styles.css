@@ -5860,6 +5860,8 @@ tr.cloud-drop-on td {
 /* A few words under each row's name saying what the challenge is (user, 2026-11-26) */
 .ch-main { gap: 4px; }
 .ch-hint { margin-top: -2px; font-size: 0.75rem; line-height: 1.2; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* what is left to complete, on the row itself (user, 2026-11-29: "without having to click into it") */
+.ch-left { font-size: 0.75rem; line-height: 1.2; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* "5th Loadout when?": every loadout not used yet, folded under its count (user, 2026-11-27) */
 .untried-loadouts { font-size: 0.85rem; }

@@ -18,6 +18,18 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.11.29.2 — 13:25
+
+- **What is left to complete, on every challenge row** (user, 29 Nov: "how many left to complete the challenge, without
+  having to click into it"): under the name, "15 more games on 1 more day to complete", "40 more kills to complete". On
+  7-day challenges it includes the days still needed for the 3-day rule.
+- **"Your best 7 days: 5" no longer hides games the 3-day rule holds back** (user: "this is misleading"). With 25 Nova
+  games on 2 days the card now says "Your best 7 days: 25 played, 5 count until you play on a 3rd day" and "Play on 1
+  more day (24+ hours after your last) and your 25 count: that completes it"; the row says "1 more day and your 25
+  count: done". The same on the "Your next tiers" and pinned cards. Counts, medals and rankings do not change: the
+  server only adds what is held back (`held` in a player's challenges).
+- Nothing to do. The saved challenge results are worked out again after the update (achievements.py changed).
+
 ## 2026.11.29.1 — 12:43
 
 - **Completion dates of "any 24 hours", "any 7 days" and "any 30 days" challenges are now the date of the game that

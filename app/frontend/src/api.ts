@@ -824,6 +824,9 @@ export interface Achievement extends AchievementRule {
   /** What the challenge needs besides its target and how much the player has (user, 2026-11-28): games for the all-time
    *  averages; days / minutes in the player's latest 7 days (to `window`, their latest game) for the 7-day ones. */
   needs?: { what: string; have: number; need: number; window?: string }[];
+  /** What the 3-day rule holds back (user, 2026-11-29): the most played in any 7 days (`count`, more than what counts),
+   *  on how many rolling days of the `need`, and the medal it gives once it counts. Absent when nothing is held back. */
+  held?: { count: number; days: number; need: number; tier: "bronze" | "silver" | "gold" | "crown" | null };
   /** "Least-used" challenges (No Gun Left Behind, Loadout Scholar Bot, Forbidden Arsenal): games with each item, least first */
   per_item?: { name: string; games: number }[];
   try_next?: { weapon: string; tacmod: string; ordnance: string; label: string }[]; // "Different loadouts": ones this player has not tried

@@ -731,6 +731,9 @@ def _only_games(slot: str, code: str, min_days: int = 0):
         return len(hits) if rolling_days(hits, min_days) >= min_days else WEEK_GEAR_FREE
     only_games.use_only = True  # shown as a rule note
     only_games.min_days = min_days
+    if min_days:  # "held" in evaluate: the games the 3-day rule does not count yet
+        only_games.uncapped = lambda games: sum(1 for g in games if code in g._only[slot])
+        only_games.cap = WEEK_GEAR_FREE
     return only_games
 
 
@@ -1273,6 +1276,7 @@ def spread_week(rule: Rule) -> Rule:
             return value
         return value if _days_adding(count, games, WEEK_MIN_DAYS) >= WEEK_MIN_DAYS else cap
     spread.days_adding = lambda games: _days_adding(count, games)
+    spread.uncapped, spread.cap = count, cap  # "held" in evaluate
     for attr in ("min_length", "min_s", "enough_players", "min_per_team", "use_only"):
         if hasattr(count, attr):
             setattr(spread, attr, getattr(count, attr))
@@ -1419,6 +1423,20 @@ def requirements(rule: Rule, games: list) -> list[dict]:
     return out
 
 
+def _held(rule: Rule, groups: list[list], n: float) -> dict | None:
+    """What the 3-day rule holds back (user, 2026-11-29: "Your best 7 days: 5" was misleading for 25 games on 2 days):
+    the most the player got in any 7 days, and on how many rolling days, when that is more than what counts (`n`, stopped
+    at the cap). The website says "25 played, 1 more day and they count". None when nothing is held back."""
+    count = rule.count
+    if not hasattr(count, "uncapped") or n != count.cap:  # held back = stopped exactly at the cap
+        return None
+    best, window = max(((count.uncapped(g), g) for g in groups if g), key=lambda x: x[0], default=(0, None))
+    if best <= n:
+        return None
+    days = count.days_adding(window) if hasattr(count, "days_adding") else _days_adding(count, window)
+    return {"count": round(best, 2), "days": days, "need": WEEK_MIN_DAYS, "tier": level_tier(best, rule.levels)}
+
+
 def evaluate(games: list, rules: list[Rule] = RULES) -> list[dict]:
     """Progress per rule: best period, capped at 1. Ladders also report the best count per period group."""
     groups = {p: _groups(games, p) for p in _used_periods(rules) | {"all"}}
@@ -1440,6 +1458,9 @@ def evaluate(games: list, rules: list[Rule] = RULES) -> list[dict]:
         }
         if n is not None:  # the website shows "12 / 25 for diamond"
             entry |= {"tier": level_tier(n, rule.levels), "count": round(n, 2), "levels": list(rule.levels), "unit": rule.unit}
+            held = _held(rule, groups[_week_key(rule)], n)
+            if held:
+                entry["held"] = held
         needs = requirements(rule, games)
         if needs:
             entry["needs"] = needs
