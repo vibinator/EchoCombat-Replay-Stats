@@ -275,6 +275,43 @@ def test_combat_prize_needs_3v3_and_the_arena_prize_4v4(tmp_path):
         assert {p.user_id for p in db.scalars(select(ArenaPlayer))} == set("12345678")
 
 
+def test_arena_keeps_what_the_list_showed_when_a_match_is_counted(tmp_path):
+    """User, 2026-11-29: "saving more Arena API data in the future" (the 4v4 rule could not be applied to matches already
+    counted: no team sizes were kept). Team sizes, the player's team, map, start time, score and region are kept."""
+    steps = int(MIN_PRESENT_S // 60) + 2
+    lab = label("m1", list("abcdefgh") + ["w"])
+    for i, p in enumerate(lab["players"]):
+        p["team"] = "spectator" if p["user_id"] == "w" else "blue" if i < 4 else "orange"
+    lab |= {"level": "mpl_arena_a", "start_time": "2026-11-29T14:04:24Z", "game_state": {"blue_score": 5, "orange_score": 2},
+            "broadcaster": {"region": "Louisiana", "default_region": "us-louisiana"}}
+    odd = label("m2", list("ijklmnop"))  # no teams yet, and fields that are not what they should be: left empty, still counted
+    odd |= {"level": 7, "start_time": None, "game_state": "?", "broadcaster": ["x"]}
+    t, sm = tracker(tmp_path, [[lab, odd]] * steps)
+    for i in range(steps):
+        t.poll(now=1000.0 + 60 * i)
+    with sm() as db:
+        a = db.get(ArenaCounted, ("m1", "a"))
+        assert (a.blue, a.orange, a.spectators, a.seen, a.team) == (4, 4, 1, 8, "blue") and a.present_s >= MIN_PRESENT_S
+        assert (a.level, a.match_started_at, a.blue_score, a.orange_score, a.region) == ("mpl_arena_a", "2026-11-29T14:04:24Z", 5, 2, "Louisiana")
+        assert db.get(ArenaCounted, ("m1", "h")).team == "orange" and db.get(ArenaCounted, ("m1", "w")) is None
+        i = db.get(ArenaCounted, ("m2", "i"))
+        assert (i.blue, i.orange, i.seen, i.team, i.level, i.match_started_at, i.blue_score, i.region) == (0, 0, 8, None, None, None, None, None)
+
+
+def test_an_older_arena_history_gets_the_new_columns_and_keeps_its_rows(tmp_path):
+    import sqlite3
+    path = tmp_path / "old.db"
+    con = sqlite3.connect(path)
+    con.execute("CREATE TABLE arena_counted (match_id VARCHAR NOT NULL, user_id VARCHAR NOT NULL, counted_at FLOAT NOT NULL, PRIMARY KEY (match_id, user_id))")
+    con.execute("INSERT INTO arena_counted VALUES ('m0', 'a', 1000.0)")
+    con.commit()
+    con.close()
+    _, sm = open_db(path, 0)
+    with sm() as db:
+        old = db.get(ArenaCounted, ("m0", "a"))
+        assert old.counted_at == 1000.0 and old.blue is None and old.team is None  # kept, the new columns empty
+
+
 def test_combat_counted_from_the_list_once_per_match_and_kept(tmp_path):
     from backend.models import NakamaCombatCounted, NakamaCombatPlayer
     six = list("abcdefgh")  # 8 seen: big enough for both (Arena needs 8, Combat 6)

@@ -386,6 +386,20 @@ class ArenaCounted(Base):
     match_id: Mapped[str] = mapped_column(primary_key=True)
     user_id: Mapped[str] = mapped_column(primary_key=True)
     counted_at: Mapped[float] = mapped_column(index=True)  # epoch s
+    # What the match list showed when the match was counted (user, 2026-11-29: "saving more Arena API data in the future",
+    # after the 4v4 rule could not be applied to matches already counted: no team sizes were kept). All empty (NULL) for
+    # matches counted before 2026.11.29.5; none of it changes what counts, it is there for a later rule change or dispute.
+    present_s: Mapped[float | None]  # seconds this player was seen in the match
+    blue: Mapped[int | None]  # players on each team (not spectators) at that poll
+    orange: Mapped[int | None]
+    spectators: Mapped[int | None]
+    seen: Mapped[int | None]  # players in the match who were not watching (blue + orange + not on a team yet)
+    team: Mapped[str | None]  # this player's team ("blue", "orange"; None = not set on the list yet)
+    level: Mapped[str | None]  # the map, as the list names it ("mpl_arena_a")
+    match_started_at: Mapped[str | None]  # the match's start time on the list (UTC, ISO)
+    blue_score: Mapped[int | None]  # the score at that poll (not the final score: the match goes on)
+    orange_score: Mapped[int | None]
+    region: Mapped[str | None]  # the game server's region ("Louisiana")
 
 
 class NakamaCombatPlayer(Base):

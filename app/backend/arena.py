@@ -64,7 +64,9 @@ class _Kind:
     def __init__(self, name, is_match, player_model, counted_model, min_team=MIN_TEAM):
         self.min_team = min_team  # players per team a match needs
         self.min_seen = 2 * min_team  # ... or this many players seen in it (Arena 8, Combat 6)
-        self.audited = counted_model is NakamaCombatCounted  # only Combat keeps the audit columns
+        # the columns of the counted row besides its key and time: what the list showed when the match was counted (Combat:
+        # sizes and time present; Arena since 2026-11-29 also the team, map, start time, score and region)
+        self.audit_columns = {c.name for c in counted_model.__table__.columns} - {"match_id", "user_id", "counted_at"}
         self.name, self.is_match, self.player_model, self.counted_model = name, is_match, player_model, counted_model
         self.seen: dict[tuple[str, str], list[float]] = {}  # (match id, user id) -> [last seen, seconds present]
         self.counted: dict[tuple[str, str], float] = {}  # (match id, user id) -> counted at, the last DEDUPE_S only
@@ -74,6 +76,7 @@ class _Kind:
         self.counted_since_start = 0
         self.matches_now = self.players_now = 0
         self.sizes: dict[str, tuple[int, int, int]] = {}  # match id -> (blue, orange, spectators) at the latest poll
+        self.labels: dict[str, dict] = {}  # match id -> its entry on the list at the latest poll (for the audit columns)
 
 
 class Tracker:
@@ -186,11 +189,12 @@ class Tracker:
         present: dict[tuple[str, str], dict] = {}
         barred: set[str] = set()
         small: set[tuple[str, str]] = set()  # in a match smaller than k.min_team per team right now: may not count yet
-        k.sizes = {}
+        k.sizes, k.labels = {}, {}
         for label in data.get("labels") or []:
             if k.is_match(label):
                 teams = [p.get("team") for p in label.get("players") or []]
                 k.sizes[str(label.get("id"))] = (teams.count("blue"), teams.count("orange"), sum(1 for t in teams if t in NON_PLAYER_TEAMS))
+                k.labels[str(label.get("id"))] = label
                 seen = sum(1 for t in teams if t not in NON_PLAYER_TEAMS)
                 too_small = seen < k.min_seen and (teams.count("blue") < k.min_team or teams.count("orange") < k.min_team)
                 for p in label.get("players") or []:
@@ -259,14 +263,33 @@ class Tracker:
         k.counted = {key: at for key, at in k.counted.items() if key[1] not in user_ids}
         k.seen = {key: v for key, v in k.seen.items() if key[1] not in user_ids}
 
+    @staticmethod
+    def _audit(k: _Kind, match_id: str, user_id: str, p: dict) -> dict:
+        """What the list showed about a match and a player when it is counted. The list is someone else's data: only short
+        text and whole numbers are kept, anything else is left empty."""
+        def text(v, limit=64):
+            return v[:limit] if isinstance(v, str) and v else None
+
+        def whole(v):
+            return int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and abs(v) < 1e9 else None
+        blue, orange, spectators = k.sizes.get(match_id, (None, None, None))
+        label = k.labels.get(match_id) or {}
+        players = label.get("players") if isinstance(label.get("players"), list) else []
+        state = label.get("game_state") if isinstance(label.get("game_state"), dict) else {}
+        server = label.get("broadcaster") if isinstance(label.get("broadcaster"), dict) else {}
+        return {
+            "present_s": k.seen.get((match_id, user_id), [0, None])[1], "blue": blue, "orange": orange, "spectators": spectators,
+            "seen": sum(1 for x in players if isinstance(x, dict) and x.get("team") not in NON_PLAYER_TEAMS) if label else None,
+            "team": text(p.get("team"), 16), "level": text(label.get("level")), "match_started_at": text(label.get("start_time"), 40),
+            "blue_score": whole(state.get("blue_score")), "orange_score": whole(state.get("orange_score")),
+            "region": text(server.get("region")) or text(server.get("default_region")),
+        }
+
     def _save(self, k: _Kind, new, now: float) -> None:
         stamp = datetime.fromtimestamp(now).isoformat(timespec="seconds")
         with self.sessionmaker() as db:
             for (match_id, user_id), p in new:
-                audit = {}
-                if k.audited:
-                    blue, orange, spectators = k.sizes.get(match_id, (None, None, None))
-                    audit = {"present_s": k.seen.get((match_id, user_id), [0, None])[1], "blue": blue, "orange": orange, "spectators": spectators}
+                audit = {name: value for name, value in self._audit(k, match_id, user_id, p).items() if name in k.audit_columns}
                 db.add(k.counted_model(match_id=match_id, user_id=user_id, counted_at=now, **audit))
                 row = db.get(k.player_model, user_id)
                 if row is None:
