@@ -230,20 +230,23 @@ function ChallengeList({ items, label, single = false }: { items: AnyBadge[]; la
 /** A won-or-not challenge (user, 2026-11-26): a single step, the crown. */
 const BINARY_STEP = { medal: "crown", label: "Complete" };
 
-function medalSteps(a: AnyBadge): { medal: string; label: string; state: "done" | "current" | "later"; fill: number }[] {
+function medalSteps(a: AnyBadge): { medal: string; label: string; state: "done" | "current" | "later"; fill: number; pending: number }[] {
   const catalogue = a.progress === undefined;
   if (a.binary) {
     const done = !catalogue && (a.progress ?? 0) >= 1;
-    return [{ ...BINARY_STEP, fill: done ? 1 : 0, state: done ? "done" : catalogue ? "later" : "current" }];
+    return [{ ...BINARY_STEP, fill: done ? 1 : 0, pending: 0, state: done ? "done" : catalogue ? "later" : "current" }];
   }
   const raw = a.levels && (catalogue || a.count != null)
     ? a.levels.map((need, i) => {
         const prev = i ? a.levels![i - 1] : 0;
-        return { medal: LEVELS[i] as string, label: `${need.toLocaleString()}${a.unit ?? ""}`, fill: catalogue ? 0 : Math.max(0, Math.min(1, (a.count! - prev) / (need - prev))) };
+        const part = (n: number) => Math.max(0, Math.min(1, (n - prev) / (need - prev)));
+        const fill = catalogue ? 0 : part(a.count!);
+        // played but held back by the 3-day rule (user, 2026-11-29): the striped part of the bar
+        return { medal: LEVELS[i] as string, label: `${need.toLocaleString()}${a.unit ?? ""}`, fill, pending: a.held ? Math.max(0, part(a.held.count) - fill) : 0 };
       })
     : PERCENT_STEPS.map((s, i) => {
         const prev = i ? PERCENT_STEPS[i - 1].at : 0;
-        return { medal: s.medal, label: `${Math.round(s.at * 100)}%`, fill: catalogue ? 0 : Math.max(0, Math.min(1, ((a.progress ?? 0) - prev) / (s.at - prev))) };
+        return { medal: s.medal, label: `${Math.round(s.at * 100)}%`, pending: 0, fill: catalogue ? 0 : Math.max(0, Math.min(1, ((a.progress ?? 0) - prev) / (s.at - prev))) };
       });
   const chasing = catalogue ? -1 : raw.findIndex((s) => s.fill < 1);
   return raw.map((s, i) => ({ ...s, state: s.fill >= 1 ? "done" : i === chasing ? "current" : "later" }));
@@ -369,7 +372,6 @@ function ChallengeRow({ a, side }: { a: AnyBadge; side: "left" | "right" }) {
           </span>
         </div>
         <span className="ch-hint">{shortHint(a)}</span>
-        {!catalogue && !done && rowLeft(a) && <span className="ch-left" title={rowLeft(a)}>{rowLeft(a)}</span>}
         {catalogue ? (
           <div className="ch-bar" role="progressbar" aria-label={a.name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(fill * 100)}>
             <div style={{ width: `${fill * 100}%` }} />
@@ -380,8 +382,11 @@ function ChallengeRow({ a, side }: { a: AnyBadge; side: "left" | "right" }) {
             {medalSteps(a).map((s) => (
               <span key={s.medal} className={`ch-seg t-${s.medal} ${s.state}`} title={`${s.medal}: ${s.label}`}>
                 <span style={{ width: `${s.fill * 100}%` }} />
+                {s.pending > 0 && <span className="pending" style={{ width: `${s.pending * 100}%` }} />}
               </span>
             ))}
+            {/* what is left, written in the bar itself (user, 2026-11-29: "integrate it into the bar") */}
+            {!done && rowLeft(a) && <span className="ch-bar-text" title={rowLeft(a)}>{rowLeft(a)}</span>}
           </div>
         )}
       </div>

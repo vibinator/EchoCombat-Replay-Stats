@@ -5820,9 +5820,25 @@ tr.cloud-drop-on td {
 .ch-row.right .ch-seg { justify-content: flex-end; }
 .ch-seg > span { display: block; height: 100%; border-radius: inherit; background: var(--tier); }
 .ch-seg.done > span { box-shadow: 0 0 8px color-mix(in srgb, var(--tier) 55%, transparent); }
+/* What is left to complete, written in the bar (user, 2026-11-29: on the row "without having to click into it", then
+   "integrate it into the bar"): the bar is tall enough for one line, the text sits over it with a halo of the page colour.
+   Striped = played but held back by the 3-day rule until another day is played. */
+.ch-row:not(.catalogue) .ch-bar.segmented { height: 16px; }
+.ch-row .ch-seg { border-radius: 5px; }
+.ch-seg > span.pending {
+  border-radius: 0; box-shadow: none;
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--tier) 55%, transparent) 0 4px, color-mix(in srgb, var(--tier) 18%, transparent) 4px 8px);
+}
+.ch-row.right .ch-seg { flex-direction: row-reverse; justify-content: flex-start; }
+.ch-bar-text {
+  position: absolute; inset: 0; padding: 0 7px; display: flex; align-items: center; pointer-events: none;
+  font-size: 0.7rem; font-weight: 700; line-height: 1; color: var(--text); white-space: nowrap; overflow: hidden;
+  text-shadow: 0 0 3px var(--panel), 0 0 3px var(--panel), 0 0 5px var(--panel), 0 0 5px var(--panel);
+}
+.ch-bar-text { justify-content: center; }
 @media (max-width: 760px) {
   .ch-row.right .ch-bar.segmented { flex-direction: row; }
-  .ch-row.right .ch-seg { justify-content: flex-start; }
+  .ch-row.right .ch-seg { justify-content: flex-start; flex-direction: row; }
 }
 
 /* Headline says what "complete" means (user, 2026-11-26): every tier up to the crown, with the crown beside it */
@@ -5860,8 +5876,6 @@ tr.cloud-drop-on td {
 /* A few words under each row's name saying what the challenge is (user, 2026-11-26) */
 .ch-main { gap: 4px; }
 .ch-hint { margin-top: -2px; font-size: 0.75rem; line-height: 1.2; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* what is left to complete, on the row itself (user, 2026-11-29: "without having to click into it") */
-.ch-left { font-size: 0.75rem; line-height: 1.2; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* "5th Loadout when?": every loadout not used yet, folded under its count (user, 2026-11-27) */
 .untried-loadouts { font-size: 0.85rem; }

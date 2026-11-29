@@ -18,6 +18,15 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.11.29.3 — 13:29
+
+- **What is left to complete is now written in the challenge row's bar** (user, 29 Nov: "is it possible to integrate it
+  into the bar?"), not on a line of its own under the name: "15 more games on 1 more day to complete", "1 more day and
+  your 25 count: done". The bar is taller (16 px, was 8) so the line fits inside it; completed rows have no text.
+- **Striped part of the bar = played, but held back by the 3-day rule.** 25 Nova games on 2 days fill the bronze
+  segment and stripe the rest: one more day turns the stripes solid.
+- Website only: nothing is worked out again.
+
 ## 2026.11.29.2 — 13:25
 
 - **What is left to complete, on every challenge row** (user, 29 Nov: "how many left to complete the challenge, without
