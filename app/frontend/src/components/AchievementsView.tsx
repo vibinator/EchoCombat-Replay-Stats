@@ -675,11 +675,11 @@ export function MegaPrizesProfile({ userId }: { userId: string }) {
 
 /** What counts for each Mega Prize: shared by the Mega Prizes section and a player's profile row. */
 const MEGA_NOTES = {
-  // Combat: 2v2 and up (user, 2026-11-27: was 3v3); Arena keeps 3v3. The time period line (user, 2026-11-27: "include
+  // Combat: 3v3 and up again, Arena: 4v4 and up (user, 2026-11-29; Combat was 2v2 from 2026-11-27, Arena 3v3). The time period line (user, 2026-11-27: "include
   // that there is a time period"), without the end date (removed the same day)
   // cut to one short line each (user, 2026-11-28: "too many words, need to reduce the pane size")
-  combat: ["Prize period only · 4+ min · 2v2 or bigger"],
-  arena: ["Prize period only · public · 4+ min · 3v3 or bigger"],
+  combat: ["Prize period only · 4+ min · 3v3 or bigger"],
+  arena: ["Prize period only · public · 4+ min · 4v4 or bigger"],
 };
 
 function MegaPrizesProfileBody({ userId }: { userId: string }) {

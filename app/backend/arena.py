@@ -24,9 +24,12 @@ from .models import ArenaCounted, ArenaPlayer, NakamaAccount, NakamaCombatCounte
 
 URL = "https://g.echovrce.com/status/matches"
 MIN_PRESENT_S = 240.0  # time spent in one match before it counts (user, 2026-11-04)
-MIN_TEAM = 3  # a match needs 3v3 or bigger, or at least MIN_SEEN players seen in it (not spectators), when it would count (user, 2026-11-04)
-COMBAT_MIN_TEAM = 2  # the Echo Combat Mega Prize: 2v2 or bigger (user, 2026-11-27: "for ONLY the combat mega prizes"); Arena keeps 3
-MIN_SEEN = 6
+# Players per team a match needs when it would count, or twice that many players seen in it (not spectators: teams not set
+# yet on the list). User, 2026-11-29: the Arena Mega Prize needs 4v4 or bigger (was 3v3 since 2026-11-04) and the Echo Combat
+# one is back at 3v3 (was 2v2 from 2026-11-27, "for ONLY the combat mega prizes"). From the update on: what was counted before
+# stays counted (Arena keeps no team sizes of a counted match; Combat does, in its audit columns).
+MIN_TEAM = 4
+COMBAT_MIN_TEAM = 3
 TIMEOUT_S = 5
 MAX_BYTES = 5_000_000
 MAX_BACKOFF_S = 300.0
@@ -59,7 +62,8 @@ class _Kind:
     (user, 2026-11-05: the Echo Combat Mega Prize is counted from the Nakama match list too, no longer from the replays)."""
 
     def __init__(self, name, is_match, player_model, counted_model, min_team=MIN_TEAM):
-        self.min_team = min_team  # players per team a match needs (or MIN_SEEN seen)
+        self.min_team = min_team  # players per team a match needs
+        self.min_seen = 2 * min_team  # ... or this many players seen in it (Arena 8, Combat 6)
         self.audited = counted_model is NakamaCombatCounted  # only Combat keeps the audit columns
         self.name, self.is_match, self.player_model, self.counted_model = name, is_match, player_model, counted_model
         self.seen: dict[tuple[str, str], list[float]] = {}  # (match id, user id) -> [last seen, seconds present]
@@ -188,7 +192,7 @@ class Tracker:
                 teams = [p.get("team") for p in label.get("players") or []]
                 k.sizes[str(label.get("id"))] = (teams.count("blue"), teams.count("orange"), sum(1 for t in teams if t in NON_PLAYER_TEAMS))
                 seen = sum(1 for t in teams if t not in NON_PLAYER_TEAMS)
-                too_small = seen < MIN_SEEN and (teams.count("blue") < k.min_team or teams.count("orange") < k.min_team)
+                too_small = seen < k.min_seen and (teams.count("blue") < k.min_team or teams.count("orange") < k.min_team)
                 for p in label.get("players") or []:
                     if not (p.get("user_id") and label.get("id")):
                         continue
@@ -210,7 +214,7 @@ class Tracker:
             else:
                 secs = 0.0
             k.seen[key] = [now, secs]
-            if secs >= MIN_PRESENT_S and key not in k.counted and key not in small:  # needs 3+ per team (user, 2026-11-04); Combat 2+ (2026-11-27)
+            if secs >= MIN_PRESENT_S and key not in k.counted and key not in small:  # needs 4+ per team for Arena, 3+ for Combat (user, 2026-11-29)
                 new.append((key, p))
         for key in [key for key, v in k.seen.items() if key not in present and now - v[0] > 2 * self.interval + 1]:
             del k.seen[key]  # gone from the list

@@ -33,8 +33,8 @@ def tracker(tmp_path, snapshots, period=True):
 
 
 def test_status_for_the_console(tmp_path):
-    six = list("abcdef")
-    t, _ = tracker(tmp_path, [[label("m1", six)]] * 6)
+    eight = list("abcdefgh")  # 8 players seen = big enough for Arena (4v4, user 2026-11-29)
+    t, _ = tracker(tmp_path, [[label("m1", eight)]] * 6)
     assert t.status(now=1000.0)["state"] == "off"  # not started
     t.start()
     try:
@@ -42,7 +42,7 @@ def test_status_for_the_console(tmp_path):
         for i in range(6):
             t.poll(now=1000.0 + 60 * i)
         s = t.status(now=1300.0)
-        assert (s["state"], s["matches_now"], s["players_now"], s["counted_since_start"]) == ("working", 1, 6, 6)
+        assert (s["state"], s["matches_now"], s["players_now"], s["counted_since_start"]) == ("working", 1, 8, 8)
         assert s["last_ok_at"].endswith("+00:00") and s["last_counted_at"].endswith("+00:00")  # with a zone: shown in the viewer's time
         assert s["last_error"] is None
         assert t.status(now=1300.0 + 4 * 60)["state"] == "waiting"  # no answer for a while, no error recorded
@@ -80,10 +80,10 @@ def test_only_public_arena():
 
 def test_counts_after_three_minutes_once(tmp_path):
     steps = int(MIN_PRESENT_S // 60) + 3
-    six = list("abcdef")  # 6 players seen = big enough (3v3 or a min of 6, user 2026-11-04)
+    six = list("abcdefgh")  # 8 players seen = big enough (4v4 or a min of 8, user 2026-11-29; was 3v3 or 6)
     t, sm = tracker(tmp_path, [[label("m1", six)]] * steps + [[label("m1", ["a"])]])
     counted = [t.poll(now=1000.0 + 60 * i) for i in range(steps)]
-    assert sum(counted) == 6 and counted[:4] == [0, 0, 0, 0]  # 0-180 s in: not yet; 240 s: counted
+    assert sum(counted) == 8 and counted[:4] == [0, 0, 0, 0]  # 0-180 s in: not yet; 240 s: counted
     assert t.poll(now=1000.0 + 60 * steps) == 0  # already counted, never twice
     with sm() as db:
         assert {p.user_id: p.matches for p in db.scalars(select(ArenaPlayer))} == {u: 1 for u in six}
@@ -93,15 +93,15 @@ def test_spectators_and_moderators_are_not_counted_and_lose_their_record(tmp_pat
     steps = int(MIN_PRESENT_S // 60) + 1
     watching = label("m2", ["s", "m"])
     watching["players"][0]["team"], watching["players"][1]["team"] = "spectator", "moderator"
-    t, sm = tracker(tmp_path, [[label("m1", ["a", "s", "m", "b", "c", "d", "e"])]] * steps + [[watching]] * steps)
+    t, sm = tracker(tmp_path, [[label("m1", ["a", "s", "m", "b", "c", "d", "e", "f"])]] * steps + [[watching]] * steps)
     for i in range(steps):
         t.poll(now=1000.0 + 60 * i)
     with sm() as db:
-        assert {p.user_id for p in db.scalars(select(ArenaPlayer))} == set("asmbcde")  # counted while playing
+        assert {p.user_id for p in db.scalars(select(ArenaPlayer))} == set("asmbcdef")  # counted while playing
     for i in range(steps, 2 * steps):
         t.poll(now=1000.0 + 60 * i)
     with sm() as db:
-        assert {p.user_id for p in db.scalars(select(ArenaPlayer))} == set("abcde")  # seen as spectator/moderator: record gone
+        assert {p.user_id for p in db.scalars(select(ArenaPlayer))} == set("abcdef")  # seen as spectator/moderator: record gone
 
 
 def test_short_stays_and_other_modes_do_not_count(tmp_path):
@@ -116,13 +116,13 @@ def test_matches_are_recorded_outside_the_period_and_the_period_filters_them(tmp
     changing the dates recounts at once."""
     from backend.api.arena import arena_totals
     from datetime import datetime
-    six = list("abcdef")
+    six = list("abcdefgh")  # 8 seen: big enough for Arena (2026-11-29)
     steps = int(MIN_PRESENT_S // 60) + 2
     t0 = datetime(2026, 11, 20, 12).timestamp()
     t, sm = tracker(tmp_path, [[label("m1", six)]] * steps + [[label("m2", six)]] * steps, period=False)
-    assert sum(t.poll(now=t0 + 60 * i) for i in range(steps)) == 6  # no period set: recorded all the same
+    assert sum(t.poll(now=t0 + 60 * i) for i in range(steps)) == 8  # no period set: recorded all the same
     t1 = datetime(2026, 11, 25, 12).timestamp()
-    assert sum(t.poll(now=t1 + 60 * i) for i in range(steps)) == 6
+    assert sum(t.poll(now=t1 + 60 * i) for i in range(steps)) == 8
     with sm() as db:
         assert db.scalar(select(ArenaPlayer.matches).where(ArenaPlayer.user_id == "a")) == 2  # all-time total
         assert arena_totals(db, None, None) == []  # no period: nothing counts for the prize
@@ -252,26 +252,32 @@ def combat_label(match_id, users):
                          "team": "blue" if i % 2 else "orange"} for i, u in enumerate(users)]}
 
 
-def test_combat_prize_counts_from_2v2_arena_stays_3v3(tmp_path):
-    """The Echo Combat Mega Prize counts 2v2 and up (user, 2026-11-27: "for ONLY the combat mega prizes"); Arena keeps 3v3."""
+def test_combat_prize_needs_3v3_and_the_arena_prize_4v4(tmp_path):
+    """User, 2026-11-29: the Arena Mega Prize needs 4v4 or bigger (was 3v3), the Echo Combat one 3v3 again (was 2v2 from
+    2026-11-27)."""
     from backend.models import NakamaCombatCounted
     steps = int(MIN_PRESENT_S // 60) + 2
-    two = combat_label("S2.node", list("abcd"))  # 2v2
-    one = combat_label("S3.node", list("xyz"))  # 2v1: too small
-    arena_two = label("m9", list("pqrs"))
-    for i, p in enumerate(arena_two["players"]):
-        p["team"] = "blue" if i < 2 else "orange"  # an Arena 2v2: not counted
-    t, sm = tracker(tmp_path, [[two, one, arena_two]] * steps)
+
+    def sized(made, match_id, users, per_team):
+        lab = made(match_id, users)
+        for i, p in enumerate(lab["players"]):
+            p["team"] = "blue" if i < per_team else "orange"
+        return lab
+    combat_two = sized(combat_label, "S2.node", list("abcd"), 2)  # Combat 2v2: no longer counted
+    combat_three = sized(combat_label, "S3.node", list("uvwxyz"), 3)  # Combat 3v3: counted
+    arena_three = sized(label, "m3", list("ijklmn"), 3)  # Arena 3v3: no longer counted
+    arena_four = sized(label, "m4", list("12345678"), 4)  # Arena 4v4: counted
+    t, sm = tracker(tmp_path, [[combat_two, combat_three, arena_three, arena_four]] * steps)
     for i in range(steps):
         t.poll(now=1000.0 + 60 * i)
     with sm() as db:
-        assert {(c.match_id, c.user_id) for c in db.scalars(select(NakamaCombatCounted))} == {("S2.node", u) for u in "abcd"}
-        assert db.scalar(select(ArenaPlayer.user_id)) is None
+        assert {(c.match_id, c.user_id) for c in db.scalars(select(NakamaCombatCounted))} == {("S3.node", u) for u in "uvwxyz"}
+        assert {p.user_id for p in db.scalars(select(ArenaPlayer))} == set("12345678")
 
 
 def test_combat_counted_from_the_list_once_per_match_and_kept(tmp_path):
     from backend.models import NakamaCombatCounted, NakamaCombatPlayer
-    six = list("abcdef")
+    six = list("abcdefgh")  # 8 seen: big enough for both (Arena needs 8, Combat 6)
     t, sm = tracker(tmp_path, [[combat_label("S1.node", six), label("m1", six)]] * 7)
     for i in range(6):
         t.poll(now=1000.0 + 60 * i)

@@ -173,7 +173,7 @@ def _replay_history(db, start: str, end: str | None, accounts: dict[str, object]
     """Echo Combat matches from the replay files, per linked replay player (user, 2026-11-06: the Mega Prize now includes the
     replay history, linked by Discord id). Only matches that started BEFORE the Nakama match list began counting (the first
     NakamaCombatCounted row), so a match both sources saw is never counted twice. Same rules as the live count: 4+ minutes
-    played, public, 2+ players per team for at least half of the match (user, 2026-11-27: was 3+), inside the Mega Prize period, duplicate recordings left out."""
+    played, public, 3+ players per team for at least half of the match (COMBAT_MIN_TEAM; user, 2026-11-29: back from 2+), inside the Mega Prize period, duplicate recordings left out."""
     if not accounts:
         return {}
     first = db.scalar(select(func.min(NakamaCombatCounted.counted_at)))
