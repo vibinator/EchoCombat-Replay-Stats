@@ -18,6 +18,19 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.11.29.4 — 13:36
+
+- **Challenge rows are calmer** (user, 29 Nov: with the text in the bar "it looks too busy", "dont have the text on the
+  bar, but above it", and "the wording is confusing"). The bar is the slim one again with no text in it. Where you
+  stand is now a few words just above the far end of the bar, on the line of the hint, always in the same form: what
+  you played out of the crown's target and, while the 3-day rule is not met, the days out of 3:
+  "5 of 20 games", "5 of 20 games · 2 of 3 days", "20 of 20 games · 2 of 3 days" (all played, one more day and they
+  count). No more "1 day left", which read like a deadline. Only on challenges already started. Pointing at it gives
+  the full sentence; the % at the end of the name line is back.
+- The striped part of the bar stays, a little softer: played, but held back by the 3-day rule until another day is
+  played.
+- Website only: nothing is worked out again.
+
 ## 2026.11.29.3 — 13:29
 
 - **What is left to complete is now written in the challenge row's bar** (user, 29 Nov: "is it possible to integrate it

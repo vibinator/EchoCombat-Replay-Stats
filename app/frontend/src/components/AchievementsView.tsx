@@ -371,7 +371,11 @@ function ChallengeRow({ a, side }: { a: AnyBadge; side: "left" | "right" }) {
             {catalogue ? share : done ? "Completed!" : pct(a.progress)}
           </span>
         </div>
-        <span className="ch-hint">{shortHint(a)}</span>
+        {/* where the player stands, above the bar at its far end (user, 2026-11-29: "dont have the text on the bar, but above it") */}
+        <div className="ch-sub">
+          <span className="ch-hint">{shortHint(a)}</span>
+          {started && !done && rowLeft(a) && <span className="ch-left" title={rowLeftLong(a)}>{rowLeft(a)}</span>}
+        </div>
         {catalogue ? (
           <div className="ch-bar" role="progressbar" aria-label={a.name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(fill * 100)}>
             <div style={{ width: `${fill * 100}%` }} />
@@ -385,8 +389,6 @@ function ChallengeRow({ a, side }: { a: AnyBadge; side: "left" | "right" }) {
                 {s.pending > 0 && <span className="pending" style={{ width: `${s.pending * 100}%` }} />}
               </span>
             ))}
-            {/* what is left, written in the bar itself (user, 2026-11-29: "integrate it into the bar") */}
-            {!done && rowLeft(a) && <span className="ch-bar-text" title={rowLeft(a)}>{rowLeft(a)}</span>}
           </div>
         )}
       </div>
@@ -1720,9 +1722,26 @@ function heldText(a: Achievement): string {
   return `Play on ${days(Math.max(1, h.need - h.days))} (24+ hours after your last) and your ${h.count.toLocaleString()}${a.unit ?? ""} count${then}`;
 }
 
-/** What is left, for the list row (user, 2026-11-29: "how many left to complete, without having to click into it"):
- *  "1 more day and your 25 count: done", "15 more games on 2 more days to complete", "40 more games to complete". */
+/** Where the player stands, for the list row above the bar (user, 2026-11-29: "how many left to complete, without having
+ *  to click into it"; "1 day left" read like a deadline, "the wording is confusing"). Always the same two counts: what was
+ *  played out of the crown's target and, while the 3-day rule is not met, the days out of 3: "5 of 20 games",
+ *  "5 of 20 games · 2 of 3 days", "20 of 20 games · 2 of 3 days" (all played, one more day and they count; the card and
+ *  the hover text say it in full). Games held back by the rule are in the count, up to the target. */
 function rowLeft(a: AnyBadge): string {
+  if (a.progress === undefined || a.progress >= 1 || !a.levels || a.count == null) return "";
+  const x = a as Achievement;
+  const unit = x.unit ?? "";
+  const noun = unit.trim() ? "" : ` ${ruleText(x.description).match(COUNT_NOUNS)?.[1] ?? ""}`.trimEnd();
+  const num = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  const crown = x.levels![x.levels!.length - 1];
+  const dayNeed = x.needs?.find((n) => /different days/.test(n.what));
+  const dayPart = x.held ? ` · ${x.held.days} of ${x.held.need} days`
+    : dayNeed && dayNeed.have < dayNeed.need ? ` · ${dayNeed.have} of ${dayNeed.need} days` : "";
+  return `${num(Math.min(x.held?.count ?? x.count!, crown))} of ${num(crown)}${unit}${noun}${dayPart}`;
+}
+
+/** The same in full, for the hover text: "1 more day and your 25 count: done", "15 more games on 2 more days to complete". */
+function rowLeftLong(a: AnyBadge): string {
   if (a.progress === undefined || a.progress >= 1 || !a.levels || a.count == null) return "";
   const x = a as Achievement;
   if (x.held) {
