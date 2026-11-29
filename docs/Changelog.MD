@@ -18,6 +18,20 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.11.29.6 — 14:16
+
+- **The Echo Combat Mega Prize counts 2v2 and bigger again** (user, 29 Nov: "move Combat one back to 2v2"), as it did
+  since 27 Nov. The 3v3 of 2026.11.29.5 is undone; the prize card says "2v2 or bigger" again. If that version ran on
+  the site for a while, 2v2 Combat matches played then were not counted and cannot be added afterwards. The **Arena**
+  Mega Prize stays at **4v4 or bigger**.
+- **More is kept of every Arena match that is counted** (user: "saving more Arena API data in the future"). Until now
+  only the match, the player and the time were saved, which is why the 4v4 rule could not be applied to matches
+  already counted. From this update on each counted Arena match also keeps what the match list showed at that moment:
+  players on each team, spectators, players seen, the player's own team, the map, the match's start time, the score
+  so far, the server region and how long the player had been in the match. Nothing changes in what counts; it is
+  there for a later rule change or a disputed prize. Matches counted before stay as they are (those columns empty).
+- Nothing to do: the new columns are added to the database by themselves at the next start, the history is kept.
+
 ## 2026.11.29.5 — 14:08
 
 - **Mega Prizes: bigger matches needed** (user, 29 Nov). The **Arena** Mega Prize now counts a match only at **4v4 or
