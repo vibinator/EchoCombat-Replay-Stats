@@ -24,12 +24,14 @@ from .models import ArenaCounted, ArenaPlayer, NakamaAccount, NakamaCombatCounte
 
 URL = "https://g.echovrce.com/status/matches"
 MIN_PRESENT_S = 240.0  # time spent in one match before it counts (user, 2026-11-04)
-# Players per team a match needs when it would count, or twice that many players seen in it (not spectators: teams not set
-# yet on the list). User, 2026-11-29: the Arena Mega Prize needs 4v4 or bigger (was 3v3 since 2026-11-04) and the Echo Combat
-# one is back at 3v3 (was 2v2 from 2026-11-27, "for ONLY the combat mega prizes"). From the update on: what was counted before
-# stays counted (Arena keeps no team sizes of a counted match; Combat does, in its audit columns).
+# Players per team a match needs when it would count, or enough players seen in it (not spectators: teams not set yet on
+# the list): twice that many, and never fewer than MIN_SEEN. User, 2026-11-29: the Arena Mega Prize needs 4v4 or bigger (was
+# 3v3 since 2026-11-04), from the update on: what was counted before stays counted (no team sizes were kept of a counted
+# Arena match until then). The Echo Combat one stays at 2v2 or bigger (user, 2026-11-27: "for ONLY the combat mega prizes";
+# 3v3 for a few minutes on 2026-11-29, then "move Combat one back to 2v2").
 MIN_TEAM = 4
-COMBAT_MIN_TEAM = 3
+COMBAT_MIN_TEAM = 2
+MIN_SEEN = 6
 TIMEOUT_S = 5
 MAX_BYTES = 5_000_000
 MAX_BACKOFF_S = 300.0
@@ -63,7 +65,7 @@ class _Kind:
 
     def __init__(self, name, is_match, player_model, counted_model, min_team=MIN_TEAM):
         self.min_team = min_team  # players per team a match needs
-        self.min_seen = 2 * min_team  # ... or this many players seen in it (Arena 8, Combat 6)
+        self.min_seen = max(2 * min_team, MIN_SEEN)  # ... or this many players seen in it (Arena 8, Combat 6 as before)
         # the columns of the counted row besides its key and time: what the list showed when the match was counted (Combat:
         # sizes and time present; Arena since 2026-11-29 also the team, map, start time, score and region)
         self.audit_columns = {c.name for c in counted_model.__table__.columns} - {"match_id", "user_id", "counted_at"}
@@ -218,7 +220,7 @@ class Tracker:
             else:
                 secs = 0.0
             k.seen[key] = [now, secs]
-            if secs >= MIN_PRESENT_S and key not in k.counted and key not in small:  # needs 4+ per team for Arena, 3+ for Combat (user, 2026-11-29)
+            if secs >= MIN_PRESENT_S and key not in k.counted and key not in small:  # needs 4+ per team for Arena (user, 2026-11-29), 2+ for Combat (2026-11-27)
                 new.append((key, p))
         for key in [key for key, v in k.seen.items() if key not in present and now - v[0] > 2 * self.interval + 1]:
             del k.seen[key]  # gone from the list

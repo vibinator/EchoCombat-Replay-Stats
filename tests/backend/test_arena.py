@@ -252,9 +252,9 @@ def combat_label(match_id, users):
                          "team": "blue" if i % 2 else "orange"} for i, u in enumerate(users)]}
 
 
-def test_combat_prize_needs_3v3_and_the_arena_prize_4v4(tmp_path):
-    """User, 2026-11-29: the Arena Mega Prize needs 4v4 or bigger (was 3v3), the Echo Combat one 3v3 again (was 2v2 from
-    2026-11-27)."""
+def test_combat_prize_counts_from_2v2_and_the_arena_prize_from_4v4(tmp_path):
+    """The Echo Combat Mega Prize counts 2v2 and up (user, 2026-11-27: "for ONLY the combat mega prizes"); the Arena one needs
+    4v4 or bigger (user, 2026-11-29: was 3v3)."""
     from backend.models import NakamaCombatCounted
     steps = int(MIN_PRESENT_S // 60) + 2
 
@@ -263,15 +263,16 @@ def test_combat_prize_needs_3v3_and_the_arena_prize_4v4(tmp_path):
         for i, p in enumerate(lab["players"]):
             p["team"] = "blue" if i < per_team else "orange"
         return lab
-    combat_two = sized(combat_label, "S2.node", list("abcd"), 2)  # Combat 2v2: no longer counted
-    combat_three = sized(combat_label, "S3.node", list("uvwxyz"), 3)  # Combat 3v3: counted
+    combat_two = sized(combat_label, "S2.node", list("abcd"), 2)  # Combat 2v2: counted
+    combat_one = sized(combat_label, "S3.node", list("xyz"), 2)  # Combat 2v1: too small
+    combat_lopsided = sized(combat_label, "S4.node", list("qrstu"), 4)  # Combat 4v1: too small (5 seen is not enough either)
     arena_three = sized(label, "m3", list("ijklmn"), 3)  # Arena 3v3: no longer counted
     arena_four = sized(label, "m4", list("12345678"), 4)  # Arena 4v4: counted
-    t, sm = tracker(tmp_path, [[combat_two, combat_three, arena_three, arena_four]] * steps)
+    t, sm = tracker(tmp_path, [[combat_two, combat_one, combat_lopsided, arena_three, arena_four]] * steps)
     for i in range(steps):
         t.poll(now=1000.0 + 60 * i)
     with sm() as db:
-        assert {(c.match_id, c.user_id) for c in db.scalars(select(NakamaCombatCounted))} == {("S3.node", u) for u in "uvwxyz"}
+        assert {(c.match_id, c.user_id) for c in db.scalars(select(NakamaCombatCounted))} == {("S2.node", u) for u in "abcd"}
         assert {p.user_id for p in db.scalars(select(ArenaPlayer))} == set("12345678")
 
 
