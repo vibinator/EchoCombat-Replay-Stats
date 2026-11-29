@@ -18,6 +18,18 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.11.29.5 — 14:08
+
+- **Mega Prizes: bigger matches needed** (user, 29 Nov). The **Arena** Mega Prize now counts a match only at **4v4 or
+  bigger** (was 3v3), the **Echo Combat** Mega Prize at **3v3 or bigger** again (was 2v2 since 27 Nov). As before, a
+  match also counts when twice that many players are seen in it before teams are set (Arena 8, Combat 6), and a smaller
+  match starts counting once it grows. The prize cards say "4v4 or bigger" / "3v3 or bigger".
+- **From this update on.** Matches already counted stay counted: the Arena history keeps no team sizes, so 3v3 Arena
+  matches counted since the period began (27 Nov 21:20) cannot be told apart. The Combat history does keep them (a
+  recount without the 2v2 matches is possible if wanted).
+- The regular challenges are not touched: they still count 2v2 and bigger.
+- The code change went out in the second 2026.11.29.4 commit (14:05); this entry and version number were added after.
+
 ## 2026.11.29.4 — 13:36
 
 - **Challenge rows are calmer** (user, 29 Nov: with the text in the bar "it looks too busy", "dont have the text on the
