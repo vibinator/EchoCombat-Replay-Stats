@@ -674,3 +674,17 @@ def test_capture_challenges_count_own_time_on_the_point():
         assert "yourself" in r[i]["description"] and "rising" not in r[i]["description"]
     payload = Game(**{**game("2026-10-01").__dict__, "mode": "payload", "map": "fission", "point_s": 300.0})
     assert by_id(evaluate([payload]))[146]["count"] == 0
+
+
+def test_contested_challenges_count_own_contested_time_on_the_point():
+    """Contested Point, Standoff, Stalemate and Gridlock (user, 2026-11-29, "Option A"): the player's own time on the point
+    while it is contested, not the match's contested time wherever the player was."""
+    def cp(day, own_s, match_s=900.0):
+        return Game(**{**game(day).__dict__, "mode": "capture_point", "map": "dyson", "point_contested_s": own_s, "contested_s": match_s})
+
+    r = by_id(evaluate([cp("2026-10-01", 120.0), cp("2026-10-02", None), cp("2026-10-03", 30.0)]))
+    assert (r[147]["count"], r[147]["tier"], r[147]["levels"]) == (2.0, "gold", [0.5, 1.5, 2, 3])  # the best game: 2 min of their own
+    assert r[301]["count"] == 2.5 and r[301]["levels"] == [15, 30, 75, 150]  # 120 + 0 + 30 s, not 45 min of match time
+    assert r[299]["levels"] == [2, 3, 5, 10] and r[300]["levels"] == [3, 5, 10, 25]
+    for i in (147, 299, 300, 301):
+        assert "yourself" in r[i]["description"] and "contested" in r[i]["description"]

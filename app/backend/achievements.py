@@ -93,6 +93,7 @@ class Game:
     right_arm: int = 0
     capture_s: float = 0.0  # capture point: time the player's team's progress was rising (no challenge uses it since 2026-11-29)
     point_s: float | None = 0.0  # capture point: the player's own time on the point while a round is played (stats version 24; None: replay not read again yet, D57)
+    point_contested_s: float | None = 0.0  # the part of point_s with both teams on the point (None: not read again yet)
     contested_s: float = 0.0
     lone_wolf_near: int | None = 0  # in-bounds frames within 10 m of a teammate (was 3.5 m until stats version 22): Lone Echo only (None: replay not read again yet, D57)
     full_lobby: bool = False  # both teams had 5 players for at least half of the match (Full Lobby, user 2026-11-26)
@@ -286,7 +287,7 @@ TUNED_LEVELS: dict[int, tuple[float, ...]] = {
     71: (16, 18, 20, 24, 27),  # projected (user, 2026-11-28): at November's pace 65 of 95 regulars reach 100 games in 4 months; then ~65 / 40 / 20 / 7.5 % of the 74 regulars in the 3.5 m replay sample (16 / 18.5 / 20.5 / 23.5 would give 69 / 51 / 39 / 23 %); 3.5 m (user, 2026-11-28, was 2.65 m): each target moved to the 3.5 m value the same share of players reaches (1,582 recent replays, 74 regulars), was 12/13/14/16/18; Robot Wrecking Squad (2026-11-11, user: crown for about 7.5 % of regulars after the death and bounds corrections; was the written targets)
     74: (5, 10, 15, 25, 40),  # crown 40 % (user, 2026-11-28; was 35 the same day); for players who really play upside down (user, 2026-11-28: "keep the 100 games, but make it 35%"): they average 43-57 % since 1 Aug (rev2600, gfunkadelic, Alpha-Phoenix, monkeybanana), so a 17 % crown was no goal for them; was 2 / 8 / 11 / 17; toB taB m'I (2026-11-11, user: crown for about 7.5 % of regulars after the death and bounds corrections; was the written targets)
     140: (12, 13, 14, 15.5, 17),  # Marathon Bot (2026-11-11, user: crown for about 7.5 % of regulars after the death and bounds corrections; was the written targets)  # loosened 2026-11-11 (user): steps of at least 8 % of the crown, the lower medals eased; was 12/13/14/16/17
-    147: (2, 3, 4, 5, 5.5),  # Contested Point (2026-11-11, user: crown for about 7.5 % of regulars after the death and bounds corrections; was the written targets)
+    147: (0.5, 1, 1.5, 2, 3),  # 0.5 / 1.5 / 2 / 3 min = 88 / 33 / 22 / 6.5 % on the player's own contested time on the point (point_contested_s, stats version 24; user, 2026-11-29: "Option A", personal like the capture ones), of the 92 regulars with 10+ Capture Point games in the 846 local replays 25 Oct-29 Nov (best 20.4 min); was 2 / 4 / 5 / 5.5 on the match's contested time; Contested Point (2026-11-11, user: crown for about 7.5 % of regulars after the death and bounds corrections; was the written targets)
     23: (19, 20, 24, 29, 35),  # Super Ultra Hyper Turbo (2026-11-26, user: "a tiny bit easier" at the top, 19 / 24 / 29 / 35 = 54 / 10 / 3 / 2 % of the 125 regulars; before that the same day 19 / 24 / 30 / 37, slightly harder for regrab speeds, 19 / 24 / 30 / 37 = 54 / 10 / 3 / 1 % of the 125 regulars in the 1,538 newest local replays read with the current top-speed code, 4+ min 3v3 games; 18 / 23 / 28 / 35 was 69 / 14 / 4 / 2 % there; record 37.9) (earlier that day, user: much harder, 18 / 23 / 28 / 35 = 51 / 12 / 3 / 1 % of the 348 regulars in the newest 4,000 public matches, was 84 / 32 / 12 / 3 %; record 38.5 m/s) (2026-11-25, stats version 18: top speed is the average over a second, about 10 % higher; 14 / 20 / 23 / 28 keeps 13 / 17 / 19 / 21 as hard: 100 / 54 / 22 / 11 % of the 90 regulars in the newest 1,600 matches, before 99 / 49 / 21 / 10 %; earlier that day, user: slightly easier on every medal, was 14/16/18/20/22, 88 / 34 / 13 / 7 %; 2026-11-11, user: crown for about 7.5 % of regulars after the death and bounds corrections; was the written targets)
     92: (6, 21, 36, 65, 80),  # Centurion Bot (Wins) (2026-11-11, user: crown for about 5 % (volume) of regulars after the death and bounds corrections; was the written targets)
     93: (2, 15, 30, 50, 100),  # November's pace over 4 months, round numbers (user, 2026-11-29, review of the All Time ladders: "apply all"): 87 / 43 / 21 / 7.4 % of the 95 regulars, was (2, 11, 20, 25, 30); rounder numbers (user, 2026-11-27), was (2, 10, 18, 26, 32); halfway to November's pace (user, 2026-11-26);  # Capture Point Clean Sweep (Capture Point) (2026-11-11, user: crown for about 5 % (volume) of regulars after the death and bounds corrections; was the written targets)
@@ -438,9 +439,9 @@ TUNED_LEVELS: dict[int, tuple[float, ...]] = {
     296: (5, 7.5, 10, 20, 25),  # 5 / 10 / 20 / 25 min = 82 / 45 / 14 / 6.5 % on the player's own time on the point (stats version 24; user, 2026-11-29: "personal, not team"), of the 92 regulars with 10+ Capture Point games in the 846 local replays 25 Oct-29 Nov (best 66 min); was 12 / 20 / 28 / 35 on the team's rising progress (37 / 14 / 5 / 1 % on the new count); Capture Point Marathon: capture, any 24 hours, 77 / 35 / 20 / 7.4 % (best 56 min)
     297: (10, 15, 20, 35, 70),  # 10 / 20 / 35 / 70 min = 75 / 40 / 17 / 5.4 % on the player's own time on the point (stats version 24; user, 2026-11-29: "personal, not team"), of the 92 regulars with 10+ Capture Point games in the 846 local replays 25 Oct-29 Nov, with the 3-day rule (best 146 min); was 25 / 40 / 55 / 90 on the team's rising progress (27 / 13 / 10 / 3 % on the new count); Capture Point Landlord: capture, any 7 days, 69 / 40 / 22 / 7.4 % (best 213 min)
     298: (50, 75, 100, 250, 400),  # 50 / 100 / 250 / 400 min = 80 / 45 / 20 / 8.7 % on the player's own time on the point (stats version 24; user, 2026-11-29: "personal, not team"), of the 92 regulars with 10+ Capture Point games in the 846 local replays 25 Oct-29 Nov, their last 30 days four times over; was 90 / 180 / 340 / 600 on the team's rising progress (52 / 25 / 17 / 4 % on the new count); Capture Point Real Estate: capture, all time, 68 / 40 / 20 / 6.3 % projected
-    299: (6, 8, 10, 15, 20),  # Capture Point Standoff: contested, any 24 hours, 73 / 38 / 19 / 7.4 % (best 44 min)
-    300: (12, 16, 20, 30, 50),  # Capture Point Stalemate: contested, any 7 days, 69 / 37 / 18 / 7.4 % (best 93 min)
-    301: (40, 60, 80, 160, 325),  # Capture Point Gridlock: contested, all time, 72 / 42 / 20 / 7.4 % projected
+    299: (2, 2.5, 3, 5, 10),  # 2 / 3 / 5 / 10 min = 63 / 39 / 23 / 5.4 % on the player's own contested time on the point (point_contested_s, stats version 24; user, 2026-11-29: "Option A", personal like the capture ones), of the 92 regulars with 10+ Capture Point games in the 846 local replays 25 Oct-29 Nov (best 33 min); was 6 / 10 / 15 / 20 on the match's contested time; Capture Point Standoff: contested, any 24 hours, 73 / 38 / 19 / 7.4 % (best 44 min)
+    300: (3, 4, 5, 10, 25),  # 3 / 5 / 10 / 25 min = 69 / 46 / 19 / 5.4 % on the player's own contested time on the point (point_contested_s, stats version 24; user, 2026-11-29: "Option A", personal like the capture ones), of the 92 regulars with 10+ Capture Point games in the 846 local replays 25 Oct-29 Nov, with the 3-day rule (best 50 min); was 12 / 20 / 30 / 50 on the match's contested time; Capture Point Stalemate: contested, any 7 days, 69 / 37 / 18 / 7.4 % (best 93 min)
+    301: (15, 20, 30, 75, 150),  # 15 / 30 / 75 / 150 min = 73 / 42 / 19 / 6.5 % on the player's own contested time on the point (point_contested_s, stats version 24; user, 2026-11-29: "Option A", personal like the capture ones), of the 92 regulars with 10+ Capture Point games in the 846 local replays 25 Oct-29 Nov, their last 30 days four times over; was 40 / 80 / 160 / 325 on the match's contested time; Capture Point Gridlock: contested, all time, 72 / 42 / 20 / 7.4 % projected
     126: (25, 50, 75, 100, 120),  # Medal Collector (user, 2026-11-29: "pretty much should be one of the last achievements, its a passive one"): 25 / 75 / 100 / 120 = 62 / 26 / 13 / 1.1 % of the 95 regulars at November's pace over 4 months, the Combat cards included (best 124, then 119, 119, 118, 116, of ~200); 10 / 50 / 90 / 110 an hour earlier (8.4 % crown); was MEDAL_LEVELS after _harder, 5 / 25 / 65 / 98 (16 % crown)
     148: (5, 25, 50, 100, 200),  # November's pace over 4 months, round numbers (user, 2026-11-29, review of the All Time ladders: "apply all"): 86 / 36 / 15 / 7.4 % of the 95 regulars, was (5, 10, 15, 30, 50); rounder numbers (user, 2026-11-27), was (3, 9, 16, 29, 50); halfway to November's pace (user, 2026-11-26);  # One-Trick Pony
     149: (2, 3, 4, 5, 6),  # Loadout Roulette (user, 2026-11-05: nobody had reached 10, best since 1 Aug 6; was 4/5/6/9/10)
@@ -844,8 +845,10 @@ def _capture_minutes(games):
 
 
 def _contested_minutes(games):
-    """Minutes the point was contested (both teams on it), Capture Point games only."""
-    return sum(g.contested_s for g in games if _capture(g)) / 60
+    """Minutes the player was on the point themselves while it was contested (both teams on it), Capture Point games only
+    (user, 2026-11-29; until then the match's contested time, wherever the player was). A game whose replay has not been
+    read again yet (point_contested_s None) adds nothing."""
+    return sum(g.point_contested_s or 0.0 for g in games if _capture(g)) / 60
 
 
 def _payload(g):
@@ -1100,8 +1103,8 @@ def _build_rules() -> list[Rule]:
         _ladder(146, "Point Guard (Capture Point)", "Spend time on the point yourself in one Capture Point game",
                 "capture_point", _v4(lambda gs: (gs[0].point_s or 0.0) / 60 if _capture(gs[0]) else 0.0), (2, 3, 3.5, 4.2, 5), "game", " min",
                 new=True, group="Capture Point"),
-        _ladder(147, "Contested Point (Capture Point)", "Spend time in one Capture Point game with both teams on the point (contested)",
-                "capture_point", _v4(lambda gs: gs[0].contested_s / 60 if _capture(gs[0]) else 0.0), (2, 3.5, 5, 6.5, 8), "game", " min",
+        _ladder(147, "Contested Point (Capture Point)", "Spend time on the point yourself while it is contested (both teams on it) in one Capture Point game",
+                "capture_point", _v4(lambda gs: (gs[0].point_contested_s or 0.0) / 60 if _capture(gs[0]) else 0.0), (2, 3.5, 5, 6.5, 8), "game", " min",
                 new=True, group="Capture Point"),
         # Capture / contested time in any 24 hours, any 7 days and all time (user, 2026-11-28; targets: TUNED_LEVELS 296-301)
         _ladder(296, "Capture Point Marathon (Capture Point)", "Time you spend on the point yourself in any 24 hours, in minutes",
@@ -1110,11 +1113,11 @@ def _build_rules() -> list[Rule]:
                 "capture_point", _v4(_capture_minutes), (25, 32, 40, 55, 90), "week", " min", new=True, group="Capture Point"),
         _ladder(298, "Capture Point Real Estate (Capture Point)", "Total time you spend on the point yourself, in minutes",
                 "capture_point", _v4(_capture_minutes), (90, 135, 180, 340, 600), "all", " min", new=True, group="Capture Point"),
-        _ladder(299, "Capture Point Standoff (Capture Point)", "Time with both teams on the point (contested) in any 24 hours, in minutes",
+        _ladder(299, "Capture Point Standoff (Capture Point)", "Time you spend on the point yourself while it is contested (both teams on it) in any 24 hours, in minutes",
                 "capture_point", _v4(_contested_minutes), (6, 8, 10, 15, 20), "day", " min", new=True, group="Capture Point"),
-        _ladder(300, "Capture Point Stalemate (Capture Point)", "Time with both teams on the point (contested) in any 7 days, in minutes",
+        _ladder(300, "Capture Point Stalemate (Capture Point)", "Time you spend on the point yourself while it is contested (both teams on it) in any 7 days, in minutes",
                 "capture_point", _v4(_contested_minutes), (12, 16, 20, 30, 50), "week", " min", new=True, group="Capture Point"),
-        _ladder(301, "Capture Point Gridlock (Capture Point)", "Total time with both teams on the point (contested), in minutes",
+        _ladder(301, "Capture Point Gridlock (Capture Point)", "Total time you spend on the point yourself while it is contested (both teams on it), in minutes",
                 "capture_point", _v4(_contested_minutes), (40, 60, 80, 160, 325), "all", " min", new=True, group="Capture Point"),
         _tiered(148, "One-Trick Pony (Loadout)", "Win a game using just one loadout (one weapon, one tac mod and one ordnance)",
                 "loadout", lambda g: g.enough_players and g.won and g.main_loadout() is not None, (1, 10, 18, 36, 70), new=True, group="Gear mastery"),
