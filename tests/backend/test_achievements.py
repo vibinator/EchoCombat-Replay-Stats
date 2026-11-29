@@ -357,7 +357,7 @@ def test_grand_tour_and_medal_collector():
     r = by_id(evaluate([won(m) for m in ("dyson", "combustion", "fission", "surge")]))
     assert r[122]["count"] == 1 and r[122]["tier"] == "bronze"
     # Medal Collector counts every challenge at silver or better (more of them since the ladders were retuned on 2026-11-04)
-    assert r[126]["levels"] == [10, 50, 90, 110]  # user, 2026-11-29 (was 5 / 25 / 65 / 98)
+    assert r[126]["levels"] == [25, 75, 100, 120]  # user, 2026-11-29 (was 5 / 25 / 65 / 98)
     r = by_id(evaluate([won("dyson", f"2026-10-{1 + i % 28:02d}") for i in range(120)]))
     golds = sum(1 for x in r.values() if x["id"] != 126 and (x["count"] >= x["levels"][1] if "levels" in x else x["progress"] >= 1))
     assert golds > 0 and r[126]["count"] == golds  # Medal Collector counts silver-or-better medals of the others

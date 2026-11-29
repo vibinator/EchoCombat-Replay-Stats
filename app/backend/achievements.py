@@ -20,7 +20,7 @@ TACMODS = [("heal", "Repair Matrix", "repair_matrix"), ("sensor", "Threat Scanne
 SLOTS = {"weapon": 0, "tacmod": 1, "ordnance": 2}  # index into the (weapon, tacmod, ordnance) loadout key
 # Unreleased gear seen in recent replays. Attack Drone, Umbral Veil and Neutron were left out at first (35 games or fewer
 # in the 2026 archive, none in the 30-31 Oct 2026 replays); they got the full gear set on 2026-11-20 (user, LATE_GEAR). Overcharge got a low target (112).
-MEDAL_LEVELS = (5, 10, 25, 50, 75)  # replaced by TUNED_LEVELS[126] = 10 / 50 / 90 / 110 (2026-11-29); Medal Collector: silver-or-better medals held; archive: 36 % bronze, 20 % silver, 11 % gold, 5 % diamond, 1 % platinum
+MEDAL_LEVELS = (5, 10, 25, 50, 75)  # replaced by TUNED_LEVELS[126] = 25 / 75 / 100 / 120 (2026-11-29); Medal Collector: silver-or-better medals held; archive: 36 % bronze, 20 % silver, 11 % gold, 5 % diamond, 1 % platinum
 MAPS = ("dyson", "combustion", "fission", "surge")
 UNRELEASED_WEAPONS = [("rifle", "Starburst"), ("magnum", "Protostar"), ("smg", "Quark"), ("chain", "Blazar")]
 # Badge art for the gear released 2026-10-30 (made from the loadout icons in public/icons; Dot Field from the user's
@@ -440,7 +440,7 @@ TUNED_LEVELS: dict[int, tuple[float, ...]] = {
     299: (6, 8, 10, 15, 20),  # Capture Point Standoff: contested, any 24 hours, 73 / 38 / 19 / 7.4 % (best 44 min)
     300: (12, 16, 20, 30, 50),  # Capture Point Stalemate: contested, any 7 days, 69 / 37 / 18 / 7.4 % (best 93 min)
     301: (40, 60, 80, 160, 325),  # Capture Point Gridlock: contested, all time, 72 / 42 / 20 / 7.4 % projected
-    126: (10, 25, 50, 90, 110),  # Medal Collector (user, 2026-11-29): 10 / 50 / 90 / 110 = 83 / 43 / 20 / 8.4 % of the 95 regulars at November's pace over 4 months, the Combat cards included (best 124 of ~200); was MEDAL_LEVELS after _harder, 5 / 25 / 65 / 98 (16 % crown)
+    126: (25, 50, 75, 100, 120),  # Medal Collector (user, 2026-11-29: "pretty much should be one of the last achievements, its a passive one"): 25 / 75 / 100 / 120 = 62 / 26 / 13 / 1.1 % of the 95 regulars at November's pace over 4 months, the Combat cards included (best 124, then 119, 119, 118, 116, of ~200); 10 / 50 / 90 / 110 an hour earlier (8.4 % crown); was MEDAL_LEVELS after _harder, 5 / 25 / 65 / 98 (16 % crown)
     148: (5, 25, 50, 100, 200),  # November's pace over 4 months, round numbers (user, 2026-11-29, review of the All Time ladders: "apply all"): 86 / 36 / 15 / 7.4 % of the 95 regulars, was (5, 10, 15, 30, 50); rounder numbers (user, 2026-11-27), was (3, 9, 16, 29, 50); halfway to November's pace (user, 2026-11-26);  # One-Trick Pony
     149: (2, 3, 4, 5, 6),  # Loadout Roulette (user, 2026-11-05: nobody had reached 10, best since 1 Aug 6; was 4/5/6/9/10)
     150: (8, 16, 24, 32, 40),  # Mime Troupe (2026-11-27, user: doubled again; an emote takes 2-4 s with no cooldown, so 40 is 80-160 s of a 4+ min game; was 4/8/12/16/20) (2026-11-26, user: doubled, "feasible, people just don't do it regularly"; the best regular in the 1,538 newest local replays had 5, the archive's best since 1 Aug was 11) (user, 2026-11-05: nobody had reached 26, best since 1 Aug 11; was 4/8/12/21/26)

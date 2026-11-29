@@ -18,6 +18,46 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.11.29.8 — 17:21
+
+- **17 All Time challenges are harder, in round numbers** (user, 29 Nov, after a review of every All Time ladder: "apply
+  all", "use easy/pleasing looking numbers"). They had only been moved halfway to November's pace on 26 Nov; at that pace
+  over 4 months 19-43 % of the 95 regulars (25+ games since 1 Aug) reached their top tier. New tiers, with the share of
+  those regulars projected to reach bronze / silver / gold / top:
+  - Capture Point Clean Sweep 2 / 30 / 50 / 100 (87 / 43 / 21 / 7.4 %), was 2 / 20 / 25 / 30
+  - Payload Shutout 2 / 25 / 50 / 80 (86 / 43 / 18 / 7.4 %), was 2 / 15 / 20 / 25
+  - Point Taker 10 / 50 / 100 / 150 (87 / 40 / 14 / 6.3 %), was 10 / 30 / 40 / 50
+  - Capture Point Comeback 2 / 20 / 30 / 50 (84 / 40 / 17 / 6.3 %), was 2 / 10 / 15 / 20
+  - Payload Freight Train 5 / 50 / 100 / 200 min (86 / 39 / 21 / 4.2 %), was 5 / 25 / 40 / 50
+  - One-Trick Pony 5 / 50 / 100 / 200 (86 / 36 / 15 / 7.4 %), was 5 / 15 / 30 / 50
+  - Payload Delivered 1 / 15 / 30 / 50 (83 / 45 / 18 / 7.4 %), was 1 / 10 / 15 / 20
+  - Four-Map Tour 1 / 10 / 25 / 50 (80 / 52 / 20 / 8.4 %), was 1 / 8 / 13 / 18
+  - Pixel Party! 100 / 1,000 / 1,500 / 3,000 deaths (87 / 35 / 21 / 5.3 %), was 100 / 400 / 800 / 1,400
+  - King of the Hill and Feed the Flamingo 20 / 100 / 150 / 250 (top 11.6 % and 6.3 %, one ladder for both modes), was
+    20 / 75 / 125 / 150
+  - Lobby Regular 20 / 35 / 50 / 70 days (74 / 43 / 21 / 9.5 %), was 20 / 25 / 35 / 45
+  - My Other Chassis Is a Toaster 5 / 35 / 75 / 150 (84 / 41 / 16 / 7.4 %), was 5 / 20 / 40 / 60
+  - Lobby Dance Floor Legend 40 / 150 / 250 / 500 emotes (77 / 38 / 19 / 6.3 %), was 40 / 125 / 150 / 225
+  - Overtime on Kronos II 10 / 30 / 50 / 100 (74 / 37 / 19 / 7.4 %), was 10 / 25 / 35 / 45
+  - No Gun Left Behind 2 / 10 / 20 / 30 (59 / 33 / 17 / 6.3 %), was 2 / 5 / 10 / 15. Forbidden Arsenal and Loadout
+    Scholar Bot keep 2 / 5 / 10 / 15 (their top tier is at 3-4 % already), so the three no longer share one ladder.
+  - Nothing Leaves Kronos II 5 / 10 / 20 / 30 min (55 / 33 / 15 / 6.3 %), was 4 / 11 / 14 / 17
+
+  Anyone holding a medal on these between the old and the new number drops back to the tier their count now reaches.
+  Left alone: Loyal Bot (15 weeks is near the limit of a 4-month period), the gear Veterans (200 since 2026.11.29.7).
+  Too hard and not changed: Roboticide and Robot Wrecking Squad (nobody projected to reach gold), the experimental gear
+  Veterans (nobody on pace for 200).
+- **Medal Collector is 25 / 75 / 100 / 120, was 5 / 25 / 65 / 98** (user: "pretty much should be one of the last
+  achievements, its a passive one"). With the Combat challenges counting there are about 200 to collect from; 16 % of
+  the regulars were projected to reach 98. At 120: 62 / 26 / 13 / 1.1 % (the best projected player has 124, the next
+  119, 119, 118, 116). The Combat part of that projection is 23 days of reports stretched to 4 months.
+- **Hidden top speeds are cleared when the server starts** (user: "why are Caprison- and Chroined speed records still
+  showing"). The live home page still listed Caprison- 41.9 and Chroined 37.8 m/s from Fission 2023-07-17 01:25: the hide
+  list of 2026.11.28.23 only took effect once that replay was read again by hand, and that step was missed for the
+  Fission match (the Dyson one had been done). Now every start sets the saved top speed to 0 for each listed match and
+  player (db._hide_top_speeds); the rest of their stats stay. **After the update:** nothing to re-read; the home page
+  and Records follow within about 5 minutes of the restart.
+
 ## 2026.11.29.7 — 16:57
 
 - **The All Time gear Veteran challenges need 200 games for the top tier, not 180** (user, 29 Nov). This goes for
