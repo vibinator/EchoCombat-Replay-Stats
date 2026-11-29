@@ -981,7 +981,7 @@ def _build_rules() -> list[Rule]:
                 lambda g: g.enough_players and _payload(g) and g.won and g.attacking_team == g.team, (1, 5, 10, 25, 60), new=True, group="Payload"),
         _tiered(95, "Payload Shutout (Payload)", "Win Payload games as the defending team (the other team does not get the payload to the end)", "payload",
                 lambda g: g.enough_players and _payload(g) and g.won and g.attacking_team not in (None, g.team), (1, 5, 10, 25, 60), new=True, group="Payload"),  # left as is 2026-11-04 (user: only ease what is unrealistic): 1/6/12/39/94 wins, platinum reached by 29 players
-        _ladder(96, "Payload Pedal to the Metal (Payload)", "Longest time your team pushes the payload in one game, in seconds", "payload",
+        _ladder(96, "Payload Pedal to the Metal (Payload)", "Longest time you push the payload yourself in one game, in seconds", "payload",
                 _v4(lambda gs: gs[0].push_s), (40, 70, 100, 115, 154), "game", " s", estimated=True, new=True, group="Payload"),  # seconds, eased 2026-11-04 (user): 40/70/100/150/200 s; was 1-8 min
         _ladder(97, "Payload Roadblock (Payload)", "Longest time you block the payload in one game, in seconds", "payload",
                 _v4(lambda gs: gs[0].block_s), (15, 30, 45, 48, 62), "game", " s", estimated=True, new=True, group="Payload"),  # seconds, eased 2026-11-04 (user): 15/30/45/62/81 s; was 0.5-3.9 min
@@ -990,9 +990,9 @@ def _build_rules() -> list[Rule]:
         # Push and block time in any 24 hours / any 7 days (user, 2026-11-28: the periods between the one-game 96 / 97 and the
         # all-time 98 / 125). Crown for about 7.5 % of the 95 regulars (25+ games since 1 Aug, 2v2 rule), gold ~20 %,
         # silver ~40 %, bronze ~70 %; measured on the local copy to 27 Nov. Ids 288-291 (280-287 are taken).
-        _ladder(288, "Payload Rush Hour (Payload)", "Time your team pushes the payload in any 24 hours, in minutes", "payload",
+        _ladder(288, "Payload Rush Hour (Payload)", "Time you push the payload yourself in any 24 hours, in minutes", "payload",
                 _v4(lambda gs: sum(g.push_s for g in gs) / 60), (4, 5, 7, 10, 15), "day", " min", estimated=True, new=True, group="Payload"),  # targets: TUNED_LEVELS
-        _ladder(289, "Payload Long Haul (Payload)", "Time your team pushes the payload in any 7 days, in minutes", "payload",
+        _ladder(289, "Payload Long Haul (Payload)", "Time you push the payload yourself in any 7 days, in minutes", "payload",
                 _v4(lambda gs: sum(g.push_s for g in gs) / 60), (6, 9, 12, 20, 35), "week", " min", estimated=True, new=True, group="Payload"),  # best 41.4 min
         _ladder(290, "Payload Gridlock (Payload)", "Time you block the payload in any 24 hours, in minutes", "payload",
                 _v4(lambda gs: sum(g.block_s for g in gs) / 60), (0.5, 0.75, 1, 2, 3.5), "day", " min", estimated=True, new=True, group="Payload"),  # best 5.0 min

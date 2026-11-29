@@ -18,6 +18,35 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.11.29.11 — 18:15
+
+- **Three payload challenges say "you push", not "your team pushes"** (user, 29 Nov). Payload Pedal to the Metal, Payload
+  Rush Hour and Payload Long Haul always counted your own time within 3 m of the payload while your team was pushing it;
+  only the text said "your team". New texts: "Longest time you push the payload yourself in one game", "Time you push the
+  payload yourself in any 24 hours / in any 7 days". Text only: no count, tier or medal changes, nothing to re-read.
+- **Emotes stay as they are** (user, 29 Nov, "option C"): every start of an emote counts, with no minimum length and no
+  merging of quick restarts. Measured on 600 recent replays the alternatives changed the best one-game count from 37 to 33.
+
+## 2026.11.29.10 — 18:03
+
+- **The contested challenges count your own contested time on the point** (user, 29 Nov, "Option A": personal, like the
+  capture challenges of 2026.11.29.9). Contested Point, Capture Point Standoff, Stalemate and Gridlock counted the time
+  the point was contested in your games, wherever you were: every player in the match got the same number. Now they
+  count the time you yourself are on the point while both teams are on it (the game's contested flag, the same zone as
+  in 2026.11.29.9). In the Dyson match of 29 Nov 05:33 the point was contested for 4:16; echofox was there for 3:04
+  of it, Mermaid Ash for 0:27.
+  - **New texts and tiers** (shares of the 92 regulars with 10+ Capture Point games in the 846 local replays of
+    25 Oct-29 Nov, bronze / silver / gold / top). A player's own share is much smaller than the match's, so the numbers
+    drop:
+    - Contested Point, "Spend time on the point yourself while it is contested (both teams on it) in one Capture Point
+      game": 0.5 / 1.5 / 2 / 3 min (88 / 33 / 22 / 6.5 %), was 2 / 4 / 5 / 5.5
+    - Capture Point Standoff, any 24 hours: 2 / 3 / 5 / 10 min (63 / 39 / 23 / 5.4 %), was 6 / 10 / 15 / 20
+    - Capture Point Stalemate, any 7 days: 3 / 5 / 10 / 25 min (69 / 46 / 19 / 5.4 %), was 12 / 20 / 30 / 50
+    - Capture Point Gridlock, all time: 15 / 30 / 75 / 150 min (73 / 42 / 19 / 6.5 % at November's pace over 4 months),
+      was 40 / 80 / 160 / 325
+  - Part of the same re-read as 2026.11.29.9 (stats version 24, no new one): until a match is read again these four
+    count 0 for it, like the four capture challenges.
+
 ## 2026.11.29.9 — 17:55
 
 - **Capture Point challenges count your own time on the point** (user, 29 Nov: "we should remove 'is rising'", "the amount
