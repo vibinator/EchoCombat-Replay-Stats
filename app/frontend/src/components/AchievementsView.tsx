@@ -415,7 +415,8 @@ function ruleSentence(tag: string): string {
   m = /^"Only" = (\d+%)\+ of the game$/.exec(tag);
   if (m) return `"Only" means ${m[1]}+ of the game with it`;
   m = /^Silver\+: (\d+)\+ different days$/.exec(tag);
-  if (m) return `Silver and up need games on ${m[1]}+ different days of the 7 (any days, not in a row)`;
+  // rolling days (user, 2026-11-29): no cut-off at midnight, a new day starts 24+ hours after the last one counted
+  if (m) return `Silver and up need games on ${m[1]}+ different days of the 7: a new day counts 24+ hours after the last one (any days, not in a row)`;
   m = /^([\d.]+)\+ min per loadout$/.exec(tag);
   if (m) return `A loadout counts after ${m[1]}+ minutes with it`;
   return tag;

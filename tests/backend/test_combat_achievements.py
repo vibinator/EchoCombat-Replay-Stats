@@ -87,7 +87,7 @@ def test_any_7_days_is_a_rolling_window():
     assert results(games + [game(kills=70, started="2026-11-12T20:00:00")])[209]["count"] == 210  # 11, 12 and 13 Nov
     assert r[173]["count"] == 210 and r[221]["count"] == 2  # all time keeps everything
     times = medal_times(games, RULES_HERE)
-    assert times[209]["bronze"] == "2026-11-11T19:00:00"  # complete at the window's last game, like the other 7-day rules
+    assert times[209]["bronze"] == "2026-11-05T20:00:00"  # at the game that reached it (2026-11-29; was the window's last game)
 
 
 def test_award_cards():

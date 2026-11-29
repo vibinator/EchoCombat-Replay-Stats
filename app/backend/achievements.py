@@ -488,6 +488,21 @@ def _count(pred, need: int):
     return lambda games: sum(1 for g in games if pred(g)) / need
 
 
+def rolling_days(games, enough: int | None = None) -> int:
+    """The "different days" of the 3-day rule, rolling (user, 2026-11-29: "i still want it to be a rolling 24 hours", no
+    cut-off at a set time of day): the first game is day 1, the first game 24+ hours after it day 2, the first 24+ hours
+    after that day 3, and so on. Until then a day was the UK calendar date, so a game at 21:30 and one the next morning
+    were 2 days, and the 27 Nov 21:20 launch gave 3 days in under 27 hours; now the 3rd day comes 48+ hours after the
+    first game. Greedy from the first game: the most games that are each 24+ hours apart. Stops at `enough`."""
+    n, last = 0, None
+    for g in sorted(games, key=lambda g: g.started_at):
+        if last is None or g.start_dt - last >= DAY:
+            n, last = n + 1, g.start_dt
+            if n == enough:
+                break
+    return n
+
+
 class _AvgValue:
     """100 x sum(attr) / in-bounds frames over the games (percent), or sum(attr) / frames when scale is 1 (speed).
     0 until min_games games (all-time averages ramp: 50+ games), until min_in_bounds_s seconds in bounds in total and
@@ -513,13 +528,13 @@ class _AvgValue:
             games = [g for g in games if self.counts(g)]
         return self._value(sum(getattr(g, self.attr) for g in games), sum(g.in_bounds for g in games), len(games),
                            sum(ratio(g.in_bounds, g.frame_rate) for g in games),
-                           len({g.day for g in games}) if self.min_days else 0)
+                           rolling_days(games, self.min_days) if self.min_days else 0)
 
     def first_reached(self, ordered: list, need: float) -> int | None:
         """Index of the game at which the running average first reached `need` (it can drop again later, so the
         binary search used for counts does not apply)."""
-        total = frames = seconds = n = 0
-        days = set()
+        total = frames = seconds = n = days = 0
+        last = None
         for i, g in enumerate(ordered):
             if not self.counts(g):
                 continue
@@ -527,8 +542,9 @@ class _AvgValue:
             total += getattr(g, self.attr)
             frames += g.in_bounds
             seconds += ratio(g.in_bounds, g.frame_rate)
-            days.add(g.day)
-            if self._value(total, frames, n, seconds, len(days)) >= need:
+            if last is None or g.start_dt - last >= DAY:  # rolling_days, one game at a time
+                days, last = days + 1, g.start_dt
+            if self._value(total, frames, n, seconds, days) >= need:
                 return i
         return None
 
@@ -604,13 +620,14 @@ def _pew_pew_proof(games):
     at least WEEK_MIN_DAYS different days. Exactly the limit is not fewer. Recordings shorter than PEW_PEW_MIN_S are
     ignored: a spectator bot that joins late only sees the tail of a game, with few deaths. Every 7-day window starting at a
     game is checked (all_windows): a later window is not a part of an earlier one for this count."""
-    best = deaths = 0
-    days: set = set()
+    best = deaths = days = 0
+    last = None
     for n, g in enumerate(sorted((g for g in games if g.play_time_s >= PEW_PEW_MIN_S and g.enough_players),
                                  key=lambda g: g.started_at), 1):
         deaths += g.deaths
-        days.add(g.day)
-        if deaths / n < PEW_PEW_MAX_DEATHS and len(days) >= WEEK_MIN_DAYS:
+        if last is None or g.start_dt - last >= DAY:  # rolling_days, one game at a time
+            days, last = days + 1, g.start_dt
+        if deaths / n < PEW_PEW_MAX_DEATHS and days >= WEEK_MIN_DAYS:
             best = n
     return best
 
@@ -709,7 +726,9 @@ def _only_games(slot: str, code: str, min_days: int = 0):
     2026-11-05). Adding games never lowers it, so maximal windows are enough."""
     def only_games(games):
         hits = [g for g in games if code in g._only[slot]]
-        return len(hits) if len({g.day for g in hits}) >= min_days else min(len(hits), WEEK_GEAR_FREE)
+        if not min_days or len(hits) <= WEEK_GEAR_FREE:
+            return len(hits)
+        return len(hits) if rolling_days(hits, min_days) >= min_days else WEEK_GEAR_FREE
     only_games.use_only = True  # shown as a rule note
     only_games.min_days = min_days
     return only_games
@@ -1226,13 +1245,18 @@ RULES = [replace(r, name=plain_name(r.name)) for r in (_tuned(r) for r in _build
 WEEK_SPREAD_EXEMPT = frozenset({42, 43, 201})
 
 
-def _days_adding(count, games) -> set:
-    """The days whose games alone add to `count`: Dyson days for a Dyson challenge, days with kills for kills (user,
-    2026-11-28: the 3 days must be days the challenge was played, not any 3 days with a game)."""
-    by_day: dict = defaultdict(list)
-    for g in games:
-        by_day[g.day].append(g)
-    return {day for day, day_games in by_day.items() if count(day_games) > 0}
+def _days_adding(count, games, enough: int | None = None) -> int:
+    """The rolling days (rolling_days, 2026-11-29) of the games that alone add to `count`: Dyson games for a Dyson
+    challenge, games with kills for kills (user, 2026-11-28: the 3 days must be days the challenge was played, not any
+    3 days with a game). Until 2026-11-29 the games of one calendar day were checked together. Only a game that could
+    start a new day is checked, and it stops at `enough`: this runs for every 7 days of every player."""
+    n, last = 0, None
+    for g in sorted(games, key=lambda g: g.started_at):
+        if (last is None or g.start_dt - last >= DAY) and count([g]) > 0:
+            n, last = n + 1, g.start_dt
+            if n == enough:
+                break
+    return n
 
 
 def spread_week(rule: Rule) -> Rule:
@@ -1247,7 +1271,7 @@ def spread_week(rule: Rule) -> Rule:
         value = count(games)
         if value <= cap:
             return value
-        return value if len(_days_adding(count, games)) >= WEEK_MIN_DAYS else cap
+        return value if _days_adding(count, games, WEEK_MIN_DAYS) >= WEEK_MIN_DAYS else cap
     spread.days_adding = lambda games: _days_adding(count, games)
     for attr in ("min_length", "min_s", "enough_players", "min_per_team", "use_only"):
         if hasattr(count, attr):
@@ -1289,7 +1313,7 @@ def tier(progress: float) -> str | None:
 WEEK = timedelta(days=7)
 MONTH = timedelta(days=30)  # "any 30 days" (user, 2026-11-09: one-month Combat challenges), rolling like the 7 days
 DAY = timedelta(hours=24)  # "any 24 hours" (user, 2026-11-28: was the UK calendar day), rolling like the 7 days
-ROLLING = ("day", "week", "month")  # periods counted over a rolling window, complete at the window's last game
+ROLLING = ("day", "week", "month")  # periods counted over a rolling window, complete at the game that reached it (_first_reached_in_window)
 
 
 def _rolling_weeks(games: list[Game], maximal: bool, length: timedelta = WEEK) -> list[list[Game]]:
@@ -1385,13 +1409,13 @@ def requirements(rule: Rule, games: list) -> list[dict]:
     to = latest.date().isoformat()
     if isinstance(count, _AvgValue):
         if count.min_days:
-            out.append({"what": "different days", "have": len({g.day for g in window}), "need": count.min_days, "window": to})
+            out.append({"what": "different days", "have": rolling_days(window), "need": count.min_days, "window": to})
         if count.min_in_bounds_s:
             out.append({"what": "minutes in bounds", "have": round(sum(ratio(g.in_bounds, g.frame_rate) for g in window) / 60, 1),
                         "need": count.min_in_bounds_s / 60, "window": to})
     else:
         days = count.days_adding(window) if hasattr(count, "days_adding") else _days_adding(count, window)
-        out.append({"what": "different days (for silver and up)", "have": len(days), "need": count.min_days, "window": to})
+        out.append({"what": "different days (for silver and up)", "have": days, "need": count.min_days, "window": to})
     return out
 
 
@@ -1486,6 +1510,43 @@ def in_window(games: list[Game], start: str | None, end: str | None) -> list[Gam
             if (not start or g.started_at >= start) and (not end or g.started_at[:10] <= end)]
 
 
+def _first_reached_in_window(rule: Rule, groups: list[list], need: float, level: float | None = None) -> str | None:
+    """started_at of the first game at which some rolling window (`groups`, in start order) reached `need` (score), or
+    None. Until 2026-11-29 it was the window's last game: a 7-day window that reached crown on its 3rd day was "completed"
+    on its 7th, up to 6 days late (user: "fix the completion date"). Every start of a window is a window too, so the
+    answer is the first start of one that reaches `need`. Counts (_monotone): the first window that reaches it holds
+    the answer, found by binary search; averages and streaks can drop again, so each window that reaches it is
+    scanned until a later start can no longer be earlier."""
+    eps = 1e-9
+    best = None
+    monotone = _monotone(rule)
+    for group in groups:
+        if not group:
+            continue
+        if best is not None and group[0].started_at >= best:
+            break
+        if rule.score(group) < need - eps:
+            continue
+        if monotone:
+            lo, hi = 1, len(group)
+            while lo < hi:
+                mid = (lo + hi) // 2
+                if rule.score(group[:mid]) >= need - eps:
+                    hi = mid
+                else:
+                    lo = mid + 1
+            return group[lo - 1].started_at
+        if level is not None and isinstance(rule.count, _AvgValue):
+            i = rule.count.first_reached(group, level)
+            when = group[i if i is not None else -1].started_at
+        else:
+            when = next((group[k - 1].started_at for k in range(1, len(group) + 1)
+                         if rule.score(group[:k]) >= need - eps), group[-1].started_at)
+        if best is None or when < best:
+            best = when
+    return best
+
+
 def unlock_dates(games: list, rules: list[Rule] = RULES) -> dict[int, str]:
     """Date each rule first reached 100 % (ISO date). Game / day / week rules: the earliest group that
     reached it; all-time rules: the first game at which the running total reached it (averages: scanned in
@@ -1510,10 +1571,12 @@ def unlock_dates(games: list, rules: list[Rule] = RULES) -> dict[int, str]:
                 else:
                     lo = mid + 1
             out[rule.id] = ordered[lo - 1].started_at[:10]
+        elif rule.period in ROLLING:  # at the game that reached it, not the window's last game (2026-11-29)
+            when = _first_reached_in_window(rule, groups[_week_key(rule)], 1.0, rule.levels[-1] if rule.levels else None)
+            if when:
+                out[rule.id] = when[:10]
         else:
-            # a rolling week is complete at its last game, a day / game at its first (as before)
-            pick = max if rule.period in ROLLING else min
-            done = [pick(g.started_at for g in group) for group in groups[_week_key(rule)] if group and rule.score(group) >= 1]
+            done = [min(g.started_at for g in group) for group in groups[_week_key(rule)] if group and rule.score(group) >= 1]
             if done:
                 out[rule.id] = min(done)[:10]
     return out
@@ -1522,7 +1585,7 @@ def unlock_dates(games: list, rules: list[Rule] = RULES) -> dict[int, str]:
 def medal_times(games: list, rules: list[Rule] = RULES) -> dict[int, dict[str | None, str]]:
     """When each medal of each rule was first earned: {rule id: {medal: started_at of the game that completed it}}.
     A ladder has one entry per medal (bronze ... platinum); a single-step rule one entry under the key None (completed).
-    Same rules as unlock_dates (a rolling week is complete at its last game, a day / game at its first), but for
+    Same rules as unlock_dates (a rolling window is complete at the game that reached the medal, a game at itself), but for
     every medal and with the full time, not just the date."""
     ordered = sorted(games, key=lambda g: g.started_at)
     groups = {p: _groups(ordered, p) for p in _used_periods(rules) - {"all"}}
@@ -1554,8 +1617,13 @@ def medal_times(games: list, rules: list[Rule] = RULES) -> dict[int, dict[str | 
                     else:
                         lo = mid + 1
                 found[medal] = ordered[lo - 1].started_at
+        elif rule.period in ROLLING:  # at the game that reached each medal (2026-11-29, as unlock_dates)
+            for k, (thr, medal) in enumerate(steps):
+                when = _first_reached_in_window(rule, groups[_week_key(rule)], thr, rule.levels[k] if rule.levels else None)
+                if when is None:
+                    break
+                found[medal] = when
         else:
-            pick = max if rule.period in ROLLING else min
             for group in groups[_week_key(rule)]:
                 if not group:
                     continue
@@ -1563,7 +1631,7 @@ def medal_times(games: list, rules: list[Rule] = RULES) -> dict[int, dict[str | 
                 when = None
                 for thr, medal in steps:
                     if score >= thr - eps:
-                        when = when or pick(g.started_at for g in group)
+                        when = when or min(g.started_at for g in group)
                         if medal not in found or when < found[medal]:
                             found[medal] = when
         if found:

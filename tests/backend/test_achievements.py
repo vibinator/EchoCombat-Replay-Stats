@@ -510,6 +510,33 @@ def test_seven_day_gear_needs_three_days_from_silver():
     assert by_id(evaluate(three_days))[34]["tier"] == "crown"
     too_wide = [game("2026-10-01")] * 10 + [game("2026-10-02")] * 9 + [game("2026-10-09")]  # the 3rd day is outside the window
     assert by_id(evaluate(too_wide))[34]["tier"] == "bronze"
+
+
+def test_seven_day_completion_is_the_game_that_reached_it():
+    """2026-11-29 (user: "fix the completion date"): a 7-day challenge is complete at the game that reached the medal,
+    not at the last game of the 7 days it is in (that was up to 6 days late)."""
+    from backend.achievements import unlock_dates
+    games = [game("2026-10-01")] * 10 + [game("2026-10-02")] * 9 + [game("2026-10-03")] + [game("2026-10-06")] * 5
+    assert by_id(evaluate(games))[34]["tier"] == "crown"
+    assert unlock_dates(games)[34] == "2026-10-03"  # the 20th game, on the 3rd day (was 2026-10-06, the window's last)
+    times = medal_times(games)[34]
+    assert times["bronze"].startswith("2026-10-01") and times["silver"].startswith("2026-10-03")  # silver+ waits for the 3rd day
+
+
+def test_three_days_are_rolling_24_hours():
+    """2026-11-29 (user: "i still want it to be a rolling 24 hours"): a new day counts 24+ hours after the last one, no
+    cut-off at midnight. Launch night 27 Nov 21:20: games that evening, the next morning and the next night were 3
+    calendar days, but are 2 rolling ones; the 3rd day starts 48 hours after the first game."""
+    from backend.achievements import rolling_days
+    at = lambda when: Game(**{**game().__dict__, "started_at": when})
+    three_dates = [at("2026-11-27T21:30:00"), at("2026-11-28T10:00:00"), at("2026-11-28T22:00:00"), at("2026-11-29T12:00:00")]
+    assert rolling_days(three_dates) == 2  # 27 Nov 21:30, then 28 Nov 22:00 (24.5 h later); 29 Nov 12:00 is only 14 h after that
+    assert rolling_days(three_dates + [at("2026-11-29T22:00:00")]) == 3  # 24 h after 28 Nov 22:00
+    assert rolling_days([at("2026-11-27T21:30:00"), at("2026-11-28T21:30:00")]) == 2  # exactly 24 hours is a new day
+    launch = [at(f"2026-11-27T22:{m:02d}:00") for m in range(0, 40, 5)] * 2  # 16 Detonator games on launch night
+    launch += [at("2026-11-28T22:00:00")] * 2 + [at("2026-11-29T12:00:00")] * 2  # 20 games on 3 calendar dates
+    assert by_id(evaluate(launch))[34]["count"] == 5  # 2 rolling days: stops at bronze
+    assert by_id(evaluate(launch + [at("2026-11-29T22:30:00")]))[34]["tier"] == "crown"  # the 3rd rolling day
     assert "Silver+: 3+ different days" in rule_notes(next(r for r in RULES if r.id == 34))
 
 

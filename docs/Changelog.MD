@@ -18,6 +18,28 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.11.29.1 — 12:43
+
+- **Completion dates of "any 24 hours", "any 7 days" and "any 30 days" challenges are now the date of the game that
+  reached the medal** (user, 29 Nov: "fix the completion date"), for the replay and the Combat challenges. Until now
+  it was the last game of the 24 hours / 7 days / 30 days that medal was in, so a week finished on its 3rd day said
+  "Completed" on its 7th, up to 6 days late. The same goes for the medal times in the recent medals feed. Counts,
+  medals and rankings do not change because of this, and no date moves later: on the archive's 300 busiest players
+  891 of 3,284 completions (27 %) move earlier, the rest stay the same.
+- **The 3 different days of the 7-day challenges are rolling 24 hours** (user, 29 Nov: "i still want it to be a rolling
+  24 hours"), with no cut-off at midnight or any other time of day. The first game is day 1, the first game 24+ hours
+  after it is day 2, the first 24+ hours after that is day 3. Until now a day was the UK date, so the 27 Nov 21:20
+  launch gave 3 days (27, 28 and 29 Nov) in under 27 hours; now the 3rd day comes at least 48 hours after the first
+  game, 29 Nov 21:20 at the earliest. The same for every challenge with the 3-day rule: the "only X" gear weeks, the
+  map, mode and win weeks, the Combat weeks and award cards (Jack of the Week, Guard Duty on Kronos II, Medic on Call),
+  the 7-day averages (Tech Support w/RAD_Natalie, Hug Your Frenemy, The Wings of RAD_Wyvern ...) and Pew Pew Proof.
+  The "How it counts" line says so. Targets unchanged. Players who reached silver or better in under 48 hours drop
+  back until they play on a 3rd rolling day. On the archive (220 regulars since 1 Aug) 141 7-day medals drop one step
+  or more, most of them Pew Pew Proof (15 lose bronze) and The Wings of RAD_Wyvern (14 lose bronze); the gear, map and
+  Payload weeks lose 2-7 silvers each. Lobby Regular (number of different days) and the day streaks still count dates.
+- Nothing to do: the saved challenge results are worked out again after the update (achievements.py changed),
+  which takes the first ranking a few minutes longer on the NAS.
+
 ## 2026.11.28.25 — 20:41
 
 - **The five George League Specials now count the Varsity League too** (user, 28 Nov), not only Rookie. Each
