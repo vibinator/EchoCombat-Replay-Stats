@@ -120,6 +120,8 @@ class MatchPlayer(Base):
     payload_block_s: Mapped[float]
     packet_loss_sum: Mapped[float]
     emote_count: Mapped[int]
+    point_s: Mapped[float | None]  # capture point: own time inside the point's zone while a round is played (stats version 24). Added in place, NULL until the replay is read again (D57)
+    point_contested_s: Mapped[float | None]  # the part of point_s with both teams on the point; NULL until the replay is read again (D57)
 
 
 class MatchPlayerLoadout(Base):

@@ -761,3 +761,32 @@ def test_deaths_are_the_games_kills_when_the_recording_has_them(tmp_path):
     # ... but not when somebody else was killed in between: the record no longer names blue
     counts, _ = match({10.0: ("Player", "Other", "assault"), 30.0: ("Other", "Player", "scout")}, blue_out=[(16.7, 22), (40, 45)])
     assert counts == (1, 1)
+
+
+def test_own_time_on_the_capture_point(tmp_path):
+    """point_s (stats version 24; user, 2026-11-29: "the amount of time in the point (personal, not team)"): the player's own
+    time inside the point's zone while a round is played. The owner's progress rises with nobody there, so a teammate
+    far away gets nothing; contested time counts, and is kept apart too; nothing counts once a round is decided."""
+    def at(spot, user=rf.BIG_USER_ID, name="Player", slot=0):
+        p = rf.player(user, name, slot)
+        p["head"] = _pose(spot)
+        return p
+
+    frames = []
+    for i in range(100):  # 5 s at 20 Hz
+        on, away, enemy = at((1.0, 0.0, 1.0)), at((60.0, 0.0, 0.0), 7, "Away", 2), at((0.0, 2.0, 0.0) if 40 <= i < 60 else (-60.0, 0.0, 0.0), 42, "Other", 1)
+        points = 100.0 if i >= 80 else float(i)  # rising, then the round is won
+        frames.append(rf.frame(teams=[{"players": [on, away]}, {"players": [enemy]}, {}], blue_points=points, orange_points=0.0,
+                               contested=40 <= i < 60))
+    stats = {p.name: p for p in stats_for(tmp_path, rf.lines_from(frames)).players}
+    assert stats["Player"].point_s == pytest.approx(79 / 20, abs=0.06)  # frames 1-79: until the round is won
+    assert stats["Player"].point_contested_s == pytest.approx(1.0, abs=0.06)
+    assert stats["Other"].point_s == pytest.approx(1.0, abs=0.06) and stats["Other"].point_contested_s == pytest.approx(1.0, abs=0.06)
+    assert stats["Away"].point_s == 0 and stats["Away"].point_contested_s == 0  # the team's progress rose, they were not there
+
+    still = [rf.frame(teams=[{"players": [at((1.0, 0.0, 1.0))]}, {"players": [at((-60.0, 0.0, 0.0), 42, "Other", 1)]}, {}],
+                      blue_points=0.0, orange_points=0.0) for _ in range(40)]
+    assert stats_for(tmp_path, rf.lines_from(still)).players[0].point_s == 0  # no round being played: waiting on the point is not play
+    payload = [rf.frame(payload=True, teams=[{"players": [at((1.0, 0.0, 1.0))]}, {"players": [at((9.0, 0.0, 0.0), 42, "Other", 1)]}, {}])
+               for _ in range(20)]
+    assert all(p.point_s == 0 for p in stats_for(tmp_path, rf.lines_from(payload)).players)  # payload maps have no point

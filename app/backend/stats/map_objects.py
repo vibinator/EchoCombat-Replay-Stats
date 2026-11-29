@@ -77,6 +77,27 @@ PAYLOAD_ROUTES: dict[str, list[tuple[float, float]]] = {
     ],
 }
 
+# The capture point's zone, for each player's own time on the point (stats version 24; user, 2026-11-29: "personal, not
+# team"): map -> (x, z, radius, lowest y, highest y), a standing cylinder around the head position. Measured on 40 recent
+# replays per map from the frames the game marks as contested (both teams on the point): the centre is the median
+# position of a team's only player near the point; the height band is where 99 % of them were, plus a metre. The radius is
+# the one that best gives the game's own OBJ TIME on a scoreboard the user photographed (Dyson 2026-11-29 05:33, seven
+# players: 343 / 248 / 239 / 407 / 60 / 262 / 94 s counted against 343 / 210 / 256 / 417 / 57 / 255 / 94 s on the board).
+# Combustion uses the same radius (no scoreboard to check it against yet).
+CAPTURE_ZONES: dict[str, tuple[float, float, float, float, float]] = {
+    "dyson": (-0.3, 0.9, 5.5, -5.0, 5.5),
+    "combustion": (8.6, 0.0, 5.5, -1.0, 5.5),
+}
+POINT_LIVE_S = 5.0  # a round is being played while the capture progress moved this recently (or the point is contested)
+POINT_ROUND_WON = 100.0  # capture progress of a decided round: time on the point after it is not play
+
+
+def on_point(zone: tuple[float, float, float, float, float], head: tuple[float, float, float]) -> bool:
+    cx, cz, radius, low, high = zone
+    x, y, z = head
+    return low <= y <= high and (x - cx) ** 2 + (z - cz) ** 2 <= radius * radius
+
+
 CAPTURE_POINTS: dict[str, tuple[float, float, float]] = {  # map -> (x, z, radius)
     "dyson": (0.1, 1.2, 8.0),
     "combustion": (8.5, 0.2, 8.0),

@@ -1,16 +1,17 @@
 """Frames -> MatchStats in a single pass. No database imports."""
 
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Iterable
 
 from parser import Frame, ReplayMeta
 
+from .map_objects import CAPTURE_ZONES, POINT_LIVE_S, POINT_ROUND_WON, on_point
 from .maps import BOUNDS, LOAD_IN_SPOTS, MAP_MODES, SPAWN_CIRCLES, map_name
 from .payload import FINAL_CHECKPOINT, PayloadAccumulator
 from .player import PlayerAccumulator
 from .results import EventRecord, MatchStats, PlayerStats
 
-STATS_VERSION = "23"  # 23: close to a teammate / enemy (frames_near_mate, frames_near_enemy) means within 3.5 m (player.NEAR_DISTANCE_SQ; user 2026-11-28, was 2.65 m). 22: frames_lone_wolf_near counts teammates within 10 m (Lone Echo; user 2026-11-28, was 3.5 m); rows from an older read are NULL until read again (db._forget_old_lone_echo). 21: for top speed, a velocity of exactly 0 while the head moves counts at the head's speed since the frame before (regrab flights read 0 for runs of frames). 20: an instant launch (under 10 m/s, then 20+ m/s more within a twentieth of a second, nobody moving within 2.5 m) and the coast after it give no top speed (player.LAUNCH_GAIN); a step back in the recorder's clock starts a new top-speed window. 19: a second with a reading over 100 m/s gives no top speed (player.TOP_SPEED_IMPOSSIBLE). 18: top speed is the fastest average over one second, never more than the distance travelled (player.TOP_SPEED_WINDOW_S). 17: top speed only counts where the player really moved that way, and a frozen player's stale velocity is no distance or average speed (player.TOP_SPEED_MISMATCH, FROZEN_S). 16: deaths are the game's own kill records where the recording has them (KILL_TO_EXIT_S); a payload run no longer ends when the game timer first reaches zero (overtime, the next checkpoint: its deaths were all dropped); nobody can be killed once a round is won (ROUND_OVER): after KILL_SHOWS_S no exit is a death until the next round, and the kills from just before the round that decides the match count again. 15: the move to the war room after a round that does not decide the match is not a death. 14: the spawn points are the measured ones (1.5 m, Dyson's two entry tubes too; its bounds reach x = +-110 for them). 13: leaving the play area from a spawn point (maps.SPAWN_CIRCLES) is not a death. 12: play-area bounds of Combustion, Surge and Fission had x and z swapped (maps.BOUNDS): deaths, in-bounds time and everything counted in bounds change on those maps. 11: ping_capped_sum (ping spikes capped at 400 ms in averages, DATA-5; in place, D57). 10: frames_lone_wolf_near (3.5 m, Lone Wolf). 9: no deaths / respawns after the capture match is decided or the payload run is over. 8: the map's load-in spot (maps.LOAD_IN_SPOTS) is no longer a death, in-bounds time or track sample
+STATS_VERSION = "24"  # 24: point_s / point_contested_s, each player's own time on the capture point (map_objects.CAPTURE_ZONES; user 2026-11-29: "personal, not team", the "capture progress is rising" challenges count this now). 23: close to a teammate / enemy (frames_near_mate, frames_near_enemy) means within 3.5 m (player.NEAR_DISTANCE_SQ; user 2026-11-28, was 2.65 m). 22: frames_lone_wolf_near counts teammates within 10 m (Lone Echo; user 2026-11-28, was 3.5 m); rows from an older read are NULL until read again (db._forget_old_lone_echo). 21: for top speed, a velocity of exactly 0 while the head moves counts at the head's speed since the frame before (regrab flights read 0 for runs of frames). 20: an instant launch (under 10 m/s, then 20+ m/s more within a twentieth of a second, nobody moving within 2.5 m) and the coast after it give no top speed (player.LAUNCH_GAIN); a step back in the recorder's clock starts a new top-speed window. 19: a second with a reading over 100 m/s gives no top speed (player.TOP_SPEED_IMPOSSIBLE). 18: top speed is the fastest average over one second, never more than the distance travelled (player.TOP_SPEED_WINDOW_S). 17: top speed only counts where the player really moved that way, and a frozen player's stale velocity is no distance or average speed (player.TOP_SPEED_MISMATCH, FROZEN_S). 16: deaths are the game's own kill records where the recording has them (KILL_TO_EXIT_S); a payload run no longer ends when the game timer first reaches zero (overtime, the next checkpoint: its deaths were all dropped); nobody can be killed once a round is won (ROUND_OVER): after KILL_SHOWS_S no exit is a death until the next round, and the kills from just before the round that decides the match count again. 15: the move to the war room after a round that does not decide the match is not a death. 14: the spawn points are the measured ones (1.5 m, Dyson's two entry tubes too; its bounds reach x = +-110 for them). 13: leaving the play area from a spawn point (maps.SPAWN_CIRCLES) is not a death. 12: play-area bounds of Combustion, Surge and Fission had x and z swapped (maps.BOUNDS): deaths, in-bounds time and everything counted in bounds change on those maps. 11: ping_capped_sum (ping spikes capped at 400 ms in averages, DATA-5; in place, D57). 10: frames_lone_wolf_near (3.5 m, Lone Wolf). 9: no deaths / respawns after the capture match is decided or the payload run is over. 8: the map's load-in spot (maps.LOAD_IN_SPOTS) is no longer a death, in-bounds time or track sample
 
 CAPTURE_ROUNDS_TO_WIN = 2  # best of three: the round that makes it 2 decides the match
 # Once a round is won nobody can be killed (user, 2026-11-11), and the recorded API data bears it out: `last_kill`
@@ -165,6 +166,10 @@ def compute(meta: ReplayMeta, frames: Iterable[Frame], recorder=None, use_kills:
     count = 0
     contested_s = 0.0
     capture_s = {"blue": 0.0, "orange": 0.0}  # time each team's capture progress was rising
+    zone = CAPTURE_ZONES.get(name)
+    point_s: dict[str, float] = defaultdict(float)  # user id -> own time on the point while a round is played
+    point_contested_s: dict[str, float] = defaultdict(float)  # the contested part of it
+    points_moved_s = None  # when the capture progress last changed, seconds into the match
     has_payload = False
     capture_end = payload_end = None  # first frame after which nothing counts as play: players are moved out (fake deaths)
     end_s = None  # when that was, seconds into the match
@@ -190,6 +195,18 @@ def compute(meta: ReplayMeta, frames: Iterable[Frame], recorder=None, use_kills:
             recorder.add(frame)
         has_payload = has_payload or frame.payload is not None
         now_s = (frame.timestamp - meta.started_at).total_seconds()
+        if zone is not None and prev is not None and frame.blue_points is not None and frame.orange_points is not None:
+            if frame.blue_points != prev.blue_points or frame.orange_points != prev.orange_points:
+                points_moved_s = now_s
+            # a round is being played: progress moves (the owner's rises slowly with nobody there, user 2026-11-29) or the
+            # point is contested, and no team is at 100 yet. Not the wait before a round, between rounds or after the match
+            if (max(frame.blue_points, frame.orange_points) < POINT_ROUND_WON
+                    and (frame.contested or (points_moved_s is not None and now_s - points_moved_s <= POINT_LIVE_S))):
+                for p in (*frame.blue, *frame.orange):
+                    if p.head_position != load_in and on_point(zone, p.head_position):  # not while loading in (Dyson: 1 m from the centre)
+                        point_s[p.user_id] += dt
+                        if frame.contested:
+                            point_contested_s[p.user_id] += dt
         if capture_end is None and max(frame.blue_round_score, frame.orange_round_score) >= CAPTURE_ROUNDS_TO_WIN:
             capture_end = frame.index
             end_s = end_s if has_payload else now_s
@@ -250,6 +267,7 @@ def compute(meta: ReplayMeta, frames: Iterable[Frame], recorder=None, use_kills:
     player_stats = [acc.result(last.timestamp) for acc in players.values()]
     for p in player_stats:
         p.payload_push_s, p.payload_block_s = payload.push_block(p.user_id)
+        p.point_s, p.point_contested_s = round(point_s.get(p.user_id, 0.0), 3), round(point_contested_s.get(p.user_id, 0.0), 3)
         if (meta.session_id.upper(), p.user_id) in HIDDEN_TOP_SPEEDS:
             p.top_speed = 0.0
     return MatchStats(

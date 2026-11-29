@@ -103,6 +103,8 @@ Index: `(status, source_mtime)` for newest-first claiming. Files removed from th
 | payload_push_s | REAL NOT NULL | estimated; within 3 m of payload while attackers counted, attacking team only |
 | packet_loss_sum | REAL NOT NULL | ÷ frames_present = avg packet loss ratio |
 | emote_count | INTEGER NOT NULL | emotes started (`is_emote_playing` false → true) |
+| point_s | REAL NULL | capture point maps: the player's own time inside the point's zone while a round is played (`stats/map_objects.py: CAPTURE_ZONES`, stats version 24); NULL until the replay is read again (D57) |
+| point_contested_s | REAL NULL | the part of `point_s` with both teams on the point (the game's `contested` flag); NULL until the replay is read again |
 | payload_block_s | REAL NOT NULL | estimated; within 3 m while defenders counted, defending team only |
 
 ### match_player_loadouts — loadout usage

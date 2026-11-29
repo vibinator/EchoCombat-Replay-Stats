@@ -131,7 +131,7 @@ COMBAT_TABLES = ("combat_players", "combat_matches", "combat_files")
 
 # Derived columns added without the usual drop + rebuild (D57, an exception to D23): the site keeps its match stats while
 # a higher STATS_VERSION reads every replay again. Must be nullable: NULL = this replay has not been read again yet.
-IN_PLACE_COLUMNS = {"match_players": ("frames_lone_wolf_near", "ping_capped_sum"), "matches": ("counted_for_stats",)}
+IN_PLACE_COLUMNS = {"match_players": ("frames_lone_wolf_near", "ping_capped_sum", "point_s", "point_contested_s"), "matches": ("counted_for_stats",)}
 
 
 def _backfill_counted(engine: Engine) -> None:

@@ -35,6 +35,8 @@ class PlayerStats:
     payload_block_s: float = 0.0  # estimated: within 3 m while defenders counted
     packet_loss_sum: float = 0.0  # ÷ frames_present = avg packet loss ratio
     emote_count: int = 0  # emotes started (is_emote_playing false -> true)
+    point_s: float = 0.0  # capture point: the player's own time inside the point's zone while a round is played (map_objects.CAPTURE_ZONES; stats version 24)
+    point_contested_s: float = 0.0  # the part of point_s with both teams on the point (the game's contested flag)
     loadouts: dict[tuple[str, str, str], int] = field(default_factory=dict)  # (weapon, tacmod, ordnance) -> frames
 
 

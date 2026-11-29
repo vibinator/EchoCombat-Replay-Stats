@@ -18,6 +18,36 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.11.29.9 — 17:55
+
+- **Capture Point challenges count your own time on the point** (user, 29 Nov: "we should remove 'is rising'", "the amount
+  of time in the point (personal, not team)"). Point Guard, Capture Point Marathon, Landlord and Real Estate counted the
+  time the team's capture progress was rising. That progress also rises, slowly, with nobody on the point (the team that
+  captured it last), and every player of the team got the same number. echofox had 5:43 of OBJ TIME on the scoreboard
+  (Dyson 29 Nov 05:33) and 3.13 min counted: no Point Guard medal.
+  - **New count:** the time your own head is inside the point's zone while a round is being played: capturing, holding
+    or contested. Not the wait before a round, between rounds or after the match, and not once a round is decided.
+  - **The zone** is measured from 40 recent replays per map (the frames the game marks as contested): a 5.5 m circle
+    around the point, Dyson centre (-0.3, 0.9), Combustion (8.6, 0.0). The radius is the one that best gives the game's
+    own OBJ TIME on that scoreboard: counted 343 / 248 / 239 / 407 / 60 / 262 / 94 s against 343 / 210 / 256 / 417 / 57 /
+    255 / 94 s on the board (echofox, Masked :3, TimmyTickle, JavaBava, Mermaid Ash, Neo<neo>, MrTreeBranch). Close to
+    the game's number, not the same: the game does not record its zone. Combustion has no scoreboard to check against.
+  - **New texts and tiers** (shares of the 92 regulars with 10+ Capture Point games in the 846 local replays of
+    25 Oct-29 Nov, bronze / silver / gold / top):
+    - Point Guard, "Spend time on the point yourself in one Capture Point game": 3 / 4 / 5 / 6 min (58 / 33 / 18 / 6.5 %),
+      was 3.5 / 4 / 4.5 / 5
+    - Capture Point Marathon, "Time you spend on the point yourself in any 24 hours": 5 / 10 / 20 / 25 min
+      (82 / 45 / 14 / 6.5 %), was 12 / 20 / 28 / 35
+    - Capture Point Landlord, "... in any 7 days": 10 / 20 / 35 / 70 min (75 / 40 / 17 / 5.4 %), was 25 / 40 / 55 / 90
+    - Capture Point Real Estate, "Total time you spend on the point yourself": 50 / 100 / 250 / 400 min
+      (80 / 45 / 20 / 8.7 % at November's pace over 4 months), was 90 / 180 / 340 / 600
+  - Not changed: the four contested challenges (Contested Point, Standoff, Stalemate, Gridlock) still count the time the
+    point was contested in your games, wherever you were. Your own contested time on the point is saved from now on
+    (point_contested_s), so they can move to it without another re-read.
+  - **Stats version 24: every replay is read again after the update.** Until a match is read again it has no time on
+    the point, so these four challenges count 0 for it and medals on them come back as the re-read goes. Everything else
+    on the site keeps its numbers meanwhile. The match page's capture time per team is unchanged.
+
 ## 2026.11.29.8 — 17:21
 
 - **17 All Time challenges are harder, in round numbers** (user, 29 Nov, after a review of every All Time ladder: "apply

@@ -658,3 +658,19 @@ def test_loadouts_not_used_yet_are_listed():
     assert len(first["tacmods"]) == 4 and len(hints["untried"]) == 48  # every pair still has something left
     card = next(r for r in evaluate(games) if r["id"] == LOADOUT_RULE_ID)
     assert card["name"] == "I Use All the Loadouts" and card["untried"] == hints["untried"] and len(card["try_next"]) == 3
+
+
+def test_capture_challenges_count_own_time_on_the_point():
+    """Point Guard, Marathon, Landlord and Real Estate (user, 2026-11-29): the player's own time on the point, not the time
+    the team's capture progress was rising. A game not read again yet (point_s None) adds nothing."""
+    def cp(day, point_s, capture_s=900.0):
+        return Game(**{**game(day).__dict__, "mode": "capture_point", "map": "dyson", "point_s": point_s, "capture_s": capture_s})
+
+    r = by_id(evaluate([cp("2026-10-01", 300.0), cp("2026-10-02", None), cp("2026-10-03", 60.0)]))
+    assert (r[146]["count"], r[146]["tier"], r[146]["levels"]) == (5.0, "gold", [3, 4, 5, 6])  # the best game: 5 min
+    assert r[298]["count"] == 6.0 and r[298]["levels"] == [50, 100, 250, 400]  # 300 + 0 + 60 s
+    assert r[296]["levels"] == [5, 10, 20, 25] and r[297]["levels"] == [10, 20, 35, 70]
+    for i in (146, 296, 297, 298):
+        assert "yourself" in r[i]["description"] and "rising" not in r[i]["description"]
+    payload = Game(**{**game("2026-10-01").__dict__, "mode": "payload", "map": "fission", "point_s": 300.0})
+    assert by_id(evaluate([payload]))[146]["count"] == 0

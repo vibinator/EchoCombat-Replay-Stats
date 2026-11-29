@@ -19,6 +19,7 @@ def _without_column(path) -> None:
 def test_in_place_columns_are_nullable():
     assert MatchPlayer.__table__.columns["frames_lone_wolf_near"].nullable
     assert "frames_lone_wolf_near" in IN_PLACE_COLUMNS["match_players"]
+    assert MatchPlayer.__table__.columns["point_s"].nullable and {"point_s", "point_contested_s"} <= set(IN_PLACE_COLUMNS["match_players"])
 
 
 def test_old_database_keeps_its_rows_and_gets_the_column(tmp_path):
