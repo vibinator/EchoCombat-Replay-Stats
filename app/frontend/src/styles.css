@@ -6013,10 +6013,20 @@ tr.cloud-drop-on td {
 .profile-place select { display: block; margin-top: 2px; }
 
 /* Own challenges button at the top of the Challenges page (user, 2026-11-28) */
+/* Challenges page title: an "Echo Combat" pill before it and the Mega Prizes as a link to their section, in one line
+   (user, 2026-11-30: make what the page is for more obvious without taking room) */
+.ch-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.ch-title-tag {
+  padding: 2px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--period-game); border: 1px solid color-mix(in srgb, var(--period-game) 55%, var(--line));
+  background: color-mix(in srgb, var(--period-game) 12%, transparent);
+}
+.ch-title-mega { color: inherit; text-decoration: none; }
+.ch-title-mega:hover { text-decoration: underline; }
 /* Challenges page hero (user, 2026-11-30: "summarise the amount of challenges and category, hype it up", "keep it simple
    and hyped"): the headline, a tile per tab, and the player search at its foot */
 .chero {
-  display: grid; gap: 14px; margin: 4px 0 18px; padding: 20px 22px; border-radius: 16px;
+  display: grid; gap: 8px; margin: 4px 0 14px; padding: 10px 16px; border-radius: 14px; /* compact (user, 2026-11-30: "make the pane smaller") */
   border: 1px solid color-mix(in srgb, var(--period-all) 45%, var(--line));
   background:
     radial-gradient(90% 140% at 0% 0%, color-mix(in srgb, var(--period-game) 18%, transparent), transparent 60%),
@@ -6024,28 +6034,32 @@ tr.cloud-drop-on td {
     var(--panel);
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--period-game) 25%, transparent), 0 8px 28px rgba(0, 0, 0, 0.3);
 }
-.chero-head h2 { margin: 2px 0 4px; font-size: clamp(1.3rem, 2.6vw, 2rem); line-height: 1.2; }
-.chero-head p { margin: 0; color: var(--muted); }
+.chero-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
+.chero-head h2 { margin: 0; font-size: clamp(1.05rem, 1.6vw, 1.35rem); line-height: 1.25; }
+.chero-head p { margin: 0; color: var(--muted); font-size: 0.85rem; }
+.chero-head p b { color: var(--text); font-variant-numeric: tabular-nums; }
 .chero-head .hc-kicker { color: var(--period-game); }
 .chero-num {
   background: linear-gradient(90deg, var(--period-game), var(--period-all)); -webkit-background-clip: text; background-clip: text;
   color: transparent; font-variant-numeric: tabular-nums;
 }
-.chero-cats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.chero-cats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
 .chero-cats li {
-  display: grid; gap: 2px; padding: 10px 14px; border-radius: 12px;
+  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 8px; padding: 4px 10px; border-radius: 10px;
   border: 1px solid color-mix(in srgb, var(--tab-colour) 50%, var(--line));
   background: linear-gradient(160deg, color-mix(in srgb, var(--tab-colour) 18%, var(--panel)), var(--panel) 75%);
 }
-.chero-cats strong { font-size: 2rem; line-height: 1; color: var(--tab-colour); font-variant-numeric: tabular-nums; }
-.chero-cats .label { font-weight: 700; }
-.chero-cats .muted { font-size: 0.82rem; }
+/* the count on the left over two lines, the tab name and its line beside it */
+.chero-cats strong { grid-row: span 2; font-size: 1.5rem; line-height: 1; color: var(--tab-colour); font-variant-numeric: tabular-nums; }
+.chero-cats .label { font-weight: 700; font-size: 0.9rem; line-height: 1.2; }
+.chero-cats .muted { font-size: 0.75rem; line-height: 1.25; }
 /* Look up challenges at the foot of the hero, with a big search box (user, 2026-11-30: more obvious); the matches drop
    down over the page */
-.ch-lookup { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.ch-lookup { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-top: 8px; border-top: 1px solid var(--line); }
 .ch-lookup-label { flex: none; font-size: 1.05rem; }
 .ch-lookup .my-challenges { margin: 0; }
-.ch-lookup .my-challenges-button { min-width: 0; font-size: 1rem; }
+.ch-lookup .my-challenges-button { min-width: 0; font-size: 0.95rem; padding-top: 7px; padding-bottom: 7px; }
+.ch-lookup .search.large input { padding-top: 7px; padding-bottom: 7px; }
 .ch-find { position: relative; flex: 2 1 24rem; min-width: 0; }
 .ch-find .search { margin: 0; max-width: none; }
 .ch-find-box { position: relative; flex: 1; min-width: 0; display: flex; }
@@ -6060,7 +6074,7 @@ tr.cloud-drop-on td {
 .ch-find-results .picker { margin: 0; }
 .ch-find-results p { margin: 0; }
 .ch-find-close { position: absolute; top: 4px; right: 6px; padding: 0 6px; border: 0; background: none; color: var(--muted); font-size: 1.1rem; cursor: pointer; }
-@media (max-width: 720px) { .ch-find, .ch-lookup .my-challenges, .ch-lookup .my-challenges-button { flex-basis: 100%; } .chero { padding: 16px; } }
+@media (max-width: 720px) { .ch-find, .ch-lookup .my-challenges, .ch-lookup .my-challenges-button { flex-basis: 100%; } .chero { padding: 10px 12px; } }
 .my-challenges { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 4px 0 16px; }
 .my-challenges-button { flex: 0 1 auto; min-width: 280px; font-size: 1.1rem; }
 @media (max-width: 720px) { .my-challenges-button { flex: 1 1 100%; min-width: 0; } }
@@ -6145,16 +6159,11 @@ button.hc-next:hover { color: var(--text); border-color: var(--hc-b); }
 .chub { --hc-a: var(--period-game); --hc-b: var(--period-all); display: grid; gap: 10px; margin: 6px 0 16px; }
 .chub-head { margin: 8px 0 0; font-size: 1.05rem; }
 .chub-head .hint { font-size: 0.8rem; font-weight: 400; }
-.chub-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
-.chub-stats > div, .chub-card, .chub-guide {
+.chub-card, .chub-guide {
   display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 14px; border-radius: 12px;
   border: 1px solid color-mix(in srgb, var(--hc-b) 30%, var(--line));
   background: linear-gradient(135deg, color-mix(in srgb, var(--hc-a) 8%, var(--panel)), var(--panel) 70%);
 }
-.chub-stats .label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
-.chub-stats strong { font-size: 1.5rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.chub-stats .muted { font-size: 0.78rem; }
-.chub-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; }
 .chub-card p, .chub-guide p { margin: 0; line-height: 1.4; }
 .chub-card .hc-kicker { color: var(--hc-b); }
 .chub-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px; }
@@ -6172,7 +6181,11 @@ button.hc-next:hover { color: var(--text); border-color: var(--hc-b); }
   border: 1px dashed color-mix(in srgb, var(--hc-b) 45%, var(--line)); background: var(--panel); font-size: 0.85rem;
 }
 .chub-grabs .chub-icon { width: 18px; height: 18px; }
-.chub-guides { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+.chub-guides { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 6px; }
+/* slim: the title and its line run on (user, 2026-11-30: less scrolling) */
+.chub-guides .chub-guide { display: block; padding: 6px 12px; font-size: 0.85rem; line-height: 1.35; }
+.chub-guides .chub-guide strong::after { content: " "; }
+.chub-guides .chub-guide p { display: inline; }
 .chub-guide strong { color: var(--hc-a); }
 .chub-guide p { font-size: 0.88rem; color: var(--muted); }
 

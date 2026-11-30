@@ -25,14 +25,22 @@ Working record of what changed in each release, newest first.
   "202 challenges. 4 ways to win. 739 tiers to claim." with the period's days left, then one coloured tile per tab
   (Specials 32, One Day 43, One Week 51, Cumulative 76) saying what each one asks. `/api/challenges` now also returns
   `summary` (counted challenges per period and the total number of tiers). The page title is now just "Flamingo
-  Challenges"; the Mega Prizes stay at the top, above the hero (user, 30 Nov).
+  Challenges"; the Mega Prizes stay at the top, above the hero (user, 30 Nov). The hero is compact (user, 30 Nov: "make the pane smaller"): the
+  headline is on one line with the days left, the tiles are slim, and the search row is shorter.
+- **The title says what the page is for** (user, 30 Nov: make it more obvious the page is for the Mega Prizes and the
+  Echo Combat Flamingo Challenges, without taking much room). It now reads "[ECHO COMBAT] Flamingo Challenges & Mega
+  Prizes", on one line with a small pill. "Mega Prizes" links to their section. The hero's top line says "Echo Combat
+  Flamingo Challenges · live · N days left". A player's page shows "[ECHO COMBAT] Flamingo Challenges · <name>".
 - **The player search is easier to find** (user, 30 Nov: make "find a player" more obvious, for your own page or
   someone else's). It now sits at the foot of the hero, with a big search box and a magnifier icon. Matches drop down as
   you type, so you no longer need to press Search. Logged out it says "Find your challenges", with the Discord login
   button beside it. Logged in it says "Look up a player", next to "View my challenges".
 - **Less clutter** (user, 30 Nov). "How it works" moved above Top players and is down to 3 cards: the 4 period cards
   are now the hero's tiles. Removed the "Did you know?" cards, which repeated Top players and Recent tiers, and the
-  "Time left" tile, which is now in the hero. The stats row has a heading, "The period so far".
+  "Time left" tile, which is now in the hero.
+- **Less scrolling** (user, 30 Nov: "ideally, i don't want people to scroll alot"). The period's totals (players taking
+  part, tiers reached, crowns won, still unclaimed) are one line in the hero instead of a row of tiles. "How it works" is
+  one slim row with shorter text. "One of a kind" and "Most completed" show 3 each (was 5): one row on a wide screen.
 - **Formatting fixes** (user, 30 Nov: "fix this formatting"). The Top players cards no longer leave an empty band at
   the bottom (their content is centred). A long challenge name in Recent tiers stops at 2 lines (the full name shows on
   hover). On wide screens, "One of a kind" and "Most completed" split into columns, so the player or count sits next to

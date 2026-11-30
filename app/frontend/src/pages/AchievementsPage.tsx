@@ -228,9 +228,13 @@ function LaunchedAchievementsPage() {
   return (
     <section>
       <div className="section-head">
-        {/* the Flamingo Challenges lead; the Mega Prizes have their own section lower down (user, 2026-11-30: "hype up
-            Flamingo challenges more than the mega prizes") */}
-        <h1>Flamingo Challenges{player && name.data && <span className="muted"> · {name.data.name}</span>}</h1>
+        {/* what the page is for at a glance, in the title row (user, 2026-11-30: "make it more obvious that the page is for
+            mega prizes and echo combat flamingo challenges, but without taking up too much room"); the Mega Prizes are
+            for Combat and Arena matches, so "Echo Combat" tags the challenges only */}
+        <h1 className="ch-title">
+          <span className="ch-title-tag">Echo Combat</span> Flamingo Challenges
+          {player ? name.data && <span className="muted"> · {name.data.name}</span> : <> <span className="muted">&amp;</span> <a href="#mega-prizes" className="ch-title-mega">Mega Prizes</a></>}
+        </h1>
         {/* one link back (user, 2026-11-27): "All challenges" is already in the site menu */}
         {player && (
           <Link to={d ? playerPath(d.user_id, d.name) : `/players/${encodeURIComponent(player)}`}>← Player profile</Link>

@@ -12,6 +12,7 @@ import { keepsColours } from "./AchievementsView";
 
 const REFRESH_MS = 3_600_000;
 const UP_FOR_GRABS = 6;
+const LIST_ROWS = 3; // per winners list: one row of columns on a wide screen (user, 2026-11-30: less scrolling)
 
 function shuffle<T>(items: T[]): T[] {
   const out = [...items];
@@ -31,10 +32,11 @@ function ChallengeIcon({ c }: { c: HighlightChallenge }) {
 
 /** How the challenges work, in a few lines each (the full rules stay in "Rules" below). */
 // the four periods are explained on the hero's tiles (user, 2026-11-30: less clutter), so only these three here
+// short, one slim row (user, 2026-11-30: "i don't want people to scroll alot")
 const GUIDES: { title: string; body: string }[] = [
-  { title: "Start on your own page", body: "Log in with Discord or search your name: your page shows every challenge with your progress, the next target and what is still missing." },
-  { title: "Four tiers", body: "Bronze, silver, gold and the pink crown. A challenge counts as complete at the crown; every tier you reach adds to your total." },
-  { title: "What counts", body: "Matches with 2+ players per team inside the challenge period. \"Only\" a weapon or gear means 90%+ of the game." },
+  { title: "Your own page", body: "Search your name or log in with Discord: every challenge, your progress and your next target." },
+  { title: "Four tiers", body: "Bronze, silver, gold, then the pink crown = complete. Every tier adds to your total." },
+  { title: "What counts", body: "Matches with 2+ per team in the period. \"Only\" a weapon or gear = 90%+ of the game." },
 ];
 
 export function ChallengeHub() {
@@ -45,7 +47,7 @@ export function ChallengeHub() {
     return () => clearTimeout(t);
   }, [h, ask]);
   const grabs = useMemo(() => shuffle(h?.facts.unclaimed ?? []).slice(0, UP_FOR_GRABS), [h, ask]);
-  const solo = useMemo(() => shuffle(h?.facts.only_one ?? []).slice(0, 5), [h, ask]);
+  const solo = useMemo(() => shuffle(h?.facts.only_one ?? []).slice(0, LIST_ROWS), [h, ask]);
 
   const f = h?.facts;
   return (
@@ -54,15 +56,7 @@ export function ChallengeHub() {
       {f && !h.calculating && (
         <>
           {/* no "Did you know?" cards nor a "Time left" tile (user, 2026-11-30: "too cluttered"): they repeated Top players,
-              Recent tiers and the hero */}
-          <h2 className="chub-head">The period so far</h2>
-          <div className="chub-stats">
-            <div><span className="label">Players taking part</span><strong>{int(f.players ?? 0)}</strong></div>
-            <div><span className="label">Tiers reached</span><strong>{int(f.tiers ?? 0)}</strong><span className="muted">by everyone</span></div>
-            <div><span className="label">Fully complete</span><strong>{int(f.crowns ?? 0)}</strong><span className="muted">crowns won</span></div>
-            <div><span className="label">Still unclaimed</span><strong>{int(f.unclaimed_count ?? 0)}</strong><span className="muted">of {int(f.challenges ?? 0)} challenges</span></div>
-          </div>
-
+              Recent tiers and the hero; the period's totals are a line in the hero (less scrolling) */}
           <div className="chub-two">
             {solo.length > 0 && (
               <div className="chub-card">
@@ -82,7 +76,7 @@ export function ChallengeHub() {
               <div className="chub-card">
                 <h2 className="chub-head">Most completed <span className="muted hint">· the ones most players have finished</span></h2>
                 <ul className="chub-list">
-                  {f.most_completed!.slice(0, 5).map((c) => (
+                  {f.most_completed!.slice(0, LIST_ROWS).map((c) => (
                     <li key={c.id}>
                       <ChallengeIcon c={c} />
                       <span className="chub-name">{c.name}</span>
@@ -123,6 +117,7 @@ const HERO_PERIODS: [period: string, label: string, hint: string][] = [
  *  the tiers to reach; the player search goes at its foot (children). */
 export function ChallengesHero({ children }: { children?: React.ReactNode }) {
   const w = useApi(getChallenges, "challenge").data;
+  const f = useApi(getChallengeHighlights, "challenge-highlights:0").data; // the same answer the standings below use
   const s = w?.summary;
   // an answer cached from before `summary` (Cloudflare keeps /api/ for a while): the search still shows
   if (!w || !s) return children ? <section className="chero">{children}</section> : null;
@@ -132,13 +127,21 @@ export function ChallengesHero({ children }: { children?: React.ReactNode }) {
     <section className="chero" aria-label="Flamingo Challenges at a glance">
       <div className="chero-head">
         <span className="hc-kicker">
-          {w.active ? <>Challenge period live{daysLeft != null && <> · {int(daysLeft)} {daysLeft === 1 ? "day" : "days"} left</>}</> : "Flamingo Challenges"}
+          Echo Combat Flamingo Challenges{w.active && <> · live{daysLeft != null && <> · {int(daysLeft)} {daysLeft === 1 ? "day" : "days"} left</>}</>}
         </span>
         <h2>
           <span className="chero-num">{int(w.total)}</span> challenges. <span className="chero-num">{cats.length}</span> ways to win.{" "}
           <span className="chero-num">{int(s.tiers)}</span> tiers to claim.
         </h2>
-        <p>Every game you play pushes you up the ladder: bronze, silver, gold… then the pink crown.</p>
+        {/* the period's totals in one line (were a row of tiles further down; user, 2026-11-30: less scrolling) */}
+        {f && !f.calculating && f.facts.players ? (
+          <p>
+            <b>{int(f.facts.players)}</b> players taking part · <b>{int(f.facts.tiers ?? 0)}</b> tiers reached ·{" "}
+            <b>{int(f.facts.crowns ?? 0)}</b> crowns won · <b>{int(f.facts.unclaimed_count ?? 0)}</b> still unclaimed
+          </p>
+        ) : (
+          <p>Every game you play pushes you up the ladder: bronze, silver, gold… then the pink crown.</p>
+        )}
       </div>
       <ul className="chero-cats">
         {cats.map(([p, label, hint]) => (
