@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
-import { getAchievements, getChallengeHighlights, getChallenges, getMe, getMyProfile, type HighlightChallenge } from "../api";
+import { getAchievements, getChallengeHighlights, getChallenges, getMe, getMyProfile, getRarity, type HighlightChallenge } from "../api";
 import { achievementsPath, instant, int, pct } from "../format";
 import { useApi } from "../useApi";
 import { keepsColours, progressSummary } from "./AchievementsView";
@@ -148,6 +148,7 @@ function YourProgress() {
 export function ChallengesHero({ children }: { children?: React.ReactNode }) {
   const w = useApi(getChallenges, "challenge").data;
   const f = useApi(getChallengeHighlights, "challenge-highlights:0").data; // the same answer the standings below use
+  const rarity = useApi(getRarity, "rarity").data; // per challenge: share of players with a tier / complete (the list below uses it too)
   const s = w?.summary;
   // an answer cached from before `summary` (Cloudflare keeps /api/ for a while): the search still shows
   if (!w || !s) return children ? <section className="chero">{children}</section> : null;
@@ -166,8 +167,10 @@ export function ChallengesHero({ children }: { children?: React.ReactNode }) {
         {/* the period's totals in one line (were a row of tiles further down; user, 2026-11-30: less scrolling) */}
         {f && !f.calculating && f.facts.players ? (
           <p>
-            <b>{int(f.facts.players)}</b> players taking part · <b>{int(f.facts.tiers ?? 0)}</b> tiers reached ·{" "}
+            <b>{int(f.facts.players)}</b> players taking part · <b>{int(f.facts.tiers ?? 0)}</b> tiers reached{" "}
+            <span className="muted">({int(Math.round((f.facts.tiers ?? 0) / f.facts.players))} each on average)</span> ·{" "}
             <b>{int(f.facts.crowns ?? 0)}</b> crowns won · <b>{int(f.facts.unclaimed_count ?? 0)}</b> still unclaimed
+            {f.top[0] && <> · leader: <Link to={achievementsPath(f.top[0].user_id, f.top[0].name)}>{f.top[0].name}</Link> with <b>{int(f.top[0].completed)}</b> complete</>}
           </p>
         ) : (
           <p>Every game you play pushes you up the ladder: bronze, silver, gold… then the pink crown.</p>
@@ -175,13 +178,25 @@ export function ChallengesHero({ children }: { children?: React.ReactNode }) {
       </div>
       <YourProgress />
       <ul className="chero-cats">
-        {cats.map(([p, label, hint]) => (
-          <li key={p} style={{ "--tab-colour": `var(--period-${p})` } as React.CSSProperties}>
-            <strong>{int(s.periods[p as keyof typeof s.periods] ?? 0)}</strong>
-            <span className="label">{label}</span>
-            <span className="muted">{hint}</span>
-          </li>
-        ))}
+        {cats.map(([p, label, hint]) => {
+          // more on each tab (user, 2026-11-30: "add more info about the challenges and stats"): how many nobody has
+          // finished yet, and the one most players have a tier in
+          const list = (rarity ?? []).filter((r) => r.period === p && !r.prize);
+          const unclaimed = list.filter((r) => r.completed_share === 0).length;
+          const top = list.reduce<(typeof list)[number] | null>((b, r) => ((r.unlocked_share ?? 0) > (b?.unlocked_share ?? 0) ? r : b), null);
+          return (
+            <li key={p} style={{ "--tab-colour": `var(--period-${p})` } as React.CSSProperties}>
+              <strong>{int(s.periods[p as keyof typeof s.periods] ?? 0)}</strong>
+              <span className="chero-cat-name">{label}</span>
+              <span className="chero-cat-hint">{hint}</span>
+              {list.length > 0 && (
+                <span className="chero-cat-stat" title={top ? `${top.name}: ${pct(top.unlocked_share)} of players (10+ games) have a tier` : undefined}>
+                  <b>{int(unclaimed)}</b> still unclaimed{top && <> · most reached: {top.name} ({pct(top.unlocked_share)})</>}
+                </span>
+              )}
+            </li>
+          );
+        })}
       </ul>
       {children}
     </section>

@@ -6047,11 +6047,11 @@ tr.cloud-drop-on td {
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--period-game) 25%, transparent), 0 8px 28px rgba(0, 0, 0, 0.3);
 }
 .chero-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
-.chero-head h2 { margin: 0; font-size: clamp(1.05rem, 1.6vw, 1.35rem); line-height: 1.25; }
-.chero-head p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+.chero-head h2 { margin: 0; font-size: clamp(1rem, 1.3vw, 1.2rem); line-height: 1.3; }
+.chero-head p { margin: 0; color: var(--muted); font-size: 0.88rem; }
 .chero-head p b { color: var(--text); font-variant-numeric: tabular-nums; }
-/* near the headline's size (user, 2026-11-30: "too small", twice: was 0.7rem, then 0.9rem) */
-.chero-head .hc-kicker { color: var(--period-game); font-size: clamp(0.95rem, 1.3vw, 1.15rem); letter-spacing: 0.06em; }
+/* readable but not shouting (user, 2026-11-30: 0.7rem "too small", 1.15rem "too big") */
+.chero-head .hc-kicker { color: var(--period-game); font-size: 0.85rem; letter-spacing: 0.08em; }
 .chero-num {
   background: linear-gradient(90deg, var(--period-game), var(--period-all)); -webkit-background-clip: text; background-clip: text;
   color: transparent; font-variant-numeric: tabular-nums;
@@ -6079,22 +6079,29 @@ tr.cloud-drop-on td {
 .chero-you-next { min-width: 0; }
 .chero-cats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
 .chero-cats li {
-  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 8px; padding: 4px 10px; border-radius: 10px;
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1px 10px; padding: 8px 12px; border-radius: 10px;
   border: 1px solid color-mix(in srgb, var(--tab-colour) 50%, var(--line));
   background: linear-gradient(160deg, color-mix(in srgb, var(--tab-colour) 18%, var(--panel)), var(--panel) 75%);
 }
-/* the count on the left over two lines, the tab name and its line beside it */
-.chero-cats strong { grid-row: span 2; font-size: 1.5rem; line-height: 1; color: var(--tab-colour); font-variant-numeric: tabular-nums; }
-.chero-cats .label { font-weight: 700; font-size: 0.9rem; line-height: 1.2; }
-.chero-cats .muted { font-size: 0.75rem; line-height: 1.25; }
+/* the count on the left, beside it the tab name, its rule and a stat line, in one plain type scale (user, 2026-11-30:
+   "fix any font issues": the name was the small uppercase .label) */
+.chero-cats strong { grid-row: span 3; font-size: 1.6rem; line-height: 1; color: var(--tab-colour); font-variant-numeric: tabular-nums; }
+.chero-cat-name { font-weight: 700; font-size: 0.92rem; line-height: 1.25; color: var(--tab-colour); }
+.chero-cat-hint { font-size: 0.8rem; line-height: 1.3; color: var(--text); }
+.chero-cat-stat { font-size: 0.76rem; line-height: 1.3; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chero-cat-stat b { color: var(--text); font-variant-numeric: tabular-nums; }
 /* Look up challenges at the foot of the hero, with a big search box (user, 2026-11-30: more obvious); the matches drop
    down over the page */
 .ch-lookup { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-top: 8px; border-top: 1px solid var(--line); }
-.ch-lookup-label { flex: none; font-size: 1.05rem; }
+.ch-lookup-label { flex: none; font-size: 0.92rem; }
 .ch-lookup .my-challenges { margin: 0; }
-.ch-lookup .my-challenges-button { min-width: 0; font-size: 0.95rem; padding-top: 7px; padding-bottom: 7px; }
+/* the same height as the search box (user, 2026-11-30: font sizes too big) */
+.ch-lookup .my-challenges-button { min-width: 0; min-height: 0; padding: 6px 14px; border-radius: 10px; font-size: 0.88rem; }
+.ch-lookup .my-challenges-button span { font-size: 1rem; }
+.ch-lookup .my-challenges { font-size: 0.88rem; }
 /* room on the left for the magnifier: ".search.large input" set 12px all round and the text ran under it (user, 2026-11-30) */
-.ch-lookup .search.large input { padding: 6px 10px 6px 34px; font-size: 0.95rem; }
+.ch-lookup .search.large input { padding: 6px 10px 6px 34px; font-size: 0.88rem; }
+.ch-lookup .search button { font-size: 0.85rem; }
 .ch-find { position: relative; flex: 0 1 26rem; min-width: 0; } /* not the whole row wide (user, 2026-11-30: "too big") */
 .ch-find .search { margin: 0; max-width: none; }
 .ch-find-box { position: relative; flex: 1; min-width: 0; display: flex; }

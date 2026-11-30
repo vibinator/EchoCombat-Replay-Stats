@@ -18,6 +18,19 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.11.30.6 — 02:31
+
+- **Challenges hero: fonts and more info** (user, 30 Nov: "fix any font issues, font sizes too big and add a little bit
+  height and add more info about the challenges and stats").
+  - Fonts: the top line is 0.85rem (was up to 1.15rem), the headline up to 1.2rem (was 1.35rem), and the totals line
+    0.88rem. The tab tiles use one plain type scale: the tab name in its colour (it was the small uppercase label),
+    the rule, then a stat line. "View my challenges", the search box and its button are now the same height, at
+    about 0.88rem.
+  - Height: the tiles have a bit more padding and room for the extra line.
+  - More info: each tile adds "N still unclaimed · most reached: <challenge> (45%)", from the public per-challenge
+    shares. The totals line adds the average tiers per player and the leader ("leader: JavaBava with 46 complete",
+    linking to their page).
+
 ## 2026.11.30.5 — 02:18
 
 - **"All challenges" is back at the bottom of the Challenges page** (user, 30 Nov: "place all of the challenges, etc like
