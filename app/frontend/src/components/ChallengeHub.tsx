@@ -37,7 +37,7 @@ function ChallengeIcon({ c }: { c: HighlightChallenge }) {
 // just above says it (user, 2026-11-30: "avoid repeating")
 const GUIDES: { title: string; body: string }[] = [
   { title: "Four tiers", body: "Bronze, silver, gold, then the pink crown = complete. Every tier adds to your total." },
-  { title: "What counts", body: "Matches with 2+ per team in the period. \"Only\" a weapon or gear = 90%+ of the game." },
+  { title: "What counts", body: "Matches with 2+ per team in the period. \"Only\" a weapon or gear = 90%+ of the game; Cumulative gear = 50%+." },
 ];
 
 export function ChallengeHub() {

@@ -43,6 +43,11 @@ FULL_GAME_S = 240.0  # was 180 (user, 2026-11-04); per-game rules ignore short a
 WEEK_MIN_IN_BOUNDS_S = 600.0  # 7-day averages (user, 2026-11-05): all 16 Wings of RAD_Wyvern platinum windows had under 5 minutes
 WEEK_MIN_DAYS = 3  # 7-day averages (user, 2026-11-05): "any 3 days within 7 days"
 MIN_IN_BOUNDS_S = 60.0  # Lone Wolf, Untouchable, Speed Demon, Can We Talk About This?, Statue, Full Team Salvo (user, 2026-11-05): 25 of 39 Lone Wolf platinum games since 1 Aug had less; 122 of 134 Untouchable wins had none at all
+# Cumulative gear counts (Veteran, and the least-used 86 / 123 / 124): a game counts for the item only at 50 %+ of it
+# (user, 2026-11-30: "otherwise people could keep switching them out"; was USED_SHARE, which let one game add up to 10 items
+# per slot). One item per slot per game, short of an exact 50 / 50. Targets unchanged: of the 95 regulars Aug-27 Nov,
+# player x item pairs at bronze 336 -> 249, silver 91 -> 78, crown 7 -> 7.
+MAIN_SHARE = 0.50
 LOADOUT_USED_S = 60.0  # "different loadouts": at least 1 min each (was 3 min; user, 2026-11-04: more achievable)
 SEASON_MIN_GAMES = 100  # all-time averages need 100 games of 2+ min in bounds (user, 2026-11-28: 50 was low for a 3-4 month
 # period; at November's pace 61 of the 95 regulars reach 100 in 4 months, 77 reached 50); was 50 (A)
@@ -145,6 +150,14 @@ class Game:
 
     def used(self, slot: str) -> frozenset[str]:
         return self._used[slot]
+
+    @cached_property
+    def _main(self) -> dict[str, frozenset[str]]:
+        return {slot: frozenset(c for c, v in shares.items() if c and v >= MAIN_SHARE) for slot, shares in self._shares.items()}
+
+    def main_items(self, slot: str) -> frozenset[str]:
+        """Items that were at least MAIN_SHARE of the game (cumulative gear counts)."""
+        return self._main[slot]
 
     def loadouts_played(self) -> int:
         """Different loadout combinations that were at least USED_SHARE of the game."""
@@ -720,7 +733,10 @@ def _days_all_equipables(games):
 
 
 def _games_using(slot: str, code: str):
-    return lambda games: sum(1 for g in games if code in g._used[slot])
+    def games_using(games):
+        return sum(1 for g in games if code in g._main[slot])
+    games_using.main_item = True  # shown as a rule note
+    return games_using
 
 
 def _only_games(slot: str, code: str, min_days: int = 0):
@@ -772,11 +788,17 @@ def _fewest_wins(games):
 
 
 def _least_used(slot: str, items):
-    return lambda games: min(sum(1 for g in games if code in g.used(slot)) for code, _, _ in items)
+    def least_used(games):
+        return min(sum(1 for g in games if code in g.main_items(slot)) for code, *_ in items)
+    least_used.main_item = True
+    return least_used
 
 
 def _least_used_equipable(games):
     return min(_least_used(slot, items)(games) for slot, items in (("weapon", WEAPONS), ("ordnance", ORDNANCES), ("tacmod", TACMODS)))
+
+
+_least_used_equipable.main_item = True
 
 
 def _v4(count):
@@ -962,8 +984,8 @@ def _build_rules() -> list[Rule]:
     rules += [
         # The same ladder as No Gun Left Behind (123) does for the 4 standard weapons (user, 2026-11-26: "should be the same ladder as
         # the normal weapons"); was "use all 4 experimental weapons", once
-        _ladder(86, "Forbidden Arsenal (Weapon)", "Play games with all four experimental weapons (Starburst, Protostar, Quark, Blazar): your count is the one you have played least", "loadout",
-                lambda games: min(sum(1 for g in games if code in g.used("weapon")) for code, _ in UNRELEASED_WEAPONS),
+        _ladder(86, "Forbidden Arsenal (Weapon)", "Use every experimental weapon: Starburst, Protostar, Quark and Blazar. The target is games with each one", "loadout",
+                _least_used("weapon", UNRELEASED_WEAPONS),
                 (1, 5, 15, 50, 100), new=True, group="Experimental gear"),
         Rule(87, "Jack of All Trades", "Use all 4 weapons (Pulsar, Nova, Comet and Meteor) in one game", "game", "loadout",
              _all_used("weapon", {c for c, _, _ in WEAPONS}), new=True, group="Gear mastery"),
@@ -1043,9 +1065,9 @@ def _build_rules() -> list[Rule]:
         _tiered(121, "Payload Hauler (Payload)", "Win Payload games", "payload", lambda g: g.enough_players and _payload(g) and g.won, (5, 10, 30, 80, 150), new=True, group="Payload"),
         _ladder(122, "Four-Map Tour (Map)", "Win games on all 4 maps (your weakest map sets the count)", None, _v4(_fewest_wins), (1, 3, 6, 12, 20),
                 raise_all_time=False, new=True, group="Wins"),  # eased 2026-11-04 (user): 1/3/6/16/26; was 1/4/10/39/117, platinum reached by ~10 players
-        _ladder(123, "No Gun Left Behind (Weapon)", "Play games with all four weapons (Pulsar, Nova, Comet, Meteor): your count is the weapon you have played least", "loadout", _least_used("weapon", WEAPONS),
+        _ladder(123, "No Gun Left Behind (Weapon)", "Use every weapon: Pulsar, Nova, Comet and Meteor. The target is games with each one", "loadout", _least_used("weapon", WEAPONS),
                 (1, 5, 15, 50, 100), new=True, group="Gear mastery"),
-        _ladder(124, "Loadout Scholar Bot (Loadout)", "Play games with all 12 items (4 weapons, 4 ordnances, 4 tac mods): your count is the item you have played least", None, _least_used_equipable,
+        _ladder(124, "Loadout Scholar Bot (Loadout)", "Use every standard item: 4 weapons, 4 ordnances and 4 tac mods. The target is games with each one", None, _least_used_equipable,
                 (1, 5, 15, 50, 100), new=True, group="Gear mastery"),
         _ladder(125, "Nothing Leaves Kronos II (Payload)", "Total time spent blocking the payload", "payload", lambda gs: sum(g.block_s for g in gs) / 60, (2, 10, 30, 60, 120),
                 "all", " min", estimated=True, new=True, group="Payload"),
@@ -1201,6 +1223,8 @@ def _rule_notes(rule: Rule) -> list[str]:
         notes.append(f"{MIN_IN_BOUNDS_S / 60:g}+ min on the map")
     if getattr(fn, "use_only", False) or rule.id in _NOTE_ONLY_IDS:
         notes.append(f"\"Only\" = {ONLY_SHARE:.0%}+ of the game")
+    if getattr(fn, "main_item", False):
+        notes.append(f"Item = {MAIN_SHARE:.0%}+ of the game")
     if getattr(fn, "min_days", 0) and rule.period == "week":
         notes.append(f"Gold+: {fn.min_days}+ different days")
     if rule.id == 67:
@@ -1261,13 +1285,18 @@ def _days_adding(count, games, enough: int | None = None) -> int:
     challenge, games with kills for kills (user, 2026-11-28: the 3 days must be days the challenge was played, not any
     3 days with a game). Until 2026-11-29 the games of one calendar day were checked together. Only a game that could
     start a new day is checked, and it stops at `enough`: this runs for every 7 days of every player."""
+    return _adding_anchors(count, games, enough)[0]
+
+
+def _adding_anchors(count, games, enough: int | None = None) -> tuple[int, datetime | None]:
+    """_days_adding, plus the start of the game that began the latest of those days."""
     n, last = 0, None
     for g in sorted(games, key=lambda g: g.started_at):
         if (last is None or g.start_dt - last >= DAY) and count([g]) > 0:
             n, last = n + 1, g.start_dt
             if n == enough:
                 break
-    return n
+    return n, last
 
 
 def spread_week(rule: Rule) -> Rule:
@@ -1400,7 +1429,7 @@ LEAST_USED_ITEMS = {
 
 def per_item(rule_id: int, games: list) -> list[dict]:
     """Games with each item of a least-used challenge, least first (ties in the game's own order)."""
-    rows = [{"name": name, "games": sum(1 for g in games if code in g.used(slot))} for slot, code, name in LEAST_USED_ITEMS[rule_id]]
+    rows = [{"name": name, "games": sum(1 for g in games if code in g.main_items(slot))} for slot, code, name in LEAST_USED_ITEMS[rule_id]]
     return sorted(rows, key=lambda r: r["games"])
 
 
@@ -1435,15 +1464,20 @@ def requirements(rule: Rule, games: list) -> list[dict]:
 def _held(rule: Rule, groups: list[list], n: float) -> dict | None:
     """What the 3-day rule holds back (user, 2026-11-29: "Your best 7 days: 5" was misleading for 25 games on 2 days):
     the most the player got in any 7 days, and on how many rolling days, when that is more than what counts (`n`, stopped
-    at the cap). The website says "25 played, 1 more day and they count". None when nothing is held back."""
+    at the cap). The website says "25 played, 1 more day and they count". None when nothing is held back.
+    `from` / `until`: a game that adds, started in between, is on a new day of those same 7 days (user, 2026-11-30:
+    the page says "play 1 more Nova-only game to unlock", which must not be said before it would work)."""
     count = rule.count
     if not hasattr(count, "uncapped") or n != count.cap:  # held back = stopped exactly at the cap
         return None
-    best, window = max(((count.uncapped(g), g) for g in groups if g), key=lambda x: x[0], default=(0, None))
+    # of equally good windows the latest: it is the one still open
+    best, window = max(((count.uncapped(g), g) for g in groups if g), key=lambda x: (x[0], x[1][-1].start_dt), default=(0, None))
     if best <= n:
         return None
-    days = count.days_adding(window) if hasattr(count, "days_adding") else _days_adding(count, window)
-    return {"count": round(best, 2), "days": days, "need": WEEK_MIN_DAYS, "tier": level_tier(best, rule.levels)}
+    days, last = _adding_anchors(count, window)
+    stamp = lambda t: t.isoformat(timespec="seconds")  # noqa: E731
+    return {"count": round(best, 2), "days": days, "need": WEEK_MIN_DAYS, "tier": level_tier(best, rule.levels),
+            "from": stamp(last + DAY), "until": stamp(min(g.start_dt for g in window) + WEEK)}
 
 
 def evaluate(games: list, rules: list[Rule] = RULES) -> list[dict]:

@@ -18,6 +18,22 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.11.30.12 — 23:31
+
+- Cumulative weapon, ordnance and tac mod challenges (every Veteran, No Gun Left Behind, Forbidden Arsenal, Loadout
+  Scholar Bot): a game now counts for an item only if it was equipped for 50%+ of it (was 10%), so swapping items no
+  longer advances several at once. Targets unchanged. Some players' counts and medals go down.
+- No Gun Left Behind, Forbidden Arsenal and Loadout Scholar Bot are explained in plain words ("games with each one"); the
+  row, card, next-tier and pinned texts say which item to play next and how many games are left for each.
+- Restart needed.
+
+## 2026.11.30.11 — 22:52
+
+- Challenges held back by the 3-day rule now say what unlocks them, in the list row too: "20 of 20 games · 2 of 3 days ·
+  play 1 more Nova-only game to unlock" (with "after <time>", on your own clock, while the next day has not opened yet). The card, hover
+  text and next-tier cards name the item and the deadline; before, "Play again" did not say it must be with that item.
+- Restart needed.
+
 ## 2026.11.30.10 — 11:30
 
 Speed and server load (user, 30 Nov: "ensure it loads quickly, and reduce overall CPU cycles on the NAS"). Measured first:

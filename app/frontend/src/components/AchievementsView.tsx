@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { LEVELS, getMegaPlayer, getMegaVisible, getAchievements, getArenaProgress, getChallenges, getMe, getRarity, getPins, loginUrl, savePin, type Achievement, type ChallengePins, type AchievementPeek, type AchievementRarity, type AchievementRule } from "../api";
-import { achievementsPath, dateTime, medalRuleText, pct, periodStarted, ruleText } from "../format";
+import { achievementsPath, dateTime, instant, medalRuleText, pct, periodStarted, ruleText } from "../format";
 import { useApi } from "../useApi";
 import { useFullscreen } from "../useFullscreen";
 import { GearLabel, Status } from "./common";
@@ -268,8 +268,8 @@ const HINTS: Record<number, string> = {
   43: "Few deaths, games in a row", 46: "Close to teammates, in 7 days", 47: "Close to enemies, in 7 days",
   48: "Average speed, in 7 days", 49: "Upside down, in 7 days", 71: "Close to teammates, all games",
   72: "Close to enemies, all games", 73: "Average speed, all games", 74: "Upside down, all games",
-  86: "Least-used experimental weapon", 93: "Capture Point wins, 2-0", 112: "Games with Overcharge",
-  123: "Least-used weapon", 124: "Least-used item", 141: "Capture Point win after losing round one", 96: "Longest payload push, one game", 97: "Longest payload block, one game",
+  86: "Games with each experimental weapon", 93: "Capture Point wins, 2-0", 112: "Games with Overcharge",
+  123: "Games with each weapon", 124: "Games with each of 12 items", 141: "Capture Point win after losing round one", 96: "Longest payload push, one game", 97: "Longest payload block, one game",
   143: "Far from teammates, one game", 147: "Time on a contested point, one game", 150: "Emotes in one game",
   146: "Capture time, one game", 296: "Capture time, in 24 hours", 297: "Capture time, in 7 days", 298: "Capture time, all games",
   299: "Contested time, in 24 hours", 300: "Contested time, in 7 days", 301: "Contested time, all games",
@@ -374,7 +374,8 @@ function ChallengeRow({ a, side }: { a: AnyBadge; side: "left" | "right" }) {
         {/* where the player stands, above the bar at its far end (user, 2026-11-29: "dont have the text on the bar, but above it") */}
         <div className="ch-sub">
           <span className="ch-hint">{shortHint(a)}</span>
-          {started && !done && rowLeft(a) && <span className="ch-left" title={rowLeftLong(a)}>{rowLeft(a)}</span>}
+          {/* "games with each item": 0 until the last one is played, which is when the hint helps most */}
+          {(started || a.per_item?.some((i) => i.games > 0)) && !done && rowLeft(a) && <span className="ch-left" title={rowLeftLong(a)}>{rowLeft(a)}</span>}
         </div>
         {catalogue ? (
           <div className="ch-bar" role="progressbar" aria-label={a.name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(fill * 100)}>
@@ -422,6 +423,8 @@ function ruleSentence(tag: string): string {
   if (m) return `You must be on the map for ${m[1]}+ minutes`;
   m = /^"Only" = (\d+%)\+ of the game$/.exec(tag);
   if (m) return `"Only" means ${m[1]}+ of the game with it`;
+  m = /^Item = (\d+%)\+ of the game$/.exec(tag);
+  if (m) return `A game counts for an item only if you had it for ${m[1]}+ of that game, so swapping items does not add more`;
   m = /^Silver\+: (\d+)\+ different days$/.exec(tag);
   // rolling days (user, 2026-11-29): no cut-off at midnight, a new day starts 24+ hours after the last one counted
   if (m) return `Silver and up need games on ${m[1]}+ different days of the 7: a new day counts 24+ hours after the last one (any days, not in a row)`;
@@ -500,7 +503,7 @@ function ChallengeCard({ a, onClose }: { a: AnyBadge; onClose?: () => void }) {
         </ol>
         {!catalogue && !a.binary && a.levels && a.count != null && (
           <span className="ch-best">
-            {BEST_LABELS[a.period] ?? "Your best"}:{" "}
+            {a.per_item?.length ? "Games with every item so far" : BEST_LABELS[a.period] ?? "Your best"}:{" "}
             {a.held ? (
               <><b>{a.held.count.toLocaleString(undefined, { maximumFractionDigits: 2 })}{a.unit ?? ""}</b> played, <b>{a.count.toLocaleString(undefined, { maximumFractionDigits: 2 })}{a.unit ?? ""}</b> count until you play on a {ordinal(a.held.need)} day</>
             ) : (
@@ -512,7 +515,7 @@ function ChallengeCard({ a, onClose }: { a: AnyBadge; onClose?: () => void }) {
           <span className="ch-status">
             {a.progress! >= 1
               ? `Completed${a.unlocked_at ? ` ${a.unlocked_at}` : ""}`
-              : a.held ? heldText(a as Achievement) : a.levels && a.count != null ? levelText(a.count, a.levels, a.unit) : `${pct(a.progress)} of the way`}
+              : a.held ? heldText(a as Achievement) : a.per_item?.length ? eachText(a as Achievement) : a.levels && a.count != null ? levelText(a.count, a.levels, a.unit) : `${pct(a.progress)} of the way`}
           </span>
         )}
         {!catalogue && <PinButton id={a.id} done={a.progress! >= 1} label />}
@@ -1539,6 +1542,8 @@ export function AchievementRules({ open = false }: { open?: boolean }) {
           three slots the site measures how long each item was equipped during the game. <strong>"Use"</strong> an item = it was equipped for at least
           10% of the game, so trying it out for a moment does not count. <strong>"Use only"</strong> an item = it was equipped for at least 90% of
           the game in its slot, so a short switch is fine: in a 10-minute game up to 1 minute of something else is allowed.
+          The <strong>Cumulative weapon, ordnance and tac mod</strong> challenges (Veteran and least-used ones) count a game for an item only if it
+          was equipped for at least 50% of it, so swapping items does not add more.
         </li>
         <li>
           <strong>"Any 24 hours" and "any 7 days" slide</strong>: they can start at any of your games, so a session across midnight counts as one. The challenge dates are UK days, midnight to midnight UK time. Match times on the site are shown in your own timezone.
@@ -1579,28 +1584,46 @@ function NeedsLeft({ needs }: { needs: NonNullable<Achievement["needs"]> }) {
   );
 }
 
-/** "Least-used" challenges (user, 2026-11-28: "confusing, help the user understand it"): your games with each item, the
- *  lowest one being your count, and how many more games each needs for the next medal. */
+/** Games still needed, over all the items, for every one to have `need`. */
+const gamesShort = (items: NonNullable<Achievement["per_item"]>, need: number) => items.reduce((n, i) => n + Math.max(0, need - i.games), 0);
+
+/** "5 more games to reach bronze: 2 with Nova, 3 with Comet" (the "games with each item" challenges). */
+function eachText(a: Achievement): string {
+  const items = a.per_item!;
+  const levels = a.levels ?? [];
+  const at = levels.findIndex((need) => (items[0]?.games ?? 0) < need);
+  if (at < 0) return `${LEVELS[levels.length - 1]} (max)`;
+  const short = items.filter((i) => i.games < levels[at]);
+  const total = gamesShort(items, levels[at]);
+  const named = short.slice(0, 4).map((i) => `${levels[at] - i.games} with ${i.name}`).join(", ");
+  const rest = short.length > 4 ? ` and ${short.length - 4} other items` : "";
+  return `${total} more game${total === 1 ? "" : "s"} to reach ${LEVELS[at]}: ${named}${rest}`;
+}
+
+/** The "games with each item" challenges (user, 2026-11-30: "simplify and explain it more easily to the player how to get
+ *  them"): what to do for the next medal, then every item with how far it is, least first. */
 function LeastUsed({ items, levels }: { items: NonNullable<Achievement["per_item"]>; levels?: number[] }) {
   const lowest = items[0]?.games ?? 0;
-  const next = (levels ?? []).find((n) => n > lowest);
-  const medal = next != null ? LEVELS[(levels ?? []).indexOf(next)] : null;
-  const short = next != null ? items.filter((i) => i.games < next) : [];
+  const at = (levels ?? []).findIndex((n) => lowest < n);
+  const need = at < 0 ? null : levels![at];
   return (
     <div className="ch-needs">
-      <span className="ch-rules-head">Your games with each (the lowest is your count)</span>
+      <span className="ch-rules-head">How to get it</span>
+      <span className="ch-items-next">
+        {need == null
+          ? "Done: you have enough games with every item."
+          : `For ${LEVELS[at]}, play ${need} game${need === 1 ? "" : "s"} with each item below. Keep it equipped for at least half of the game. Extra games with an item marked ✓ do not help yet.`}
+      </span>
       <ul className="ch-items">
-        {items.map((i) => (
-          <li key={i.name} className={i.games === lowest ? "todo" : "done"}>
-            {i.name}: {i.games.toLocaleString()}{i.games === lowest && <b> · play this next</b>}
-          </li>
-        ))}
+        {items.map((i) => {
+          const done = need == null || i.games >= need;
+          return (
+            <li key={i.name} className={done ? "done" : "todo"}>
+              {i.name}: {i.games.toLocaleString()}{need != null && ` of ${need}`}{done ? " ✓" : i === items[0] && <b> · play this next</b>}
+            </li>
+          );
+        })}
       </ul>
-      {next != null && short.length > 0 && (
-        <span className="ch-items-next">
-          For {medal} ({next.toLocaleString()} each): {short.map((i) => `${(next - i.games).toLocaleString()} more ${i.name}`).join(", ")}.
-        </span>
-      )}
     </div>
   );
 }
@@ -1622,8 +1645,11 @@ function nextTierHow(a: Achievement, need: number): { where: string; conditions:
     month: `Within any 30 days: reach ${goal}. Your best 30 days so far: ${best}.`,
     all: `${Math.max(0, need - (a.count ?? 0)).toLocaleString(undefined, { maximumFractionDigits: 1 })}${unit} more: everything in the challenge period adds up.`,
   };
-  const tags = (a.rules ?? []).filter((t) => / min games$| players per team$|^"Only"|different days$|min on the map$|^Average| in a row$| per game$/.test(t));
-  return { where: where[a.period] ?? "", conditions: tags.map(ruleSentence).join(" · ") };
+  const tags = (a.rules ?? []).filter((t) => / min games$| players per team$|^"Only"|^Item = |different days$|min on the map$|^Average| in a row$| per game$/.test(t));
+  const each = a.per_item?.length
+    ? `Play ${need} game${need === 1 ? "" : "s"} with each item. Play ${a.per_item[0].name} next: it is the one you have used least.`
+    : null;
+  return { where: each ?? where[a.period] ?? "", conditions: tags.map(ruleSentence).join(" · ") };
 }
 
 /** The challenges closest to their next tier (user, 2026-11-26: back, with more detail): what to do, the tier being chased, how
@@ -1665,7 +1691,7 @@ function TierCard({ a, n, share: s, pin = false }: { a: Achievement; n: { fracti
         </div>
         {pin && <PinButton id={a.id} done={false} />}
       </div>
-      <span className="next-tier-left">{a.held ? heldText(a) : levelText(a.count ?? 0, a.levels ?? [], unit)}</span>
+      <span className="next-tier-left">{a.held ? heldText(a) : a.per_item?.length ? eachText(a) : levelText(a.count ?? 0, a.levels ?? [], unit)}</span>
       <div className="next-tier-bar" role="progressbar" aria-label={`${a.name}: ${pct(n.fraction)} of the way to ${n.medal}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(n.fraction * 100)}>
         <div style={{ width: `${n.fraction * 100}%` }} />
       </div>
@@ -1693,6 +1719,7 @@ const COUNT_NOUNS = /\b(games|days|kills|assists|wins|matches|rounds|deaths|minu
  *  "40 more games to complete". Best-in-one-game / 24 hours / 7 days / 30 days rules say where the rest has to come from. */
 function leftToComplete(a: Achievement): string {
   const within: Record<string, string> = { game: " in one game", day: " within 24 hours", week: " within 7 days", month: " within 30 days" };
+  if (a.per_item?.length) return `${gamesShort(a.per_item, a.levels![a.levels!.length - 1])} more games to complete`;
   return `${moreOf(a, toCrown(a, a.count ?? 0))}${within[a.period] ?? ""} to complete`;
 }
 
@@ -1722,8 +1749,32 @@ function allCount(a: Achievement): string {
   return `all ${a.held!.count.toLocaleString()}${unit}${noun ? ` ${noun}` : ""} count`;
 }
 
+/** "29 Nov 22:33" on the viewer's own clock, like the match times; seconds round up, so it is never too early. */
+function shortTime(t: string): string {
+  const d = new Date(Math.ceil(instant(t).getTime() / 60000) * 60000);
+  return `${d.getDate()} ${d.toLocaleString("en-GB", { month: "short" })} ${dateTime(d.toISOString()).slice(11)}`;
+}
+
+/** Has this server time (UK clock) come? */
+const passed = (t: string) => Date.now() >= instant(t).getTime();
+
+/** "Nova" for the "using only Nova" challenges, else null. */
+const onlyItem = (a: Pick<Achievement, "description">) => a.description.match(/using only (.+?) in /)?.[1] ?? null;
+
+/** What unlocks the held games, for the list row (user, 2026-11-30: "play one more game with this loadout to unlock"):
+ *  "play 1 more Nova-only game to unlock", with "after <time>" while the next day has not opened. "" when one more day
+ *  would not do it: more days missing than one is worded as days, a 7 days that has ended or no new tier says nothing. */
+function unlockHint(a: Achievement): string {
+  const h = a.held!;
+  if (passed(h.until) || (h.tier !== "gold" && h.tier !== "crown")) return "";
+  if (h.need - h.days > 1) return `play on ${days(h.need - h.days)} to unlock`;
+  const item = onlyItem(a);
+  const when = passed(h.from) ? "" : ` after ${shortTime(h.from)}`;
+  return `play 1 more ${item ? `${item}-only game` : "game that counts"}${when} to unlock`;
+}
+
 /** The 3-day rule holds some back (user, 2026-11-29: "Your best 7 days: 5" was misleading for 25 games on 2 days):
- *  "Play again at least 24 hours after your latest day of play began, and all 25 games count. That completes it" /
+ *  "Play 1 more Nova-only game before 4 Dec 21:36, and all 25 games count. That completes it" /
  *  "... and all 12 games count (gold). Then 8 more games to complete". User, 2026-11-30: the earlier "Play on 1 more day
  *  (24+ hours after your last) and your 25 count" was confusing. A rolling day starts with its first game, so the next
  *  one comes 24+ hours after that game, not after the last one played (rolling_days in achievements.py). */
@@ -1731,7 +1782,15 @@ function heldText(a: Achievement): string {
   const h = a.held!;
   const left = Math.max(1, h.need - h.days);
   const all = allCount(a);
-  const when = left === 1 ? "Play again at least 24 hours after your latest day of play began" : `Play on ${left} more days, each starting at least 24 hours after the one before`;
+  const item = onlyItem(a);
+  const game = item ? `${item}-only game` : "game that counts";
+  const ended = passed(h.until);
+  const when = ended
+    ? `Your 7 days with ${h.count.toLocaleString()} ended on ${shortTime(h.until)}. Play ${item ? `${item}-only games` : "games that count"} on ${h.need} days within 7 days`
+    : left === 1
+      ? `Play 1 more ${game} ${passed(h.from) ? "" : `after ${shortTime(h.from)} and `}before ${shortTime(h.until)}`
+      : `Play a ${game} on ${left} more days before ${shortTime(h.until)}, each starting at least 24 hours after the one before`;
+  if (ended) return when;
   const rest = toCrown(a, h.count);
   const then = rest > 0 ? `${h.tier ? ` (${h.tier})` : ""}. Then ${moreOf(a, rest)} to complete` : ". That completes it";
   return `${when}, and ${all}${then}`;
@@ -1749,21 +1808,20 @@ function rowLeft(a: AnyBadge): string {
   const noun = unit.trim() ? "" : ` ${ruleText(x.description).match(COUNT_NOUNS)?.[1] ?? ""}`.trimEnd();
   const num = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 });
   const crown = x.levels![x.levels!.length - 1];
+  if (x.per_item?.length) return `${num(Math.min(x.count!, crown))} of ${num(crown)} games with each · play ${x.per_item[0].name} next`;
   const dayNeed = x.needs?.find((n) => /different days/.test(n.what));
   const dayPart = x.held ? ` · ${x.held.days} of ${x.held.need} days`
     : dayNeed && dayNeed.have < dayNeed.need ? ` · ${dayNeed.have} of ${dayNeed.need} days` : "";
-  return `${num(Math.min(x.held?.count ?? x.count!, crown))} of ${num(crown)}${unit}${noun}${dayPart}`;
+  const hint = x.held ? unlockHint(x) : "";
+  return `${num(Math.min(x.held?.count ?? x.count!, crown))} of ${num(crown)}${unit}${noun}${dayPart}${hint ? ` · ${hint}` : ""}`;
 }
 
-/** The same in full, for the hover text: "1 more day of play and all 25 games count: done", "15 more games on 2 more days
- *  to complete". */
+/** The same in full, for the hover text: the card's sentence for held games, "15 more games on 2 more days to complete". */
 function rowLeftLong(a: AnyBadge): string {
   if (a.progress === undefined || a.progress >= 1 || !a.levels || a.count == null) return "";
   const x = a as Achievement;
-  if (x.held) {
-    const rest = toCrown(x, x.held.count);
-    return `${days(Math.max(1, x.held.need - x.held.days))} of play and ${allCount(x)}${rest > 0 ? `, then ${moreOf(x, rest)}` : ": done"}`;
-  }
+  if (x.held) return heldText(x);
+  if (x.per_item?.length) return eachText(x);
   const dayNeed = x.needs?.find((n) => /different days/.test(n.what));
   const dayLeft = dayNeed ? Math.max(0, dayNeed.need - dayNeed.have) : 0;
   return `${moreOf(x, toCrown(x, x.count!))}${dayLeft > 0 ? ` on ${days(dayLeft)}` : ""} to complete`;

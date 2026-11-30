@@ -132,7 +132,7 @@ def test_least_used_challenges_list_every_item():
     assert r[123]["count"] == 0 and [x["name"] for x in r[123]["per_item"][:2]] == ["Nova", "Comet"]
     assert r[123]["per_item"][-2:] == [{"name": "Meteor", "games": 1}, {"name": "Pulsar", "games": 3}]
     assert len(r[124]["per_item"]) == 12 and r[124]["per_item"][-1] == {"name": "Repair Matrix", "games": 4}
-    assert len(r[86]["per_item"]) == 4 and "played least" in r[123]["description"]
+    assert len(r[86]["per_item"]) == 4 and "games with each one" in r[123]["description"]
 
 
 def test_the_popup_says_what_is_left():
@@ -539,7 +539,8 @@ def test_three_days_are_rolling_24_hours():
     launch += [at("2026-11-28T22:00:00")] * 2 + [at("2026-11-29T12:00:00")] * 2  # 20 games on 3 calendar dates
     assert by_id(evaluate(launch))[34]["count"] == 10  # 2 rolling days: stops at silver (gold and up since 2026-11-30)
     # what the 3-day rule holds back, for "25 played, 1 more day and they count" (user, 2026-11-29)
-    assert by_id(evaluate(launch))[34]["held"] == {"count": 20, "days": 2, "need": 3, "tier": "crown"}
+    assert by_id(evaluate(launch))[34]["held"] == {"count": 20, "days": 2, "need": 3, "tier": "crown",
+                                                 "from": "2026-11-29T22:00:00", "until": "2026-12-04T22:00:00"}
     assert "held" not in by_id(evaluate(launch + [at("2026-11-29T22:30:00")]))[34]  # nothing held back once it counts
     assert "held" not in by_id(evaluate(launch[:4]))[34]  # 4 games: below the cap, nothing held back
     assert by_id(evaluate(launch + [at("2026-11-29T22:30:00")]))[34]["tier"] == "crown"  # the 3rd rolling day
@@ -698,3 +699,14 @@ def test_contested_challenges_count_own_contested_time_on_the_point():
     assert r[299]["levels"] == [2, 3, 5, 10] and r[300]["levels"] == [3, 5, 10, 25]
     for i in (147, 299, 300, 301):
         assert "yourself" in r[i]["description"] and "contested" in r[i]["description"]
+
+
+def test_cumulative_gear_needs_half_the_game():
+    """2026-11-30 (user: "otherwise people could keep switching them out"): Veteran and least-used counts take a game for an
+    item only at 50 %+ of it, so one game adds one item per slot."""
+    mostly_pulsar = Game(**{**game().__dict__, "loadouts": {("assault", "heal", "det"): 60, ("blaster", "heal", "det"): 40}})
+    assert mostly_pulsar.main_items("weapon") == {"assault"} and mostly_pulsar.used("weapon") == {"assault", "blaster"}
+    r = by_id(evaluate([mostly_pulsar] * 3))
+    assert r[55]["count"] == 3 and r[56]["count"] == 0  # Pulsar Veteran, Nova Veteran
+    assert {"name": "Nova", "games": 0} in r[123]["per_item"]
+    assert "Item = 50%+ of the game" in rule_notes(next(x for x in RULES if x.id == 56))

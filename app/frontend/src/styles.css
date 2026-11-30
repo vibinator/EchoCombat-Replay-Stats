@@ -5964,13 +5964,15 @@ tr.cloud-drop-on td {
 .ch-hint { font-size: 0.75rem; line-height: 1.2; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* the hint, and at the bar's far end where the player stands ("5 of 20 games · 2 of 3 days"), on one line above the bar
    (user, 2026-11-29: "dont have the text on the bar, but above it") */
-.ch-sub { display: flex; align-items: baseline; gap: 10px; margin-top: -2px; }
-.ch-sub .ch-hint { flex: 1; min-width: 0; }
-.ch-left { flex: none; font-size: 0.75rem; line-height: 1.2; color: var(--text); opacity: 0.85; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* a long unlock hint takes a line of its own rather than cutting the left-hand hint short (2026-11-30) */
+.ch-sub { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-top: -2px; }
+.ch-sub .ch-hint { flex: 1 0 auto; max-width: 100%; }
+.ch-left { flex: none; font-size: 0.75rem; line-height: 1.2; color: var(--text); opacity: 0.85; font-variant-numeric: tabular-nums; white-space: nowrap; margin-left: auto; }
 .ch-row.right .ch-sub { flex-direction: row-reverse; }
+.ch-row.right .ch-left { margin: 0 auto 0 0; }
 @media (max-width: 760px) {
   .ch-row.right .ch-sub { flex-direction: row; }
-  .ch-sub { flex-wrap: wrap; row-gap: 2px; }
+  .ch-left, .ch-row.right .ch-left { flex: 0 1 auto; min-width: 0; margin: 0; white-space: normal; } /* the unlock hint is a sentence */
 }
 
 /* "5th Loadout when?": every loadout not used yet, folded under its count (user, 2026-11-27) */
