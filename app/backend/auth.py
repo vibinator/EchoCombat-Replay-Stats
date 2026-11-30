@@ -18,6 +18,7 @@ import httpx
 from fastapi import Request
 
 from .admin_actions import discord_roles
+from . import outbound
 from .config import Settings
 
 API = "https://discord.com/api/v10"
@@ -119,7 +120,7 @@ def _send(client: httpx.Client, method: str, url: str, **kw) -> httpx.Response:
 
 def http_client() -> httpx.Client:
     """Replaced in tests."""
-    return httpx.Client(timeout=httpx.Timeout(5, connect=3))  # the limit applies to each of connect / write / read: 10 s meant up to 30 s
+    return outbound.client(timeout=httpx.Timeout(5, connect=3))  # the limit applies to each of connect / write / read: 10 s meant up to 30 s
 
 
 def enabled(settings: Settings) -> bool:

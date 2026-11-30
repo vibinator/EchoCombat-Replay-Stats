@@ -24,7 +24,9 @@ Line numbers drift; `SYMBOLS.md` (generated) has the current ones. Paths are und
 - `worker.py: claim_queued, analyse (pool), save_result, Worker._run` — newest `source_mtime` first, `priority_replays` first; crash recovery; `remote.py` for the PC worker.
 - `persist.py: save_match / delete_match` — one transaction per replay; `duplicates.py` marks same-session copies (D13).
 - `combat.py: CombatIngest, sync_once, _process` — recorder reports → `combat_*` tables (separate from replay data).
-- `arena.py: Tracker` — polls `https://g.echovrce.com/status/matches`, fills `nakama_accounts`, `arena_*`, `nakama_combat_*`.
+- `arena.py: Tracker` — polls `https://g.echovrce.com/status/matches` (every 60 s), fills `nakama_accounts`, `arena_*`, `nakama_combat_*`.
+- `outbound.py` — **every request the server makes to another site goes through it** (`get(name, url)` kept connection for pollers,
+  `client()` otherwise): a bare `httpx.get` / `httpx.Client()` re-reads the certificate list each time (0.4 s CPU on the PC, 2-5 s on the NAS).
 
 ## Storage — `app/backend/db.py`, `models.py`
 - `open_db` (pragmas, in-place column adds, stale-table rebuild), `DERIVED_TABLES`, `PRESERVED_TABLES`, `COMBAT_TABLES`, `IN_PLACE_COLUMNS`.
@@ -32,6 +34,8 @@ Line numbers drift; `SYMBOLS.md` (generated) has the current ones. Paths are und
 
 ## API — `app/backend/api/` (routes only; `API-ROUTES.md` lists them)
 - Answer caching: `backend/cache.py: cached(request, key, args, build)` (values) and `cached_response(...)` (gzipped JSON + ETag, stale-while-revalidate).
+  The day and the hour of a rolling period (`derived.window_key` → `cache.Window`) are part of the answer's stamp, not its key: a new hour / day
+  sends the kept answer and rebuilds in the background. Cloudflare: `max-age` + `stale-while-revalidate` (`middleware._api_cache`; the page rechecks on `UPDATING`).
 - Errors: `backend/errors.py: ApiError(status, code, message)` → `{error_code, message}`; FastAPI validation errors are **not** wrapped (`{detail: [...]}`).
 - Request gate: `backend/middleware.py: SiteMiddleware` (replay-file paths 404, non-GET 405 unless in `WRITES` / `BOT`, then `guard.check`) → `backend/guard.py` (UA + `X-EchoVR` + token buckets).
 - Overview / home: `api/overview.py`; matches: `api/matches.py` (heatmap, playback, playback3d, export); players: `api/players.py`; leaderboard: `api/leaderboard.py`;

@@ -18,6 +18,42 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.11.30.10 — 11:30
+
+Speed and server load (user, 30 Nov: "ensure it loads quickly, and reduce overall CPU cycles on the NAS"). Measured first:
+the live site from outside (browser, cold cache), and the server with a copy of the database on the development PC,
+CPU per thread while nobody visits.
+
+- **The server's own requests to other sites no longer eat a core.** Every request to the Nakama match list, the league
+  site, Twitch, Discord and VirusTotal read and parsed the whole certificate list again and opened a new connection:
+  0.42 s of CPU each on the development PC (the NAS is 5-12x slower). The Arena counter asked every 10 s, so that was
+  2.1-2.5 s of CPU a minute here around the clock, and 13 s a minute during the hourly league read, inside the web
+  server itself, so pages waited behind it (`/api/avatars` took 2.1 s on the live site). The list is now read once and
+  the pollers keep their connection open (`backend/outbound.py`): the same polls cost 0.02-0.03 s a minute, the league
+  read 0.17 s. With nobody visiting, the server used 0.15-0.3 s of CPU a minute in the test, was 8-11 s.
+- **Arena counter: every 60 seconds** (user, 30 Nov; was 10 s). A match still counts after 4 minutes in it; it is now
+  noticed up to a minute later. `ECHOVR_ARENA_POLL_S` changes it.
+- **No more waiting at the full hour and at midnight.** The hour ("last 24 hours" / "last 7 days" answers: the home page,
+  "today" filters) and the day (everything else) were part of the name an answer is kept under, so at every full hour
+  the home page's next visitor waited for a build from scratch, and after midnight every page's first visitor did: the
+  home page took 54 s on the NAS at 11:00 today. The answer from the hour / day before is now sent at once and the new
+  one is built in the background, like after a new replay; pages update by themselves a few seconds later.
+- **Cloudflare answers at once after its 5 minutes too.** The first visitor after Cloudflare's copy ran out waited for
+  the NAS (measured on the Challenges page: 5.8 s, 5.0 s and 1.6 s for three answers). Cloudflare may now send its copy
+  for up to a day while it fetches the new one in the background (`stale-while-revalidate`); the page sees that
+  (`cf-cache-status: UPDATING`) and asks again 3 s later, so an older answer shows only for a moment. Login answers and
+  errors are never kept, as before.
+- **Looking for new replays is cheaper.** Each full look at the replay folder (every 5 minutes, and whenever a file
+  arrives) spent 2.9 s of CPU on the development PC turning 60,000 file paths into names; now 0.02 s. Same names, same
+  database rows.
+- **The container's health check is lighter**: it starts a bare Python with one local request (0.08 s here) instead of
+  one loading the web and TLS libraries (0.2 s), every minute.
+- Not changed: "Game in progress" is still asked every 10 s and never kept (your choice of 1 Nov), and page addresses
+  (the HTML) still come from the NAS every time, so an update of the site shows at once.
+
+**To do:** upload and Recreate the container as usual. Nothing in Cloudflare has to change, as long as *Serve stale
+content while revalidating* is still on in the cache rule (Setup.MD, Cloudflare cache, has a 1-minute check).
+
 ## 2026.11.30.9 — 11:27
 
 - **23 more combat matches (29-30 Nov, 21:16-05:35), from a friend's EchoSpectator captures** (user, 30 Nov). The recorder

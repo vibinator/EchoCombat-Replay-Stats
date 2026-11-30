@@ -141,6 +141,11 @@ Cloudflare keeps public data answers for `ECHOVR_EDGE_CACHE_S` (300 s), so repea
 app decides what may be kept, in a header only Cloudflare reads (`Cloudflare-CDN-Cache-Control`): answers that depend
 on who is logged in, and errors, are never kept; browsers always check with the server (`no-cache` + ETag). Static
 files (scripts, styles, images) were already kept by Cloudflare and need nothing. Free plan.
+Since 2026.11.30.10 a kept answer older than those 300 s is still sent at once, for up to a day, while Cloudflare fetches
+the new one from the NAS in the background (`stale-while-revalidate` in the same header; the answer then says
+`cf-cache-status: UPDATING`, and the page asks again a few seconds later by itself). It needs *Serve stale content while
+revalidating* left **on** in the Cache Rule (step 3). To check after an update: open a page nobody opened for 10 minutes
+with the browser's Network tab; its `/api/...` answers should say `UPDATING` or `HIT`, not `EXPIRED` / `REVALIDATED`.
 1. **Cache Rule**: Cloudflare dashboard > echocombat.com > Caching > Cache Rules > *Create rule*. Name `API answers
    (the app decides)`.
 2. **When incoming requests match**: *Custom filter expression* > *Edit expression*, paste

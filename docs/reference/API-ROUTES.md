@@ -8,8 +8,8 @@ path is in middleware.WRITES / BOT. Console routes need auth.has_console; profil
 | Method | Path | Handler | Where | Purpose |
 |---|---|---|---|---|
 | GET | `/achievements/custom/{name}` | custom_icon | app/backend/main.py:253 | Icons uploaded on the Console page (D43). Before the site mount, which serves the built-in ones. |
-| GET | `/api/achievements` | list_achievements | app/backend/api/achievements.py:627 | The rule catalogue with rarity: share of players (10+ games) who unlocked (25 %+, tiered: bronze) / completed  |
-| GET | `/api/achievements/recent` | recent_unlocks | app/backend/api/achievements.py:665 | Latest 100 % completions by players active in the last 30 days of the archive. |
+| GET | `/api/achievements` | list_achievements | app/backend/api/achievements.py:645 | The rule catalogue with rarity: share of the players taking part (10+ counted games in the challenge period, |
+| GET | `/api/achievements/recent` | recent_unlocks | app/backend/api/achievements.py:717 | Latest 100 % completions by players active in the last 30 days of the archive. |
 | POST | `/api/admin/achievements/{rule_id}/icon` | upload_icon | app/backend/api/admin.py:53 | Body = the PNG file itself (Content-Type: image/png). Stored, then used for this achievement. |
 | PUT | `/api/admin/achievements/{rule_id}/icon` | set_icon | app/backend/api/admin.py:42 |  |
 | GET | `/api/admin/console/achievements` | achievements | app/backend/api/console.py:136 | Every achievement and challenge: name, the rule to win it (same text as on the website) and its icon. |
@@ -39,6 +39,7 @@ path is in middleware.WRITES / BOT. Console routes need auth.has_console; profil
 | POST | `/api/bot/lookup` | bot_lookup | app/backend/api/profiles.py:435 | Which player a Discord account is linked to (or which account a player is linked to). POST so the secret |
 | POST | `/api/bot/unlink` | bot_unlink | app/backend/api/profiles.py:419 | Remove a link (by Discord account or by player); the bio goes with the Discord account. |
 | GET | `/api/challenges` | get_challenges | app/backend/api/achievements.py:72 | The Flamingo Challenge period: only matches inside it count. No start date = not launched yet. |
+| GET | `/api/challenges/highlights` | challenge_highlights | app/backend/api/achievements.py:735 | The home page Challenges banner (user, 2026-11-30: "the current top winners and other interesting facts (that  |
 | GET | `/api/cloud/access` | whole_cloud_access | app/backend/api/cloud.py:546 |  |
 | POST | `/api/cloud/access` | change_whole_cloud_access | app/backend/api/cloud.py:552 | One role or person added to / removed from Cloud view, Cloud edit or Cloud admin. |
 | POST | `/api/cloud/delete` | delete | app/backend/api/cloud.py:253 |  |
@@ -89,17 +90,17 @@ path is in middleware.WRITES / BOT. Console routes need auth.has_console; profil
 | GET | `/api/matches/{match_id}/playback3d` | get_playback3d | app/backend/api/matches.py:640 | Head positions (decimetres), facing (yaw 0-255, pitch degrees), team and hands (relative to the head, 2 cm ste |
 | GET | `/api/matches/{match_id}/timeline` | get_timeline | app/backend/api/matches.py:387 | Objective progress (2 Hz) + events, for the match timeline. |
 | GET | `/api/overview` | overview | app/backend/api/overview.py:23 | Archive totals, today / this week, most-played map, top players this week, latest matches. |
-| GET | `/api/overview/activity` | activity | app/backend/api/overview.py:249 | Matches per period over the whole archive (recorder-local dates), split by map for the stacked chart. |
-| GET | `/api/overview/last-match` | last_match | app/backend/api/overview.py:174 | When the newest match ended, for the home page's "Last match" card: the overview is rebuilt at most every |
-| GET | `/api/overview/latest` | latest_matches | app/backend/api/overview.py:154 | The home page's "Latest matches" list on its own: the overview is rebuilt at most every cache_refresh_s (it is |
-| GET | `/api/overview/live` | live | app/backend/api/overview.py:233 | Is a game being played now (the spectator bot is live on Twitch)? The home page's "Game in progress" card |
-| GET | `/api/overview/map-heat` | map_heat_cards | app/backend/api/overview.py:183 |  |
-| GET | `/api/overview/players-seen` | players_seen | app/backend/api/overview.py:446 |  |
-| GET | `/api/overview/processing` | processing | app/backend/api/overview.py:163 | Replays still waiting to be read, for the "processing" spinner in the top bar. Not cached: it is the live queu |
+| GET | `/api/overview/activity` | activity | app/backend/api/overview.py:250 | Matches per period over the whole archive (recorder-local dates), split by map for the stacked chart. |
+| GET | `/api/overview/last-match` | last_match | app/backend/api/overview.py:175 | When the newest match ended, for the home page's "Last match" card: the overview is rebuilt at most every |
+| GET | `/api/overview/latest` | latest_matches | app/backend/api/overview.py:155 | The home page's "Latest matches" list on its own: the overview is rebuilt at most every cache_refresh_s (it is |
+| GET | `/api/overview/live` | live | app/backend/api/overview.py:234 | Is a game being played now (the spectator bot is live on Twitch)? The home page's "Game in progress" card |
+| GET | `/api/overview/map-heat` | map_heat_cards | app/backend/api/overview.py:184 |  |
+| GET | `/api/overview/players-seen` | players_seen | app/backend/api/overview.py:447 |  |
+| GET | `/api/overview/processing` | processing | app/backend/api/overview.py:164 | Replays still waiting to be read, for the "processing" spinner in the top bar. Not cached: it is the live queu |
 | GET | `/api/players` | search_players | app/backend/api/players.py:35 |  |
 | GET | `/api/players/compare/{user_ids}` | compare_players | app/backend/api/players.py:190 | Profiles of 2-4 players side by side + head-to-head record of the first two. |
 | GET | `/api/players/{user_id}` | get_player | app/backend/api/players.py:223 |  |
-| GET | `/api/players/{user_id}/achievements` | player_achievements | app/backend/api/achievements.py:182 |  |
+| GET | `/api/players/{user_id}/achievements` | player_achievements | app/backend/api/achievements.py:198 |  |
 | GET | `/api/players/{user_id}/bio` | player_bio | app/backend/api/players.py:525 | The player's bio and picture as everybody who is not logged in sees them (never `editable`): the same for ever |
 | GET | `/api/players/{user_id}/companions` | get_companions | app/backend/api/players.py:536 |  |
 | GET | `/api/players/{user_id}/heatmap` | get_player_heatmap | app/backend/api/players.py:407 |  |
@@ -115,7 +116,7 @@ path is in middleware.WRITES / BOT. Console routes need auth.has_console; profil
 | POST | `/api/profiles/{user_id}/pins` | edit_pins | app/backend/api/pins.py:72 |  |
 | GET | `/api/replays` | list_replays | app/backend/api/replays.py:62 |  |
 | GET | `/api/replays/{replay_id}` | get_replay | app/backend/api/replays.py:78 |  |
-| GET | `/api/search` | search | app/backend/api/overview.py:291 | Players by name, plus a match when q is a match id. Cached: the top bar asks as you type. |
+| GET | `/api/search` | search | app/backend/api/overview.py:292 | Players by name, plus a match when q is a match id. Cached: the top bar asks as you type. |
 | GET | `/api/v1/openapi.json` | openapi | app/backend/api/public.py:81 | The API listed as JSON (OpenAPI 3; user, 2026-11-27): only these endpoints, never the site's own. No key neede |
 | GET | `/api/v1/players` | find_players | app/backend/api/public.py:56 |  |
 | GET | `/api/v1/players/{user_id}` | player_stats | app/backend/api/public.py:67 |  |

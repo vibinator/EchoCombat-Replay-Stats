@@ -10,7 +10,8 @@ Answers get the security headers, and say who may keep a copy (D53, user 2026-11
   private, no-store.
 - Errors (anything but 200 / 304): no-store, so a refusal is never shown to someone else.
 - Other API answers: browsers keep them but ask again every time (no-cache; the ETag makes that a 304). Cloudflare may
-  keep them ECHOVR_EDGE_CACHE_S seconds (Cloudflare-CDN-Cache-Control: browsers never see it) and serve them up to
+  keep them ECHOVR_EDGE_CACHE_S seconds (Cloudflare-CDN-Cache-Control: browsers never see it), then send the kept one
+  at once while it fetches the new one (up to a day, EDGE_STALE_WHILE_REVALIDATE_S) and serve them up to
   10 minutes longer while the NAS answers 5xx; not a STALE answer (a fresher one is being built).
 - Every API answer carries X-EchoVR-Build (the version that built it): the pages use it to notice an update of the site.
 - Built JS / CSS (/assets): a year (the file name changes with the content). Page addresses (index.html): always
@@ -32,6 +33,11 @@ UPLOAD = "/api/cloud/upload"
 BOT = ("/api/bot/", "/api/worker/")  # the Discord bot and the remote processing PC: POST with their shared secret (checked by the endpoint), no X-EchoVR header
 STATIC_MAX_AGE_S = 4 * 3600
 EDGE_STALE_IF_ERROR_S = 600
+# Once Cloudflare's copy is older than ECHOVR_EDGE_CACHE_S it may still send it at once for this long and fetch the new
+# answer from the NAS in the background (stale-while-revalidate; cf-cache-status: UPDATING). Until 2026-11-30 the first
+# visitor after those 5 minutes waited for the NAS instead: 1-6 s measured on the Challenges page while the NAS was busy.
+# The page sees UPDATING and asks again a few seconds later (api.ts), so it shows the older answer only for a moment.
+EDGE_STALE_WHILE_REVALIDATE_S = 86400
 
 
 def _refusal(request: Request, settings, limiter, hourly):
@@ -59,7 +65,7 @@ def _api_cache(headers: MutableHeaders, status: int, per_visitor: bool, edge_s: 
     headers.setdefault("Cache-Control", "no-cache" if edge_s else "private, no-cache")
     if "cloudflare-cdn-cache-control" not in headers:
         fresh = headers.get(STATUS_HEADER) != "STALE"
-        headers["Cloudflare-CDN-Cache-Control"] = (f"max-age={edge_s}, stale-if-error={EDGE_STALE_IF_ERROR_S}"
+        headers["Cloudflare-CDN-Cache-Control"] = (f"max-age={edge_s}, stale-while-revalidate={EDGE_STALE_WHILE_REVALIDATE_S}, stale-if-error={EDGE_STALE_IF_ERROR_S}"
                                                    if edge_s and fresh else "no-store")
 
 

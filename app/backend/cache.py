@@ -332,8 +332,24 @@ def _refresh(store: Store, key, build, stamp: tuple) -> None:
     _refresher.submit(run)
 
 
-def _key(name: str, params: tuple, daily: bool) -> tuple:
-    return (name, params, date.today().isoformat() if daily else None)  # period filters such as "this week" move daily
+class Window(str):
+    """A part of an answer's params that only says which moving time window it was counted in (derived.window_key: the
+    hour of a rolling "last 24 hours" / "last 7 days" answer). It is not part of what was asked for: see _key."""
+
+
+def _key(name: str, params: tuple, daily: bool) -> tuple[tuple, tuple]:
+    """(key, moving): the key the answer is kept under, and the time windows it was counted in: the day (period filters
+    such as "this week" move daily) and any Window in the params. Until 2026-11-30 the day and the hour were part of the
+    key, so at every full hour (home page, "today" filters) and at midnight (everything) no kept answer matched and
+    the next visitor waited for a build from scratch (the home page: 54 s on the NAS at 11:00 on 2026-11-30, measured from
+    outside). Now they are part of the answer's stamp: the answer from the hour / day before is out of date like one from
+    before a new replay, so it is sent at once and rebuilt in the background."""
+    moving = tuple(p for p in params if isinstance(p, Window))
+    if moving:
+        params = tuple(p for p in params if not isinstance(p, Window))
+    if daily:
+        moving = (date.today().isoformat(), *moving)
+    return (name, params, None), moving
 
 
 def _saving(disk: Disk, key, build):
@@ -352,7 +368,9 @@ def _lookup(request: Request, store: Store, name: str, params: tuple, build, sta
     stamp instead of the archive's; `daily=False`: the same answer on every day; `disk`: kept there too."""
     state = request.app.state
     stamp = current_stamp(state.sessionmaker) if stamp is None else _plain(stamp())
-    key = _key(name, params, daily)
+    key, moving = _key(name, params, daily)
+    if moving:
+        stamp = (*stamp, tuple(str(m) for m in moving))
     refresh_s = state.settings.cache_refresh_s
     entry = store.get(key)
     if disk is not None:
@@ -405,7 +423,7 @@ def cached_status(request: Request, name: str, params: tuple, compute: Callable[
             entry.value = orjson.loads(gzip.decompress(entry.gz))
             return entry.value, status
         except (OSError, EOFError, ValueError):  # a damaged body (power cut on the NAS before it reached the disk)
-            key = _key(name, params, daily)
+            key = _key(name, params, daily)[0]
             log.warning("The saved answer for %s cannot be read; it is built again", name)
             store.drop(key)
             try:
@@ -449,7 +467,9 @@ def prebuild(app, name: str, params: tuple, compute: Callable[[], object], stamp
     disk = _disk(app.state)
     if disk is None:
         return False
-    key, now = _key(name, params, daily), _plain(stamp())
+    (key, moving), now = _key(name, params, daily), _plain(stamp())
+    if moving:
+        now = (*now, tuple(str(m) for m in moving))
     if disk.stamp(key) == now:
         disk.used(key)  # kept ready on purpose: not the first to go when the folder is full
         return False

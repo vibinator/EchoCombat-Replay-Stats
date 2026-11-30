@@ -63,7 +63,7 @@ def test_every_request_names_its_league(monkeypatch):
         def json(self):
             return []
 
-    monkeypatch.setattr(league.httpx, "get", lambda url, **kw: sent.append((url, kw["headers"]["X-ECGL-League"])) or Reply())
+    monkeypatch.setattr(league.outbound, "get", lambda name, url, **kw: sent.append((url, kw["headers"]["X-ECGL-League"])) or Reply())
     league.read_rosters(pause=lambda s: None)
     assert {w for u, w in sent if u.endswith("/api/leaderboard/players")} == {"rookie", "main"}
     assert {w for u, w in sent if u.endswith("/api/teams")} == {"rookie", "main"}

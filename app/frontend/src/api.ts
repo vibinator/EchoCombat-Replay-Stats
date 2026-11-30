@@ -162,7 +162,8 @@ async function fetchReply<T>(path: string, init?: RequestInit): Promise<Reply<T>
     return {
       data: (res.status === 204 ? undefined : await res.json()) as T,
       etag: res.headers.get("ETag"),
-      stale: res.headers.get("X-EchoVR-Cache") === "STALE",
+      // ... or Cloudflare sent its older copy while it fetches the new one (stale-while-revalidate, middleware.py)
+      stale: res.headers.get("X-EchoVR-Cache") === "STALE" || res.headers.get("CF-Cache-Status") === "UPDATING",
       keep: !/no-store/i.test(res.headers.get("Cache-Control") ?? ""),
     };
   }

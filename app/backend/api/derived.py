@@ -2,6 +2,7 @@
 
 from datetime import date, datetime, timedelta
 
+from ..cache import Window
 from ..gear import ORDNANCES, TACMODS, WEAPONS, lookup
 from ..models import Match
 
@@ -81,4 +82,4 @@ def period_start(period: str, today: date | None = None) -> str | None:
 def window_key(period: str) -> str:
     """Goes into the cache key of answers counted over a rolling period: the window moves every hour even when no new
     match comes in (cached answers are otherwise only rebuilt for new data, or at midnight). "" for the others."""
-    return datetime.now().strftime("%Y-%m-%dT%H") if period in ROLLING else ""
+    return Window(datetime.now().strftime("%Y-%m-%dT%H")) if period in ROLLING else ""  # a Window: the hour before's answer is sent while this hour's is built (cache._key)

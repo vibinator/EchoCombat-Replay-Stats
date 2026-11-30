@@ -72,7 +72,7 @@ def test_cache_headers(tmp_path, edge):
         public = client.get("/api/overview").headers
         if edge:
             assert public["cache-control"] == "no-cache"  # browsers ask every time (ETag), Cloudflare keeps it 60 s
-            assert public["cloudflare-cdn-cache-control"] == "max-age=60, stale-if-error=600"
+            assert public["cloudflare-cdn-cache-control"] == "max-age=60, stale-while-revalidate=86400, stale-if-error=600"
         else:
             assert public["cache-control"] == "private, no-cache"
             assert public["cloudflare-cdn-cache-control"] == "no-store"
@@ -198,3 +198,25 @@ def test_answer_built_from_an_older_cached_answer_is_as_old_as_it(tmp_path):
         assert outer == "old+page"
         built = client.app.state.value_cache.entries[("outer", (), inner_key[2])]
         assert built.stamp == inner.stamp and built.built_at == inner.built_at
+
+
+def test_a_new_hour_or_day_sends_the_kept_answer_and_rebuilds_in_the_background(tmp_path, monkeypatch):
+    """Until 2026-11-30 the hour (rolling periods) and the day were part of the key: at each full hour the home page's
+    next visitor waited for a build from scratch (54 s on the NAS)."""
+    from backend.api import overview
+
+    assert cache._key("x", ("a", cache.Window("2026-11-30T10")), False) == (("x", ("a",), None), ("2026-11-30T10",))
+    assert cache._key("x", ("a", ""), False) == (("x", ("a", ""), None), ())  # nothing moving: key and stamp as before
+    hour = ["2026-11-30T10"]
+    monkeypatch.setattr(overview, "window_key", lambda period: cache.Window(hour[0]))
+    with app_client(make_settings(tmp_path, cache_refresh_s=0.3)) as client:
+        add(client, match_file())
+        assert client.get("/api/overview").headers["x-echovr-cache"] == "MISS"
+        hour[0] = "2026-11-30T11"
+        time.sleep(0.35)
+        stale = client.get("/api/overview")  # the answer of the hour before, at once
+        assert stale.status_code == 200 and stale.headers["x-echovr-cache"] == "STALE"
+        deadline = time.monotonic() + 10
+        while client.get("/api/overview").headers["x-echovr-cache"] != "HIT":
+            assert time.monotonic() < deadline, "the background rebuild never landed"
+            time.sleep(0.05)

@@ -3,7 +3,7 @@ separate from the Combat stats: own tables (arena_players, arena_counted), own m
 
 The list (https://g.echovrce.com/status/matches) only shows the matches running right now, so this polls it and
 remembers who is in which public Arena match. A player counts once per match after MIN_PRESENT_S (4 minutes) in it.
-Polling is kept very low (user, 2026-11-04): one small GET per `arena_poll_s` (10 s since 2026-11-05, was 60 s), the database is only written
+Polling is kept very low (user, 2026-11-04): one small GET per `arena_poll_s` (60 s again since 2026-11-30, user: "every 60 seconds"; 10 s from 2026-11-05), the database is only written
 when a match is counted, a failed request backs off (x2, up to 5 minutes), and the rest of the state is in memory.
 
 Every counted (match, player) is kept for good, with its time, inside the Mega Prize period or not (user, 2026-11-27: "count the
@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 import httpx
 from sqlalchemy import delete, select
 
-from . import discord_links
+from . import discord_links, outbound
 from .admin_actions import mega_window, window_active
 from .models import ArenaCounted, ArenaPlayer, NakamaAccount, NakamaCombatCounted, NakamaCombatPlayer
 
@@ -106,7 +106,7 @@ class Tracker:
 
     @staticmethod
     def _fetch() -> dict:
-        r = httpx.get(URL, timeout=TIMEOUT_S, headers={"User-Agent": "EchoVR-Replay-Stats"})
+        r = outbound.get("arena", URL, timeout=TIMEOUT_S, headers={"User-Agent": "EchoVR-Replay-Stats"})  # kept connection: a poll costs no new TLS setup
         r.raise_for_status()
         if len(r.content) > MAX_BYTES:  # the list is a few KB: a huge answer is not it
             raise ValueError("match list too large")

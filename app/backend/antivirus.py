@@ -36,7 +36,7 @@ from pathlib import Path
 
 import httpx
 
-from . import cloud
+from . import cloud, outbound
 from .config import Settings
 
 log = logging.getLogger("uvicorn.error")
@@ -57,7 +57,7 @@ class ScannerDown(Exception):
 
 def vt_client() -> httpx.Client:
     """Replaced in tests."""
-    return httpx.Client(timeout=httpx.Timeout(20, connect=5))
+    return outbound.client(timeout=httpx.Timeout(20, connect=5))
 
 
 def enabled(settings: Settings) -> bool:

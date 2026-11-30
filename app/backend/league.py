@@ -26,6 +26,7 @@ from datetime import datetime, timezone
 import httpx
 from sqlalchemy import select
 
+from . import outbound
 from .models import LeagueMember
 
 log = logging.getLogger(__name__)
@@ -62,8 +63,8 @@ def _count(value) -> int:
 
 
 def _get(path: str, league: str):
-    r = httpx.get(BASE + path, timeout=TIMEOUT_S, headers={"User-Agent": "EchoVR-Replay-Stats", "X-ECGL-League": league},
-                  follow_redirects=False)
+    r = outbound.get("league", BASE + path, timeout=TIMEOUT_S, headers={"User-Agent": "EchoVR-Replay-Stats", "X-ECGL-League": league},
+                     follow_redirects=False)
     r.raise_for_status()
     if len(r.content) > MAX_BYTES:
         raise ValueError("league answer too large")

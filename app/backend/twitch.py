@@ -13,6 +13,8 @@ from datetime import datetime, timedelta
 
 import httpx
 
+from . import outbound
+
 CHECK_S = 10
 TIMEOUT_S = 4
 URL = "https://decapi.me/twitch/uptime/{channel}"
@@ -37,7 +39,7 @@ def parse(channel: str, text: str, now: datetime) -> dict:
 
 def _ask(channel: str) -> dict:
     try:
-        r = httpx.get(URL.format(channel=channel), timeout=TIMEOUT_S, headers={"User-Agent": "EchoVR-Replay-Stats"})
+        r = outbound.get("twitch", URL.format(channel=channel), timeout=TIMEOUT_S, headers={"User-Agent": "EchoVR-Replay-Stats"})
         r.raise_for_status()
     except httpx.HTTPError:
         return {"live": None, "since": None}
