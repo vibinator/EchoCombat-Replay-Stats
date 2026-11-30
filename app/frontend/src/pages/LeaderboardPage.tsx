@@ -16,7 +16,7 @@ import { usePageTitle } from "../usePageTitle";
 
 const PAGE_SIZE = 50;
 const PERIODS: [Period, string][] = [
-  ["day", "Today"],
+  ["day", "Last 24 hours"], // rolling, not from midnight (user, 2026-11-30)
   ["week", "This week"],
   ["month", "This month"],
   ["all", "All time"],

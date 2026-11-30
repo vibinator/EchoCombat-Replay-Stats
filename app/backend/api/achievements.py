@@ -679,7 +679,7 @@ def _latest_unlocks(request: Request, db, limit: int) -> list[dict]:
 
 
 HIGHLIGHT_NAMES = 12  # challenge names sent per fact list (the home page picks some at random)
-_highlights_memo: dict[int, tuple[dict, dict]] = {}  # id(sessions) -> (the counted ranking, the facts from it)
+_highlights_memo: dict[int, tuple[dict, dict, str]] = {}  # id(sessions) -> (the counted ranking, its facts, the hour)
 
 
 @router.get("/api/challenges/highlights")
@@ -694,10 +694,11 @@ def challenge_highlights(request: Request):
     top = achievers(request, limit=3, min_games=1)
     data = _counted(request)
     sessions = request.app.state.sessionmaker
+    hour = time.strftime("%Y-%m-%dT%H")  # counted again at least every hour (user, 2026-11-30), new games or not
     memo = _highlights_memo.get(id(sessions))
-    if memo is None or memo[0] is not data:
+    if memo is None or memo[0] is not data or memo[2] != hour:
         with sessions() as db:
-            memo = _highlights_memo[id(sessions)] = (data, _facts(db, data))
+            memo = _highlights_memo[id(sessions)] = (data, _facts(db, data), hour)
     with sessions() as db:
         recent = icons.apply(db, _latest_unlocks(request, db, 5))
     return json_reply(request, {"calculating": False, "top": top, "facts": memo[1], "recent": recent})

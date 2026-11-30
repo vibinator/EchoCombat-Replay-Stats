@@ -76,13 +76,14 @@ function TeamNames({ players, max = 6 }: { players: NonNullable<MatchSummary["pl
 
 const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 
-/** "Today" / "Yesterday" / "Sun 15 Nov" (with the year when it is not this one), on the viewer's own clock. */
+/** "Last 24 hours" (user, 2026-11-30: was "Today"), then "Yesterday" / "Sun 15 Nov" (with the year when it is not this
+ * one), on the viewer's own clock. */
 function dayLabel(iso: string, now = new Date()): string {
   const d = instant(iso);
   if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
   const yesterday = new Date(now);
   yesterday.setDate(now.getDate() - 1);
-  if (dayKey(d) === dayKey(now)) return "Today";
+  if (now.getTime() - d.getTime() < 24 * 3600_000) return "Last 24 hours";
   if (dayKey(d) === dayKey(yesterday)) return "Yesterday";
   return d.toLocaleDateString(undefined, {
     weekday: "short", day: "numeric", month: "short", ...(d.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}),

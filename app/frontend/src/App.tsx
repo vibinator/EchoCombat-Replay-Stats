@@ -309,7 +309,7 @@ function Layout() {
       </main>
       <footer>
         {health && <span title={`Version ${health.build}`}>{health.version} · {released(health.released)}</span>}
-        <div className="muted footer-time">Times are in your timezone ({viewerZone()}). "Today", "This week", charts and challenge days use UK time.</div>
+        <div className="muted footer-time">Times are in your timezone ({viewerZone()}). "Last 24 hours" counts back from now; "This week", charts and challenge days use UK time.</div>
       </footer>
     </>
   );

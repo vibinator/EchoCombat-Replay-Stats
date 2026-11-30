@@ -12,6 +12,7 @@ import { Avatar, useAvatars } from "./Avatar";
 
 const FACT_MS = 7_000;
 const RECHECK_MS = 15_000; // the standings are still being counted (after a restart): ask again this often
+const REFRESH_MS = 3_600_000; // new facts every hour, also for a page left open (user, 2026-11-30)
 const PLACES = ["gold", "silver", "bronze"] as const;
 
 type Fact = { key: string; kicker: string; body: ReactNode };
@@ -91,11 +92,16 @@ function Facts({ facts }: { facts: Fact[] }) {
   if (facts.length === 0) return null;
   const fact = facts[at % facts.length];
   return (
-    <div className="hc-facts" onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
-      <div className="hc-fact" key={fact.key}>
-        <span className="hc-kicker">{fact.kicker}</span>
-        <p>{fact.body}</p>
+    // held only while pointed at (user, 2026-11-30: "auto scroll through the facts"); it was also held while the "Next
+    // fact" button had the focus, so one click stopped the turning for good
+    <div className={`hc-facts${held ? " held" : ""}`} onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)}>
+      <div className="hc-fact-window" aria-live="polite">
+        <div className="hc-fact" key={fact.key}>
+          <span className="hc-kicker">{fact.kicker}</span>
+          <p>{fact.body}</p>
+        </div>
       </div>
+      {facts.length > 1 && <span className="hc-progress" key={`p-${at}`} style={{ animationDuration: `${FACT_MS}ms` }} aria-hidden="true" />}
       {facts.length > 1 && (
         <div className="hc-fact-nav">
           <span className="hc-dots" aria-hidden="true">
@@ -116,7 +122,7 @@ function Podium({ top }: { top: ChallengeHighlights["top"] }) {
       {top.map((p, i) => (
         <li key={p.user_id} className={`hc-place ${PLACES[i]}`} title={`${int(p.completed)} of ${int(p.total)} challenges fully complete · ${int(p.medals)} tiers reached`}>
           <span className="hc-rank">#{p.rank}</span>
-          <Avatar name={p.name} url={avatars[p.user_id]} size={30} />
+          <Avatar name={p.name} url={avatars[p.user_id]} size={24} />
           <span className="hc-who">
             <Link to={achievementsPath(p.user_id, p.name)} className="hc-name">{p.name}</Link>
             <span className="hc-score">
@@ -136,11 +142,10 @@ function Launched({ w }: { w: ChallengeWindow | null }) {
   const [ask, setAsk] = useState(0);
   const h = useApi(getChallengeHighlights, `challenge-highlights:${ask}`).data;
   useEffect(() => {
-    if (!h?.calculating) return;
-    const t = setTimeout(() => setAsk((n) => n + 1), RECHECK_MS);
+    const t = setTimeout(() => setAsk((n) => n + 1), h?.calculating ? RECHECK_MS : REFRESH_MS); // and every hour: new facts, shuffled again
     return () => clearTimeout(t);
   }, [h, ask]);
-  const facts = useMemo(() => (h ? buildFacts(h, w) : []), [h, w]);
+  const facts = useMemo(() => (h ? buildFacts(h, w) : []), [h, w, ask]); // ask: shuffled again every hour even if nothing changed
   return (
     <section className="hc-banner" aria-labelledby="hc-title">
       <div className="hc-intro">

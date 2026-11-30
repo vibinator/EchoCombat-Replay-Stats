@@ -8,7 +8,7 @@ import { MAPS, dateTime, duration, int, num, playerPath, title } from "../format
 import { useApi } from "../useApi";
 import { usePageTitle } from "../usePageTitle";
 
-const PERIODS: [Period, string][] = [["day", "Today"], ["week", "This week"], ["month", "This month"], ["all", "All time"]];
+const PERIODS: [Period, string][] = [["day", "Last 24 hours"], ["week", "This week"], ["month", "This month"], ["all", "All time"]];
 const PAGE_SIZE = 25;
 // stat key, heading, value. The column of the chosen stat is left out: that stat already has the bold column.
 const COLUMNS: [string, string, (r: CombatBoardRow) => string][] = [

@@ -18,7 +18,7 @@ import { useApi } from "../useApi";
 import { usePageTitle } from "../usePageTitle";
 
 const PERIODS: [Period, string][] = [
-  ["day", "Today"],
+  ["day", "Last 24 hours"], // rolling, not from midnight (user, 2026-11-30)
   ["week", "This week"],
   ["month", "This month"],
   ["all", "All time"],

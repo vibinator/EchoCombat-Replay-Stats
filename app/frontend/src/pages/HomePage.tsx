@@ -492,11 +492,11 @@ export function HomePage() {
                 <LastMatchCard fromOverview={o.last_match_at} />
                 {o.trend ? (
                   <>
-                    <div className="card" title="Matches started in the last 7 days (to the minute). The line: matches per day, last 4 weeks (today so far at the end).">
+                    <div className="card" title="Matches started in the last 7 days (to the minute). The line: matches per day, last 4 weeks (the current day so far at the end).">
                       <span className="label">Matches · last 7 days</span>
                       <strong>{int(o.trend.matches_7d)}</strong>
                       {/* no "vs the 7 days before" on these three cards (user, 2026-11-16): the number and the line are enough */}
-                      <span className="muted">{int(o.today)} today</span>
+                      <span className="muted" title="Matches started in the last 24 hours, up to now">{int(o.today)} in the last 24 hours</span>
                       <Sparkline values={o.trend.matches} label="Matches per day, last 4 weeks" />
                     </div>
                     <div className="card" title="Players whose first recorded match was in the last 7 days. The line: new players per day, last 4 weeks.">
@@ -507,7 +507,7 @@ export function HomePage() {
                   </>
                 ) : ( /* an overview from before 2026.11.16.18 (cached a few minutes): the calendar-week cards */
                   <div className="card">
-                    <span className="label">Matches today</span>
+                    <span className="label">Matches · last 24 hours</span>
                     <strong>{o.today.toLocaleString()}</strong>
                     <span className="muted">{o.this_week.toLocaleString()} this week</span>
                   </div>
