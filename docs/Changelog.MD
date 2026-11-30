@@ -18,6 +18,22 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.11.30.9 — 11:27
+
+- **23 more combat matches (29-30 Nov, 21:16-05:35), from a friend's EchoSpectator captures** (user, 30 Nov). The recorder
+  missed them; their reports were built from the captures' own game data: the players from the lobby list, kills /
+  deaths / assists / damage / objective stats from the game's own stat messages, and events and award cards from the
+  backfilled events files. Checked: 8F739FDB, which both recorded, comes out identical to our own report, and all 13 award
+  values that can be checked match. They show on the Combat pages, player pages and leaderboards like any other combat
+  match. They count toward combat challenges by the usual rules: 4+ minutes present, 2+ players per team, inside the
+  challenge period. They have no replay, so no replay-based stats, and no tac mods or ordnance (weapons = the ones fired).
+  Two matches (D99C9529, 54AA39CF) are marked "event log incomplete". F77E950C was left out: its capture has no player ids.
+- **Where they live:** `E:\ECRanked\backfill\matches` (on the NAS `/replays/backfill/matches`), read-only files in a
+  folder no recorder tool writes to. The site reads it next to `matches`. A real report with the same name always wins.
+  The combat tables are only a cache of these files, so re-reads, rebuilds and replay reprocessing bring them back.
+  Copies, scripts and checks: `E:\ECRanked\backups\2026-11-30-echospec-backfill` (`reports_manifest.json`).
+- Nothing to do: the site reads them within 5 minutes of starting this version.
+
 ## 2026.11.30.8 — 09:20
 
 - **Clearer wording when the 3-day rule holds games back** (user, 30 Nov: "this wording is a bit confusing"). The card

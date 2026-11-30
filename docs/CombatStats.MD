@@ -15,7 +15,8 @@ the site). Its own format documentation is `reference\formats\FORMATS.md` and th
 
 | Folder | Content | Used here |
 |---|---|---|
-| `matches\<MatchID>.json` | One report per finished match: every non-spectator player with the game's counters and, when the match has an event log, the event totals | **Yes, the only input** |
+| `matches\<MatchID>.json` | One report per finished match: every non-spectator player with the game's counters and, when the match has an event log, the event totals | **Yes, the main input** |
+| `backfill\matches\<MatchID>.json` | One-time backfills in the same format, made from data the recorder did not capture (see below) | **Yes**, unless `matches\` holds the same name |
 | `events\<MatchID>.json` | Every decoded event (shot, kill, tac mod on/off, heal bubble, stun) with positions and times | No (its totals are already inside the report) |
 | `combat_stats\<MatchID>\<name>.json` | The same game counters as increments, per player | No (repeats the report) |
 | `Replays\`, `eventlogs\`, `reference\`, `discoveries\` | Replays, raw network logs, lookup tables | No |
@@ -30,6 +31,21 @@ the site). Its own format documentation is `reference\formats\FORMATS.md` and th
 5. Reports are a few KB and complete, so there is no process pool.
 
 Raise `COMBAT_VERSION` in `combat.py` when the reader keeps more or different data: every report is read again.
+
+### Backfilled reports (`backfill\matches`, user, 2026-11-30)
+Reports for matches the recorder missed, made once from other combat data. Each carries a `backfill` key with its
+source. They sit in their own folder because no recorder tool writes there (match_report, decode_events, network_sync and
+upgrade_formats only touch `matches`, `events`, `eventlogs`, `combat_stats`, `bones`), and the files are read-only, so
+nothing rebuilds or replaces them. `sync_once` lists the folder after `matches` and skips any name `matches` also has, so a
+real report always wins. The combat tables stay a cache: a rebuild or `COMBAT_VERSION` bump reads them again.
+
+First set: 23 matches from a friend's EchoSpectator captures (29 Nov 21:16 to 30 Nov 05:35). Built
+(`E:\ECRanked\backups\2026-11-30-echospec-backfill\build_reports.py`) from the capture only, never from replay data:
+players / teams / presence from the lobby roster (`NSLobbyEntrantStatev2`), the 8 game counters from
+`R15NetReliableStatUpdate` (running totals per slot + generation, `slot | gen << 16`, sent every ~3 s; the last value is the
+total), events and awards from the backfilled `events\<id>.json`. Checked: 8F739FDB (both recorded) identical to our report;
+13 of 13 award values identical. No replay: `frames` 0, `replay` "", no `outcome`, tac mods / ordnance empty (weapons = the
+ones fired). `events_complete` is false where the events hold fewer kills than the game counted (D99C9529, 54AA39CF).
 
 ## Tables
 `combat_files` (path, size, mtime, status, error, version), `combat_matches` (session id, map, start/end, duration,

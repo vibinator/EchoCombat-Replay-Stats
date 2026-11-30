@@ -70,6 +70,31 @@ def test_nothing_is_read_twice_and_a_changed_file_is_read_again(settings):
             assert db.query(CombatPlayer).one().kills == 9 and db.query(CombatMatch).count() == 1
 
 
+def put_backfill(settings, name, content):
+    path = settings.combat_dir / combat.BACKFILL_FOLDER / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(content), encoding="utf-8")
+
+
+def test_backfilled_reports_are_read_and_a_real_report_wins(settings):
+    """backfill/matches (one-time backfills, 2026-11-30) is read like matches; the same file name in matches wins."""
+    put(settings, f"{SESSION}.json", report())
+    put_backfill(settings, f"{SESSION_2}.json", report(session=SESSION_2, players=[player(kills=2)], backfill={"source": "x"}))
+    with app_client(settings) as client:
+        assert sync(client) == 2
+        assert sync(client) == 0
+        with client.app.state.sessionmaker() as db:
+            assert db.query(CombatMatch).count() == 2
+            assert {p.kills for p in db.query(CombatPlayer)} == {6, 2}
+        put(settings, f"{SESSION_2}.json", report(session=SESSION_2, players=[player(kills=5)]))  # the recorder's own report
+        assert sync(client) == 1
+        with client.app.state.sessionmaker() as db:
+            assert db.query(CombatMatch).count() == 2
+            assert {p.kills for p in db.query(CombatPlayer)} == {6, 5}
+        put_backfill(settings, f"{SESSION_2}.json", report(session=SESSION_2, players=[player(kills=1)]))
+        assert sync(client) == 0  # skipped: the real report stays
+
+
 def test_recently_written_file_waits(tmp_path):
     settings = make_settings(tmp_path, combat_source_dir=tmp_path / "recorder", settle_s=3600)
     put(settings, f"{SESSION}.json", report())

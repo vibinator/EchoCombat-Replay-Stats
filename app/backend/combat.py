@@ -32,6 +32,10 @@ log = logging.getLogger(__name__)
 
 COMBAT_VERSION = "2"  # raise when this module reads more or differently: every report is read again ("2": awards)
 FOLDER = "matches"
+# One-time backfills (user, 2026-11-30): reports made from data the recorder did not capture itself (the first: 23 matches
+# from a friend's EchoSpectator captures, docs/CombatStats.MD). A folder of their own that no recorder tool writes to, so
+# nothing rebuilds or replaces them; read like `matches`. A real report with the same file name always wins.
+BACKFILL_FOLDER = "backfill/matches"
 MAX_BYTES = 5_000_000
 MAX_PLAYERS = 64
 SESSION_ID = re.compile(r"^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$")
@@ -258,8 +262,29 @@ def _process(sessions: sessionmaker, root: Path, rel: str, size: int, mtime: flo
     return parsed is not None
 
 
+def _list(folder: Path, rel: str, settle_s: float, now: float, skip: set[str]) -> tuple[dict[str, tuple[int, float]], int, set[str]]:
+    """The settled .json files of one folder ({rel path: (size, mtime)}), how many are still settling, and every name seen.
+    Names in `skip` are left out."""
+    found: dict[str, tuple[int, float]] = {}
+    settling, names = 0, set()
+    with os.scandir(folder) as entries:
+        for entry in entries:
+            if not entry.name.lower().endswith(".json") or entry.name.lower() in skip or not entry.is_file():
+                continue
+            names.add(entry.name.lower())
+            try:
+                st = entry.stat()
+            except FileNotFoundError:
+                continue
+            if settle_s and now < max(st.st_mtime, getattr(st, "st_birthtime", st.st_ctime)) + settle_s:
+                settling += 1  # still being written / copied: a later scan reads it
+                continue
+            found[f"{rel}/{entry.name}"] = (st.st_size, st.st_mtime)
+    return found, settling, names
+
+
 def sync_once(sessions: sessionmaker, settings: Settings, state: CombatState) -> int:
-    """Look at the report folder and read every new or changed report. Returns how many were read."""
+    """Look at the report folder (and the backfill folder) and read every new or changed report. Returns how many were read."""
     root = settings.combat_dir
     folder = root / FOLDER
     try:
@@ -267,20 +292,11 @@ def sync_once(sessions: sessionmaker, settings: Settings, state: CombatState) ->
             state.reachable, state.error = False, f"Combat folder not reachable: {folder}"
             return 0
         now = time.time()
-        found: dict[str, tuple[int, float]] = {}
-        settling = 0
-        with os.scandir(folder) as entries:
-            for entry in entries:
-                if not entry.name.lower().endswith(".json") or not entry.is_file():
-                    continue
-                try:
-                    st = entry.stat()
-                except FileNotFoundError:
-                    continue
-                if settings.settle_s and now < max(st.st_mtime, getattr(st, "st_birthtime", st.st_ctime)) + settings.settle_s:
-                    settling += 1  # still being written / copied: a later scan reads it
-                    continue
-                found[f"{FOLDER}/{entry.name}"] = (st.st_size, st.st_mtime)
+        found, settling, names = _list(folder, FOLDER, settings.settle_s, now, set())
+        if (root / BACKFILL_FOLDER).is_dir():  # a real report (even one still settling) wins over a backfilled one
+            more, more_settling, _ = _list(root / BACKFILL_FOLDER, BACKFILL_FOLDER, settings.settle_s, now, names)
+            found |= more
+            settling += more_settling
         with sessions() as db:
             known = {path: (size, mtime, version) for path, size, mtime, version in db.execute(
                 select(CombatFile.source_path, CombatFile.size_bytes, CombatFile.source_mtime, CombatFile.parser_version))}
@@ -322,11 +338,11 @@ class CombatIngest:
             self._thread.join()
 
     def _run(self) -> None:
-        folder = self.settings.combat_dir / FOLDER
+        folders = (self.settings.combat_dir / FOLDER, self.settings.combat_dir / BACKFILL_FOLDER)
         last_full, last_mtime = 0.0, None
         while not self._stop.is_set():
             try:
-                mtime = folder.stat().st_mtime_ns if folder.is_dir() else None
+                mtime = tuple(f.stat().st_mtime_ns if f.is_dir() else None for f in folders)
             except OSError:
                 mtime = None
             if mtime != last_mtime or time.monotonic() - last_full >= self.FULL_EVERY_S or self.state.settling:
