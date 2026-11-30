@@ -1715,14 +1715,26 @@ function moreOf(a: Pick<Achievement, "unit" | "description">, left: number): str
 const ordinal = (n: number) => `${n}${n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"}`;
 const days = (n: number) => `${n} more day${n === 1 ? "" : "s"}`;
 
+/** "all 25 games count": what the 3-day rule holds back, once the days are there. */
+function allCount(a: Achievement): string {
+  const unit = a.unit ?? "";
+  const noun = unit.trim() ? "" : ruleText(a.description).match(COUNT_NOUNS)?.[1] ?? "";
+  return `all ${a.held!.count.toLocaleString()}${unit}${noun ? ` ${noun}` : ""} count`;
+}
+
 /** The 3-day rule holds some back (user, 2026-11-29: "Your best 7 days: 5" was misleading for 25 games on 2 days):
- *  "Play on 1 more day and your 25 count: that completes it" / "... and your 12 count (gold), then 8 more to complete".
- *  A new day = 24+ hours after the last one counted (rolling). */
+ *  "Play again at least 24 hours after your latest day of play began, and all 25 games count. That completes it" /
+ *  "... and all 12 games count (gold). Then 8 more games to complete". User, 2026-11-30: the earlier "Play on 1 more day
+ *  (24+ hours after your last) and your 25 count" was confusing. A rolling day starts with its first game, so the next
+ *  one comes 24+ hours after that game, not after the last one played (rolling_days in achievements.py). */
 function heldText(a: Achievement): string {
   const h = a.held!;
+  const left = Math.max(1, h.need - h.days);
+  const all = allCount(a);
+  const when = left === 1 ? "Play again at least 24 hours after your latest day of play began" : `Play on ${left} more days, each starting at least 24 hours after the one before`;
   const rest = toCrown(a, h.count);
-  const then = rest > 0 ? `${h.tier ? ` (${h.tier})` : ""}, then ${moreOf(a, rest)} to complete` : ": that completes it";
-  return `Play on ${days(Math.max(1, h.need - h.days))} (24+ hours after your last) and your ${h.count.toLocaleString()}${a.unit ?? ""} count${then}`;
+  const then = rest > 0 ? `${h.tier ? ` (${h.tier})` : ""}. Then ${moreOf(a, rest)} to complete` : ". That completes it";
+  return `${when}, and ${all}${then}`;
 }
 
 /** Where the player stands, for the list row above the bar (user, 2026-11-29: "how many left to complete, without having
@@ -1743,13 +1755,14 @@ function rowLeft(a: AnyBadge): string {
   return `${num(Math.min(x.held?.count ?? x.count!, crown))} of ${num(crown)}${unit}${noun}${dayPart}`;
 }
 
-/** The same in full, for the hover text: "1 more day and your 25 count: done", "15 more games on 2 more days to complete". */
+/** The same in full, for the hover text: "1 more day of play and all 25 games count: done", "15 more games on 2 more days
+ *  to complete". */
 function rowLeftLong(a: AnyBadge): string {
   if (a.progress === undefined || a.progress >= 1 || !a.levels || a.count == null) return "";
   const x = a as Achievement;
   if (x.held) {
     const rest = toCrown(x, x.held.count);
-    return `${days(Math.max(1, x.held.need - x.held.days))} and your ${x.held.count.toLocaleString()}${x.unit ?? ""} count${rest > 0 ? `, then ${moreOf(x, rest)}` : ": done"}`;
+    return `${days(Math.max(1, x.held.need - x.held.days))} of play and ${allCount(x)}${rest > 0 ? `, then ${moreOf(x, rest)}` : ": done"}`;
   }
   const dayNeed = x.needs?.find((n) => /different days/.test(n.what));
   const dayLeft = dayNeed ? Math.max(0, dayNeed.need - dayNeed.have) : 0;

@@ -18,6 +18,17 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.11.30.8 — 09:20
+
+- **Clearer wording when the 3-day rule holds games back** (user, 30 Nov: "this wording is a bit confusing"). The card
+  said "Play on 1 more day (24+ hours after your last) and your 25 count: that completes it". It now says "Play again at
+  least 24 hours after your latest day of play began, and all 25 games count. That completes it". With 2 days to go:
+  "Play on 2 more days, each starting at least 24 hours after the one before, …". Below the crown: "… and all 12 games
+  count (gold). Then 8 more games to complete". The row hover text now says "1 more day of play and all 25 games count:
+  done". A new day starts 24 hours after the first game of the last one, not after the last game played; the rule
+  itself did not change.
+- Nothing to do.
+
 ## 2026.11.30.7 — 02:34
 
 - **"Your progress" taken out of the Challenges hero again** (user, 30 Nov: "shouldn't the personal stuff be on their own
