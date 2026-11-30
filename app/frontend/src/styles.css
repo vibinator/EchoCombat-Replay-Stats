@@ -5696,6 +5696,18 @@ tr.cloud-drop-on td {
 .ch-row.right .ch-line { flex-direction: row-reverse; }
 .ch-name { flex: 1; min-width: 0; font-size: 0.98rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ch-state { flex: none; font-size: 0.78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* rarity tag by a challenge's name: Legendary / Epic / Rare from the share of players with a tier (user, 2026-11-30) */
+.rarity-tag {
+  flex: none; align-self: center; padding: 0 7px; border-radius: 999px; font-size: 0.66rem; font-weight: 700; line-height: 1.5;
+  letter-spacing: 0.06em; text-transform: uppercase; color: var(--rarity); border: 1px solid color-mix(in srgb, var(--rarity) 60%, transparent);
+  background: color-mix(in srgb, var(--rarity) 14%, transparent); cursor: help;
+}
+.rarity-tag.legendary { --rarity: #ffb020; box-shadow: 0 0 8px color-mix(in srgb, #ffb020 35%, transparent); }
+.rarity-tag.epic { --rarity: #c084fc; }
+.rarity-tag.rare { --rarity: #38bdf8; }
+:root[data-theme="light"] .rarity-tag.legendary { --rarity: #9a5b00; }
+:root[data-theme="light"] .rarity-tag.epic { --rarity: #7e22ce; }
+:root[data-theme="light"] .rarity-tag.rare { --rarity: #0369a1; }
 .ch-row.done .ch-state { color: var(--tier); font-weight: 700; }
 .ch-bar { position: relative; height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; display: flex; }
 .ch-notch { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--panel); }
@@ -6044,6 +6056,27 @@ tr.cloud-drop-on td {
   background: linear-gradient(90deg, var(--period-game), var(--period-all)); -webkit-background-clip: text; background-clip: text;
   color: transparent; font-variant-numeric: tabular-nums;
 }
+/* Since your last visit, at the top of a player's challenges page (user, 2026-11-30): one band, the tiers as chips */
+.since-visit {
+  position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 12px; padding: 8px 36px 8px 14px;
+  border-radius: 12px; border: 1px solid color-mix(in srgb, var(--tier-crown) 45%, var(--line));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tier-crown) 14%, var(--panel)), var(--panel) 70%);
+}
+.since-visit-title { color: var(--tier-crown); }
+.since-visit-total b { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.since-visit ul { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: 0; list-style: none; font-size: 0.88rem; }
+.since-visit-close { position: absolute; top: 4px; right: 8px; padding: 0 6px; border: 0; background: none; color: var(--muted); font-size: 1.1rem; cursor: pointer; }
+/* Your progress: one line in the hero, logged in (user, 2026-11-30) */
+.chero-you {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 5px 12px; border-radius: 10px; font-size: 0.92rem;
+  border: 1px solid color-mix(in srgb, var(--tier-crown) 45%, var(--line)); background: color-mix(in srgb, var(--tier-crown) 8%, var(--panel));
+}
+.chero-you-label { font-weight: 700; color: var(--tier-crown); text-decoration: none; }
+.chero-you-label:hover { text-decoration: underline; }
+.chero-you b { font-variant-numeric: tabular-nums; }
+.chero-you-bar { flex: 0 1 140px; min-width: 60px; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--text) 12%, transparent); overflow: hidden; }
+.chero-you-bar > span { display: block; height: 100%; background: linear-gradient(90deg, var(--period-game), var(--tier-crown)); }
+.chero-you-next { min-width: 0; }
 .chero-cats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
 .chero-cats li {
   display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 8px; padding: 4px 10px; border-radius: 10px;

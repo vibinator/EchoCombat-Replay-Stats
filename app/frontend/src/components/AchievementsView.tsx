@@ -296,12 +296,34 @@ export function shortHint(a: { id: number; description: string; period: string }
   return `${cut.slice(0, cut.lastIndexOf(" "))}…`;
 }
 
+/** Rarity tag from the share of regulars (10+ games) with any tier of the challenge (user, 2026-11-30: "add Rarity tags
+ *  on badges"). Only the rare ones get one, so it means something: on 30 Nov 6 were Legendary, 15 Epic and 13 Rare of
+ *  202 (the crown share was no use yet: 144 had no crown). Nobody yet = no tag (the row says so). */
+export function rarityOf(share: number | null | undefined): { label: string; cls: string } | null {
+  if (share == null || share <= 0) return null;
+  if (share <= 0.02) return { label: "Legendary", cls: "legendary" };
+  if (share <= 0.05) return { label: "Epic", cls: "epic" };
+  if (share <= 0.1) return { label: "Rare", cls: "rare" };
+  return null;
+}
+
+export function RarityTag({ share }: { share: number | null | undefined }) {
+  const r = rarityOf(share);
+  if (!r || share == null) return null;
+  const who = share < 0.01 ? "under 1%" : `only ${pct(share)}`;
+  return <span className={`rarity-tag ${r.cls}`} title={`${r.label}: ${who} of players (10+ games) have reached a tier`}>{r.label}</span>;
+}
+
+/** The share of players with a tier per challenge, for the rows' rarity tags (a player's rows do not carry it). */
+const RarityShares = createContext<Shares>(new Map());
+
 /** The one challenge card open at a time (user, 2026-11-27: on a phone open cards stacked up): opening one closes the last. */
 let closeOpenCard: (() => void) | null = null;
 
 /** A row of the classic list: icon, name and a slim bar in the colour of the medal reached. Pointing at it (mouse or a VR
  *  controller) peeks the card with the medal steps; a click or tap pins it open, another click or the cross closes it. */
 function ChallengeRow({ a, side }: { a: AnyBadge; side: "left" | "right" }) {
+  const shares = useContext(RarityShares);
   const [open, setOpen] = useState(false);
   const [dismissed, setDismissed] = useState(false); // closed with the cross while still pointed at: stays shut until the pointer leaves
   const [up, setUp] = useState(false);
@@ -366,6 +388,7 @@ function ChallengeRow({ a, side }: { a: AnyBadge; side: "left" | "right" }) {
       <div className="ch-main">
         <div className="ch-line">
           <span className="ch-name">{a.name}</span>
+          <RarityTag share={a.unlocked_share ?? shares.get(a.id)} />
           {!catalogue && <PinButton id={a.id} done={done} />}
           <span className="ch-state" title={catalogue ? "Share of players who reached a tier" : "Overall progress, counting every tier"}>
             {catalogue ? share : done ? "Completed!" : pct(a.progress)}
@@ -650,9 +673,11 @@ export function GroupedBadges<T extends AnyBadge>({ items: all }: { items: T[] }
       {active && (
         <>
           {tracked && <NotYetStarted items={pageItems as unknown as Achievement[]} />}
-          <div style={{ "--per": SECTION_COLOUR[active.id] ?? "var(--blue)" } as React.CSSProperties}>
-            <Section key={active.id} label={active.label} items={pageItems} only={only} sort={sort} shares={shares} />
-          </div>
+          <RarityShares.Provider value={shares}>
+            <div style={{ "--per": SECTION_COLOUR[active.id] ?? "var(--blue)" } as React.CSSProperties}>
+              <Section key={active.id} label={active.label} items={pageItems} only={only} sort={sort} shares={shares} />
+            </div>
+          </RarityShares.Provider>
         </>
       )}
     </>
@@ -1037,6 +1062,26 @@ function nextMedal(a: Achievement): { fraction: number; medal: string } | null {
     medal = PERCENT_STEPS[next].medal;
   }
   return fraction > 0 ? { fraction, medal } : null;
+}
+
+/** Tiers a challenge gives so far: bronze 1 ... crown 4 (the old white step gives none). */
+export const tierRank = (tier: string | null | undefined) => (tier ? LEVELS.indexOf(tier as (typeof LEVELS)[number]) + 1 : 0);
+
+/** A player's totals and the challenge closest to its next tier, for the Challenges page hero (user, 2026-11-30: "add
+ *  Your progress in the hero"). Counted challenges only, as in MedalBar and NextTiers. */
+export function progressSummary(items: Achievement[]) {
+  const counted = items.filter((a) => a.counted && !a.prize);
+  const next = counted
+    .filter((a) => a.progress < 1 && a.levels && a.levels.length > 0 && a.count != null)
+    .map((a) => ({ a, n: nextMedal(a) }))
+    .filter((x): x is { a: Achievement; n: { fraction: number; medal: string } } => x.n !== null)
+    .sort((x, y) => y.n.fraction - x.n.fraction)[0] ?? null;
+  return {
+    complete: counted.filter((a) => a.progress >= 1).length,
+    total: counted.length,
+    tiers: counted.reduce((t, a) => t + tierRank(a.tier), 0),
+    next: next && { a: next.a, medal: next.n.medal, fraction: next.n.fraction },
+  };
 }
 
 function nextMedalFraction(a: Achievement): number | null {

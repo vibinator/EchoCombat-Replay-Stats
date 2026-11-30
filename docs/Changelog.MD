@@ -18,6 +18,25 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.11.30.5 — 02:18
+
+- **"All challenges" is back at the bottom of the Challenges page** (user, 30 Nov: "place all of the challenges, etc like
+  before at the bottom of the page again"). It is the same list with tabs that 2026.11.30.3 took off, now below the
+  winners and above the rules.
+- **Your progress in the hero** (user, 30 Nov). Logged in with a linked player, the hero shows one line: "Your progress ·
+  12 / 202 complete · 48 tiers", a slim bar, and "Next up: <challenge> · 82% of the way to [gold]". The challenge
+  closest to its next tier links to it on your own page.
+- **Rarity tags on challenges** (user, 30 Nov). In every challenge list, a small tag by the name says **Legendary**
+  (2% or fewer of players with 10+ games have reached a tier), **Epic** (5% or fewer) or **Rare** (10% or fewer).
+  Hover for the exact share. Only rare challenges get a tag: on 30 Nov that was 6 Legendary, 15 Epic and 13 Rare of 202.
+  The tag uses the share with any tier, not the crown share: 144 challenges had no crown yet. Challenges nobody has
+  started get no tag.
+- **Since your last visit** (user, 30 Nov). At the top of a player's challenges page, a band lists the tiers reached since
+  this browser last showed that page: "+5 tiers · 1 crown", up to 6 challenges with their new tier, and a close button. It
+  says "Since your last visit" on your own page (logged in) and "Since you last looked" on anyone else's. It is kept in
+  the browser only (the last 30 players viewed), with no server work. Visits under 30 minutes apart count as one, so a
+  reload keeps the list. Challenges added since the last visit are left out.
+
 ## 2026.11.30.4 — 01:29
 
 - **Challenges page: a hero that hypes the Flamingo Challenges** (user, 30 Nov: "summarise the amount of challenges and

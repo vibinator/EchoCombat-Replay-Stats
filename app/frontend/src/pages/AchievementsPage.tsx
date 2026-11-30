@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router";
-import { getAchievements, getAchievers, getMe, getMyProfile, getRecentUnlocks, loginUrl, searchPlayers } from "../api";
-import { AchievementRules, AchievementsView, ChallengeBanner, ComingSoon, keepsColours, MegaPrizesSection, useAchievementsAccess } from "../components/AchievementsView";
+import { getAchievements, getAchievers, getChallenges, type Achievement, type PlayerAchievements, getMe, getMyProfile, getRarity, getRecentUnlocks, loginUrl, searchPlayers } from "../api";
+import { AchievementRules, AchievementsView, ChallengeBanner, ComingSoon, GroupedBadges, keepsColours, MegaPrizesSection, ScrollToNew, tierRank, useAchievementsAccess } from "../components/AchievementsView";
 import { Avatar, useAvatars } from "../components/Avatar";
 import { ChallengeGuides, ChallengeHub, ChallengesHero } from "../components/ChallengeHub";
 import { Status } from "../components/common";
@@ -45,6 +45,87 @@ function MyChallengesButton({ viewing }: { viewing: string | null }) {
       </Link>
       <Link to={playerPath(p.user_id, p.name)}>My player page</Link>
     </div>
+  );
+}
+
+/* ---- Since your last visit (user, 2026-11-30): the tiers a player reached since this browser last showed their page,
+   kept in the browser only (no server work, no login needed). Visits under 30 minutes apart are one visit, so a reload or
+   a tab change keeps the list; the next visit after that compares with this one. ---- */
+const VISITS_KEY = "challenge-visits";
+const VISIT_GAP_MS = 30 * 60_000;
+const VISITS_KEPT = 30; // players remembered per browser, the most recently viewed
+const SINCE_SHOWN = 6;
+type Visit = { at: number; tiers: Record<number, number>; base?: { at: number; tiers: Record<number, number> } };
+
+function agoText(ms: number): string {
+  const min = Math.max(0, (Date.now() - ms) / 60000);
+  if (min < 60) return `${Math.max(1, Math.round(min))} min ago`;
+  if (min < 48 * 60) return `${Math.round(min / 60)} h ago`;
+  return `${Math.round(min / 1440)} days ago`;
+}
+
+function useSinceLastVisit(d: PlayerAchievements | null) {
+  const [since, setSince] = useState<{ at: number; gained: { a: Achievement; to: number }[]; tiers: number } | null>(null);
+  useEffect(() => {
+    setSince(null);
+    if (!d) return;
+    let store: Record<string, Visit> = {};
+    try {
+      store = JSON.parse(localStorage.getItem(VISITS_KEY) ?? "{}") ?? {};
+    } catch {
+      /* unreadable: start again */
+    }
+    const now = Date.now();
+    const counted = d.items.filter((a) => a.counted && !a.prize);
+    const tiers = Object.fromEntries(counted.map((a) => [a.id, tierRank(a.tier)]));
+    const prev = store[d.user_id];
+    const base = prev ? (now - prev.at < VISIT_GAP_MS ? prev.base : { at: prev.at, tiers: prev.tiers }) : undefined;
+    store[d.user_id] = { at: now, tiers, base };
+    const keep = Object.entries(store).sort(([, x], [, y]) => y.at - x.at).slice(0, VISITS_KEPT);
+    try {
+      localStorage.setItem(VISITS_KEY, JSON.stringify(Object.fromEntries(keep)));
+    } catch {
+      /* storage full or off: nothing to compare next time */
+    }
+    if (!base) return;
+    // challenges added since the last visit are left out: their tiers were not earned since then
+    const gained = counted
+      .filter((a) => a.id in base.tiers && tiers[a.id] > base.tiers[a.id])
+      .map((a) => ({ a, to: tiers[a.id], from: base.tiers[a.id] }))
+      .sort((x, y) => y.to - x.to);
+    if (gained.length) setSince({ at: base.at, gained, tiers: gained.reduce((t, g) => t + g.to - g.from, 0) });
+  }, [d]);
+  return since;
+}
+
+const TIER_NAMES = ["", "bronze", "silver", "gold", "crown"];
+
+function SinceLastVisit({ d }: { d: PlayerAchievements | null }) {
+  const since = useSinceLastVisit(d);
+  const me = useApi(getMe, "me");
+  const loggedIn = !!me.data?.user;
+  const mine = useApi(() => (loggedIn ? getMyProfile() : Promise.resolve(null)), `my-profile|${loggedIn}`).data;
+  const [closed, setClosed] = useState(false);
+  if (!since || !d || closed) return null;
+  const own = mine?.user_id === d.user_id;
+  const crowns = since.gained.filter((g) => g.to === 4).length;
+  const more = since.gained.length - SINCE_SHOWN;
+  return (
+    <section className="since-visit" aria-label="Since your last visit">
+      <strong className="since-visit-title">{own ? "Since your last visit" : "Since you last looked"}</strong>
+      <span className="muted">{agoText(since.at)}</span>
+      <span className="since-visit-total">
+        <b>+{int(since.tiers)}</b> {since.tiers === 1 ? "tier" : "tiers"}
+        {crowns > 0 && <> · <b>{int(crowns)}</b> {crowns === 1 ? "crown" : "crowns"}</>}
+      </span>
+      <ul>
+        {since.gained.slice(0, SINCE_SHOWN).map(({ a, to }) => (
+          <li key={a.id}>{a.name} <span className={`medal-chip ${TIER_NAMES[to]}`}>{TIER_NAMES[to]}</span></li>
+        ))}
+        {more > 0 && <li className="muted">+{more} more</li>}
+      </ul>
+      <button type="button" className="since-visit-close" aria-label="Close" onClick={() => setClosed(true)}>×</button>
+    </section>
   );
 }
 
@@ -194,6 +275,31 @@ function RecentUnlocks() {
   );
 }
 
+/** Every challenge, at the foot of the overview page (back on 2026-11-30, user: "place all of the challenges, etc like
+ *  before at the bottom of the page again"; it was removed earlier that day). */
+function Catalogue() {
+  const rules = useApi(getRarity, "catalogue");
+  const w = useApi(getChallenges, "challenge").data;
+  return (
+    <>
+      <div className="section-head">
+        {/* the challenge period in small text by the heading (user, 2026-11-27) */}
+        <h2>
+          All challenges
+          {w?.start && (
+            <small className="muted period-note" title="Only matches played inside this period count for challenges">
+              {dateTime(w.start)} → {w.end ? dateTime(w.end) : "open-ended"}
+            </small>
+          )}
+        </h2>
+        <ScrollToNew ready={!!rules.data} />
+      </div>
+      <Status loading={rules.loading} error={rules.error} />
+      {rules.data && <GroupedBadges items={rules.data} />}
+    </>
+  );
+}
+
 export function AchievementsPage() {
   usePageTitle("Challenges");
   const { visible, start, total, peek } = useAchievementsAccess();
@@ -244,6 +350,7 @@ function LaunchedAchievementsPage() {
       {player ? (
         <>
           <MyChallengesButton viewing={d?.user_id ?? null} />
+          <SinceLastVisit d={d} />
           <ChallengeBanner />
           <AchievementsView userId={player} />
         </>
@@ -259,10 +366,9 @@ function LaunchedAchievementsPage() {
             <TopPlayers />
             <RecentUnlocks />
           </div>
-          {/* no list of every challenge here (user, 2026-11-30: "it is confusing players, people should be working on their
-              own personal challenges page"): winners and stats instead; the full list with progress is on each player's
-              own challenges page */}
           <ChallengeHub />
+          {/* the list of every challenge is back, at the bottom (user, 2026-11-30), below the winners and stats */}
+          <Catalogue />
           <AchievementRules />
         </>
       )}

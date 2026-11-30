@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
-import { getChallengeHighlights, getChallenges, type HighlightChallenge } from "../api";
-import { achievementsPath, instant, int } from "../format";
+import { getAchievements, getChallengeHighlights, getChallenges, getMe, getMyProfile, type HighlightChallenge } from "../api";
+import { achievementsPath, instant, int, pct } from "../format";
 import { useApi } from "../useApi";
-import { keepsColours } from "./AchievementsView";
+import { keepsColours, progressSummary } from "./AchievementsView";
 
-/* The main Challenges page, in place of the list of every challenge (user, 2026-11-30: "it is confusing players, people
+/* The main Challenges page, above the list of every challenge (that list was taken off on 2026-11-30 and put back at
+   the bottom the same day). First added in place of it (user, 2026-11-30: "it is confusing players, people
    should be working on their own personal challenges page ... in its place, add other random facts, winners, stats and
    guides"). Built from the same shared answer as the home page banner (/api/challenges/highlights); the picks are
    shuffled on every visit and again every hour. */
@@ -112,6 +113,35 @@ const HERO_PERIODS: [period: string, label: string, hint: string][] = [
   ["all", "Cumulative", "Every match in the period stacks up"],
 ];
 
+/** Your own standing, one line in the hero (user, 2026-11-30: "add Your progress in the hero"): complete, tiers, a bar, and
+ *  the challenge closest to its next tier as a link to it. Only when logged in with a linked player. */
+function YourProgress() {
+  const me = useApi(getMe, "me");
+  const loggedIn = !!me.data?.user;
+  const mine = useApi(() => (loggedIn ? getMyProfile() : Promise.resolve(null)), `my-profile|${loggedIn}`).data;
+  const id = mine?.user_id ?? null;
+  const d = useApi(() => (id ? getAchievements(id) : Promise.resolve(null)), id ?? "my-achievements:none").data;
+  if (!d) return null;
+  const p = progressSummary(d.items);
+  const mineUrl = achievementsPath(d.user_id, d.name);
+  return (
+    <div className="chero-you">
+      <Link className="chero-you-label" to={mineUrl}>Your progress</Link>
+      <span><b>{int(p.complete)}</b> / {int(p.total)} complete · <b>{int(p.tiers)}</b> tiers</span>
+      <span className="chero-you-bar" role="progressbar" aria-label={`${p.complete} of ${p.total} challenges complete`}
+        aria-valuemin={0} aria-valuemax={p.total} aria-valuenow={p.complete}>
+        <span style={{ width: `${p.total ? (p.complete / p.total) * 100 : 0}%` }} />
+      </span>
+      {p.next && (
+        <span className="chero-you-next">
+          Next up: <Link to={`${mineUrl}?section=p-${p.next.a.period}`}>{p.next.a.name}</Link>{" "}
+          <span className="muted">· {pct(p.next.fraction)} of the way to</span> <span className={`medal-chip ${p.next.medal}`}>{p.next.medal}</span>
+        </span>
+      )}
+    </div>
+  );
+}
+
 /** The headline of the Challenges page (user, 2026-11-30: "summarise the amount of challenges and category, hype it
  *  up" and "hype up Flamingo challenges more than the mega prizes"): the count, the tabs with how many each holds and
  *  the tiers to reach; the player search goes at its foot (children). */
@@ -143,6 +173,7 @@ export function ChallengesHero({ children }: { children?: React.ReactNode }) {
           <p>Every game you play pushes you up the ladder: bronze, silver, gold… then the pink crown.</p>
         )}
       </div>
+      <YourProgress />
       <ul className="chero-cats">
         {cats.map(([p, label, hint]) => (
           <li key={p} style={{ "--tab-colour": `var(--period-${p})` } as React.CSSProperties}>
