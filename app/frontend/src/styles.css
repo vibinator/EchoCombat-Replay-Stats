@@ -6036,9 +6036,10 @@ tr.cloud-drop-on td {
 }
 .chero-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
 .chero-head h2 { margin: 0; font-size: clamp(1.05rem, 1.6vw, 1.35rem); line-height: 1.25; }
-.chero-head p { margin: 0; color: var(--muted); font-size: 0.85rem; }
+.chero-head p { margin: 0; color: var(--muted); font-size: 0.95rem; }
 .chero-head p b { color: var(--text); font-variant-numeric: tabular-nums; }
-.chero-head .hc-kicker { color: var(--period-game); }
+/* near the headline's size (user, 2026-11-30: "too small", twice: was 0.7rem, then 0.9rem) */
+.chero-head .hc-kicker { color: var(--period-game); font-size: clamp(0.95rem, 1.3vw, 1.15rem); letter-spacing: 0.06em; }
 .chero-num {
   background: linear-gradient(90deg, var(--period-game), var(--period-all)); -webkit-background-clip: text; background-clip: text;
   color: transparent; font-variant-numeric: tabular-nums;
@@ -6059,13 +6060,14 @@ tr.cloud-drop-on td {
 .ch-lookup-label { flex: none; font-size: 1.05rem; }
 .ch-lookup .my-challenges { margin: 0; }
 .ch-lookup .my-challenges-button { min-width: 0; font-size: 0.95rem; padding-top: 7px; padding-bottom: 7px; }
-.ch-lookup .search.large input { padding-top: 7px; padding-bottom: 7px; }
-.ch-find { position: relative; flex: 2 1 24rem; min-width: 0; }
+/* room on the left for the magnifier: ".search.large input" set 12px all round and the text ran under it (user, 2026-11-30) */
+.ch-lookup .search.large input { padding: 6px 10px 6px 34px; font-size: 0.95rem; }
+.ch-find { position: relative; flex: 0 1 26rem; min-width: 0; } /* not the whole row wide (user, 2026-11-30: "too big") */
 .ch-find .search { margin: 0; max-width: none; }
 .ch-find-box { position: relative; flex: 1; min-width: 0; display: flex; }
 .ch-find-box input { width: 100%; padding-left: 38px; border: 2px solid color-mix(in srgb, var(--period-all) 55%, var(--line)); border-radius: 10px; }
 .ch-find-box input:focus { border-color: var(--period-all); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--period-all) 25%, transparent); }
-.ch-find-icon { position: absolute; left: 11px; top: 50%; width: 18px; height: 18px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.ch-find-icon { position: absolute; left: 11px; top: 50%; width: 16px; height: 16px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .ch-find .search button { padding: 0 18px; font-weight: 600; }
 .ch-find-results {
   position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; right: 0; padding: 8px 32px 8px 12px; border: 1px solid var(--line);

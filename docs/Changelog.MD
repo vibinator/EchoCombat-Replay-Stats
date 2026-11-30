@@ -30,11 +30,11 @@ Working record of what changed in each release, newest first.
 - **The title says what the page is for** (user, 30 Nov: make it more obvious the page is for the Mega Prizes and the
   Echo Combat Flamingo Challenges, without taking much room). It now reads "[ECHO COMBAT] Flamingo Challenges & Mega
   Prizes", on one line with a small pill. "Mega Prizes" links to their section. The hero's top line says "Echo Combat
-  Flamingo Challenges · live · N days left". A player's page shows "[ECHO COMBAT] Flamingo Challenges · <name>".
+  Flamingo Challenges · live · N days left", close to the headline's size (up to 1.15rem; user: "too small"), and the totals line is a bit bigger (0.95rem). A player's page shows "[ECHO COMBAT] Flamingo Challenges · <name>".
 - **The player search is easier to find** (user, 30 Nov: make "find a player" more obvious, for your own page or
   someone else's). It now sits at the foot of the hero, with a big search box and a magnifier icon. Matches drop down as
   you type, so you no longer need to press Search. Logged out it says "Find your challenges", with the Discord login
-  button beside it. Logged in it says "Look up a player", next to "View my challenges".
+  button on its left. The box is at most 26rem wide, and its text starts clear of the magnifier (user, 30 Nov). Logged in it says "Look up a player", with "View my challenges" on the left of the row (user, 30 Nov).
 - **Less clutter** (user, 30 Nov). "How it works" moved above Top players and is down to 3 cards: the 4 period cards
   are now the hero's tiles. Removed the "Did you know?" cards, which repeated Top players and Recent tiers, and the
   "Time left" tile, which is now in the hero.

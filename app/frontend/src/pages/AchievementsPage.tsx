@@ -55,9 +55,10 @@ function PlayerLookup() {
   const loggedIn = !!me.data?.user;
   return (
     <div className="ch-lookup">
+      {/* your own challenges first, on the left (user, 2026-11-30) */}
+      <MyChallengesButton viewing={null} />
       <strong className="ch-lookup-label">{loggedIn ? "Look up a player" : "Find your challenges"}</strong>
       <PlayerPicker placeholder={loggedIn ? "Search any player's name" : "Search your in-game name, or anyone's"} />
-      <MyChallengesButton viewing={null} />
     </div>
   );
 }
