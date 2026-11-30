@@ -189,6 +189,9 @@ def test_leaderboard_orders_and_respects_min_games(settings):
         assert get(stat="kd")["items"][0]["name"] == "A"
         assert get(min_games=2)["total"] == 0 and get(stat="nonsense") is not None
         assert client.get("/api/combat/leaderboard", params={"stat": "nonsense"}).status_code == 422
+        # 7d: the last 7 x 24 hours (home page "This week", user 2026-11-30); a calendar period name is still required otherwise
+        assert client.get("/api/combat/leaderboard", params={"period": "7d", "min_games": 1}).status_code == 200
+        assert client.get("/api/combat/leaderboard", params={"period": "8d"}).status_code == 422
 
 
 def test_match_endpoints(settings):

@@ -30,6 +30,7 @@ def overview(request: Request):
 def _overview(request: Request, v: visibility.View = visibility.ALL_SHOWN) -> dict:
     wl = not v.everything
     today, week = period_start("day"), period_start("week")
+    rolling_week = period_start("7d")  # "This week, most active": the last 7 x 24 hours (user, 2026-11-30), not from Monday
     m, mp = counted(Match.id), counted(MatchPlayer.match_id)  # duplicate recordings left out (D13)
     with request.app.state.sessionmaker() as db:
         matches, hours = db.execute(select(func.count(), func.sum(Match.duration_s)).where(m)).one()
@@ -45,7 +46,7 @@ def _overview(request: Request, v: visibility.View = visibility.ALL_SHOWN) -> di
         top_week = db.execute(
             select(Player.user_id, Player.name, func.count().label("games"), func.sum(won).label("wins"))
             .select_from(MatchPlayer).join(Match, Match.id == MatchPlayer.match_id).join(Player)
-            .where(Match.started_at >= week, m).group_by(Player.id)
+            .where(Match.started_at >= rolling_week, m).group_by(Player.id)
             .order_by(func.count().desc(), *([func.sum(won).desc()] if wl else []), Player.id).limit(WEEK_TOP)
         ).all()
         latest = match_cards(db, _latest_matches(db), with_players=True)
@@ -473,9 +474,24 @@ def _players_seen(request: Request, range: str, anchor: str) -> dict:
             .join(Match, Match.id == MatchPlayer.match_id)
             .where(Match.started_at >= start.isoformat(), Match.started_at <= end.isoformat())
         )
-        matches = db.scalar(select(func.count()).select_from(Match)
-                            .where(Match.started_at >= start.isoformat(), Match.started_at <= end.isoformat(),
-                                   counted(Match.id)))
+        in_range = (Match.started_at >= start.isoformat(), Match.started_at <= end.isoformat())
+        matches = db.scalar(select(func.count()).select_from(Match).where(*in_range, counted(Match.id)))
+        # more detail for the panel (user, 2026-11-30: "too thin and lacks detail"): matches per bucket and per map, the
+        # same span before for a change, players new in the range and players with 3+ matches in it
+        match_rows = dict(db.execute(select(key.label("bucket"), func.count()).select_from(Match)
+                                     .where(*in_range, counted(Match.id)).group_by("bucket")).all())
+        maps = dict(db.execute(select(Match.map, func.count()).where(*in_range, counted(Match.id)).group_by(Match.map)).all())
+        previous = db.scalar(
+            select(func.count(func.distinct(MatchPlayer.player_id))).select_from(MatchPlayer)
+            .join(Match, Match.id == MatchPlayer.match_id)
+            .where(Match.started_at >= (start - span).isoformat(), Match.started_at < start.isoformat())
+        )
+        main = Player.user_id.not_in(select(PlayerAlias.alias_user_id))  # merged ids left out, as in _newcomers
+        new = db.scalar(select(func.count()).select_from(Player)
+                        .where(main, Player.first_seen_at >= start.isoformat(), Player.first_seen_at <= end.isoformat()))
+        regulars = db.scalar(select(func.count()).select_from(
+            select(MatchPlayer.player_id).join(Match, Match.id == MatchPlayer.match_id).where(*in_range)
+            .group_by(MatchPlayer.player_id).having(func.count(func.distinct(MatchPlayer.match_id)) >= 3).subquery()))
     # every bucket in the range, zeros included
     step = timedelta(hours=1) if unit == "hour" else timedelta(days=1)
     cursor = start.replace(minute=0, second=0, microsecond=0)
@@ -484,10 +500,12 @@ def _players_seen(request: Request, range: str, anchor: str) -> dict:
     items = []
     while cursor <= end:
         label = cursor.strftime("%Y-%m-%dT%H") if unit == "hour" else cursor.strftime("%Y-%m-%d")
-        items.append({"bucket": label, "players": rows.get(label, 0)})
+        items.append({"bucket": label, "players": rows.get(label, 0), "matches": match_rows.get(label, 0)})
         cursor += step
     return {"range": range, "unit": unit, "anchor": anchor, "start": start.isoformat(timespec="minutes"),
-            "end": end.isoformat(timespec="minutes"), "unique_players": unique, "matches": matches, "items": items}
+            "end": end.isoformat(timespec="minutes"), "unique_players": unique, "matches": matches, "items": items,
+            "previous_unique": previous or 0, "new_players": new or 0, "regulars": regulars or 0,
+            "maps": {m: n for m, n in sorted(maps.items(), key=lambda kv: -kv[1])}}
 
 
 def warm(app) -> None:

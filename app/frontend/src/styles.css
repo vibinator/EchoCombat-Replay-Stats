@@ -5932,3 +5932,185 @@ tr.cloud-drop-on td {
 .my-challenges { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 4px 0 16px; }
 .my-challenges-button { flex: 0 1 auto; min-width: 280px; font-size: 1.1rem; }
 @media (max-width: 720px) { .my-challenges-button { flex: 1 1 100%; min-width: 0; } }
+
+/* ---- Home: Challenges banner (user, 2026-11-30): the top 3 and a fact that changes every few seconds, in the look of the
+   Challenges page (tinted border, a wash of the period colours, the gradient button) ---- */
+.hc-banner {
+  --hc-a: var(--period-game);
+  --hc-b: var(--period-all);
+  display: grid; grid-template-columns: minmax(220px, 0.9fr) minmax(0, 1.4fr) minmax(0, 1.2fr); gap: 14px 20px; align-items: center;
+  margin: 0 0 14px; padding: 14px 18px; border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--hc-b) 35%, var(--line));
+  background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--hc-a) 16%, transparent), transparent 55%),
+    radial-gradient(120% 140% at 100% 100%, color-mix(in srgb, var(--hc-b) 16%, transparent), transparent 55%),
+    var(--panel);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--hc-a) 22%, transparent), 0 6px 24px rgba(0, 0, 0, 0.25);
+}
+.hc-banner.teaser { grid-template-columns: 1fr; }
+.hc-intro { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.hc-intro h2 { margin: 0; font-size: 1.2rem; line-height: 1.2; }
+.hc-intro p { margin: 0; }
+.hc-kicker { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.14em; color: var(--hc-a); }
+.hc-intro .ach-all-big { margin-top: 4px; }
+.hc-wait { grid-column: 2 / -1; margin: 0; }
+.hc-podium { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; min-width: 0; }
+.hc-place {
+  --tier: var(--tier-bronze);
+  display: flex; align-items: center; gap: 10px; min-width: 0; padding: 6px 10px; border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--tier) 45%, var(--line));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tier) 14%, var(--panel)), var(--panel) 70%);
+}
+.hc-place.gold { --tier: var(--tier-gold); box-shadow: 0 0 14px color-mix(in srgb, var(--tier-gold) 22%, transparent); }
+.hc-place.silver { --tier: var(--tier-silver); }
+.hc-rank { flex: none; width: 2.2em; font-weight: 800; color: var(--tier); font-variant-numeric: tabular-nums; }
+.hc-who { flex: 1; min-width: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 4px 10px; flex-wrap: wrap; }
+.hc-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.hc-score { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hc-score .muted { font-weight: 400; font-size: 0.8rem; }
+.hc-crown { width: 18px; height: 18px; object-fit: contain; }
+.hc-facts {
+  display: flex; flex-direction: column; justify-content: space-between; gap: 8px; min-width: 0; min-height: 112px; align-self: stretch;
+  padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 55%, transparent);
+}
+.hc-fact { display: flex; flex-direction: column; gap: 4px; animation: hc-in 0.35s ease-out; }
+.hc-fact p { margin: 0; font-size: 1rem; line-height: 1.4; }
+.hc-fact .hc-kicker { color: var(--hc-b); }
+.hc-hl { color: var(--text); }
+.hc-fact-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hc-dots { display: flex; gap: 4px; flex-wrap: wrap; }
+.hc-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--line); transition: background 0.2s, transform 0.2s; }
+.hc-dots i.on { background: var(--hc-b); transform: scale(1.3); }
+button.hc-next {
+  padding: 3px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--muted);
+  font-size: 0.8rem; font-weight: 600;
+}
+button.hc-next:hover { color: var(--text); border-color: var(--hc-b); }
+@keyframes hc-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .hc-fact { animation: none; } }
+@media (max-width: 1100px) {
+  .hc-banner { grid-template-columns: 1fr 1fr; }
+  .hc-intro { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+  .hc-intro .ach-all-big { margin: 0 0 0 auto; }
+  .hc-wait { grid-column: 1 / -1; }
+}
+@media (max-width: 700px) {
+  .hc-banner { grid-template-columns: 1fr; padding: 12px; }
+  .hc-intro .ach-all-big { margin: 0; }
+}
+
+/* ---- Home: Players seen (user, 2026-11-30: "too thin and lacks detail"): tiles, a taller chart, the maps played ---- */
+.seen-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-top: 8px; }
+.seen-stat {
+  display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 8px 10px; border-radius: 10px;
+  border: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 45%, var(--panel));
+}
+.seen-stat strong { font-size: 1.35rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.seen-stat .muted { font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seen-stat.main {
+  border-color: color-mix(in srgb, var(--blue) 40%, var(--line));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--blue) 14%, var(--panel)), var(--panel) 75%);
+}
+.seen-stat.main strong { font-size: 1.6rem; }
+.seen-change { font-size: 0.75rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seen-change.up { color: var(--ok); }
+.seen-change.down { color: var(--bad); }
+.seen-change .muted { font-weight: 400; }
+.players-seen .seen-chart { min-height: 120px; margin-top: 10px; }
+.seen-maps { margin-top: 10px; }
+.seen-map-bar { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: var(--line); }
+.seen-map-bar > span { height: 100%; }
+.seen-map-bar > span + span { box-shadow: inset 2px 0 0 var(--panel); }
+.seen-map-keys { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0; padding: 0; list-style: none; font-size: 0.8rem; }
+.seen-map-keys li { display: inline-flex; align-items: center; gap: 6px; }
+.seen-map-keys i { width: 9px; height: 9px; border-radius: 3px; }
+
+/* ---- Home: the top strip of cards, compact (user, 2026-11-30): label over one line of number + note, a thin trend line ---- */
+.home .home-strip { gap: 6px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 4px; }
+.home .home-strip .card {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 0 8px; padding: 6px 10px;
+}
+.home .home-strip .card > .label { grid-column: 1 / -1; font-size: 0.68rem; }
+.home .home-strip .card > strong { font-size: 1.1rem; line-height: 1.3; white-space: nowrap; }
+.home .home-strip .card > .muted,
+.home .home-strip .card > a { font-size: 0.78rem; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home .home-strip .card > .sparkline { grid-column: 1 / -1; height: 14px; margin-top: 2px; }
+
+/* ---- Site-wide: the Challenges page look on every page (user, 2026-11-30: "follow the similar design scheme on the
+   challenges and bring it across to all of the pages, menus, tabs, tables"). Rounder corners, 1px borders tinted with the
+   site blue, a glow on what is picked, pill tabs, and the cyan-to-violet line of the period colours. Put last, so it
+   changes the shared pieces without touching each page's own rules. ---- */
+:root {
+  --accent-line: color-mix(in srgb, var(--blue) 16%, var(--line));
+  --accent-glow: color-mix(in srgb, var(--blue) 32%, transparent);
+  --accent-wash: color-mix(in srgb, var(--blue) 12%, var(--panel));
+}
+/* top bar: the gradient line under it, the menu as pills */
+.topbar { border-bottom-color: transparent; box-shadow: inset 0 -1px 0 var(--line); }
+.topbar::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; pointer-events: none;
+  background: linear-gradient(90deg, var(--period-game), var(--period-all) 55%, var(--period-day)); opacity: 0.75;
+}
+nav { gap: 4px; }
+nav a { padding: 4px 9px; border-radius: 999px; border: 1px solid transparent; transition: color 0.15s, background 0.15s, border-color 0.15s; }
+nav a:hover { background: var(--surface-2); }
+nav a.active {
+  color: var(--text); border-color: color-mix(in srgb, var(--blue) 45%, var(--line)); background: var(--accent-wash);
+  box-shadow: 0 0 12px var(--accent-glow);
+}
+@media (min-width: 761px) and (max-width: 1500px) { nav { gap: 2px; } }
+@media (max-width: 760px) { nav a { padding: 8px 12px; } }
+
+/* panels, cards, tables: rounder, with a faint blue edge */
+.panel, .table-wrap { border-radius: 14px; border: 1px solid var(--accent-line); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--blue) 10%, transparent); }
+.card { border-radius: 12px; border: 1px solid var(--accent-line); }
+.card.live-card { border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); background: linear-gradient(135deg, color-mix(in srgb, var(--ok) 12%, var(--panel)), var(--panel) 70%); }
+.badge-card, .mega-card, .top-players li, .recent-unlocks li { border-radius: 12px; }
+.cards-head { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--blue); }
+.note, .announcement {
+  border-radius: 10px; border: 1px solid var(--accent-line); border-left: 3px solid var(--blue);
+  background: linear-gradient(135deg, var(--accent-wash), var(--panel) 70%);
+}
+
+/* tables: small spaced headings over a blue rule, a tinted row under the pointer */
+.table-wrap thead th { letter-spacing: 0.08em; border-bottom: 1px solid color-mix(in srgb, var(--blue) 30%, var(--line)); }
+.table-wrap tbody tr { transition: background 0.12s; }
+.table-wrap tbody tr:hover { background: color-mix(in srgb, var(--blue) 7%, var(--surface-2)); }
+
+/* tabs: pills like the Challenges filter chips, the picked one tinted with a glow */
+.tab {
+  min-height: 30px; padding: 4px 13px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel);
+  color: var(--muted); transition: color 0.15s, border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+.tab:hover { color: var(--text); border-color: var(--muted); }
+.tab.active {
+  color: var(--text); border-color: var(--blue); background: var(--accent-wash);
+  box-shadow: 0 0 0 1px var(--blue) inset, 0 0 12px var(--accent-glow);
+}
+.map-heat-view .tab { min-height: 0; }
+/* page sections (player page and others): the big Challenges period tabs, a colour edge on the left */
+.section-tabs { gap: 8px; padding: 4px 2px 10px; box-shadow: none; }
+.section-tabs .tab {
+  position: relative; overflow: hidden; min-height: 48px; justify-content: center; padding: 6px 16px 6px 18px; border-radius: 12px;
+  border: 1px solid var(--accent-line); background: var(--panel);
+}
+.section-tabs .tab::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: color-mix(in srgb, var(--blue) 45%, transparent); }
+.section-tabs .tab:hover { border-color: var(--blue); background: var(--panel); }
+.section-tabs .tab.active {
+  border-color: var(--blue); background: var(--accent-wash);
+  box-shadow: 0 0 0 1px var(--blue), 0 0 14px var(--accent-glow);
+}
+.section-tabs .tab.active::before { background: var(--blue); }
+@media (max-width: 640px) { .section-tabs .tab { min-height: 40px; } }
+
+/* buttons and fields: rounder, a blue focus ring */
+button { border-radius: 10px; } /* element-only: every button with its own class keeps its own shape */
+a.button { border-radius: 10px; }
+input, select, textarea { border-radius: 10px; transition: border-color 0.15s, box-shadow 0.15s; }
+input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 25%, transparent);
+}
+.suggestions { border-radius: 12px; border-color: var(--accent-line); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35); }
+:root[data-theme="light"] .suggestions { box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12); }
+:root[data-theme="light"] .hc-banner { box-shadow: inset 0 1px 0 color-mix(in srgb, var(--hc-a) 22%, transparent), 0 6px 24px rgba(0, 0, 0, 0.06); }
+@media (prefers-reduced-motion: reduce) { nav a, .tab, .table-wrap tbody tr { transition: none; } }

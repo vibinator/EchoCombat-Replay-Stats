@@ -5,6 +5,7 @@ import { BarChart, StackedBarChart } from "../components/charts";
 import { Sparkline } from "../components/bars";
 import { MapHeatCards } from "../components/MapHeatCards";
 import { MatchCards } from "../components/MatchCards";
+import { HomeChallenges } from "../components/HomeChallenges";
 import { EmptyState, FitText, InfoTip, Skeleton } from "../components/ui";
 import { GearLabel, LocalTime, Status } from "../components/common";
 import { MAPS, dateTime, duration, instant, int, modeLabel, num, pct, periodLabel, playerPath, scoreText, title } from "../format";
@@ -69,11 +70,12 @@ type WeekRow = { user_id: string; name: string; value: number; unit: string; not
 
 /** "This week" (user, 2026-11-16: one panel instead of "Most active" and "Combat this week" side by side). The tabs
  * keep their sources apart: most active = matches in the replays; kills and MVPs = the Combat stats (the game's own
- * counters in the recorder's match reports), said under those two tabs. All three count from Monday. */
+ * counters in the recorder's match reports), said under those two tabs. All three count the last 7 x 24 hours (rolling,
+ * user 2026-11-30; was from Monday). */
 function ThisWeek({ top }: { top: { user_id: string; name: string; games: number; wins?: number }[] }) {
   const [tab, setTab] = useState<WeekTab>("active");
-  const kills = useApi(() => getCombatBoard({ stat: "kills", period: "week", min_games: 1, offset: 0, limit: WEEK_ROWS }), "home-combat-kills");
-  const mvp = useApi(() => getCombatBoard({ stat: "mvp", period: "week", min_games: 1, offset: 0, limit: WEEK_ROWS }), "home-combat-mvp");
+  const kills = useApi(() => getCombatBoard({ stat: "kills", period: "7d", min_games: 1, offset: 0, limit: WEEK_ROWS }), "home-combat-kills-7d");
+  const mvp = useApi(() => getCombatBoard({ stat: "mvp", period: "7d", min_games: 1, offset: 0, limit: WEEK_ROWS }), "home-combat-mvp-7d");
   const combat = tab === "kills" ? kills : tab === "mvp" ? mvp : null;
   const tabs = kills.error ? WEEK_TABS.slice(0, 1) : WEEK_TABS; // the Combat stats are an extra: no error box on the home page
   const rows: WeekRow[] | null = combat
@@ -91,7 +93,7 @@ function ThisWeek({ top }: { top: { user_id: string; name: string; games: number
   return (
     <section className="panel this-week">
       <div className="section-head">
-        <h2>This week</h2>
+        <h2>This week <span className="muted heading-note" title="A rolling window: the last 7 x 24 hours up to now">last 7 days</span></h2>
         <span>
           {combat ? <Link to="/leaderboard?board=combat&period=week">Combat leaderboard</Link> : <Link to="/leaderboard">Leaderboard</Link>}
         </span>
@@ -105,7 +107,7 @@ function ThisWeek({ top }: { top: { user_id: string; name: string; games: number
       </div>
       {combat && <p className="muted this-week-note">From the game's own match reports (Combat stats), not the replays.</p>}
       {!rows && <Skeleton lines={3} />}
-      {rows && rows.length === 0 && <p className="muted">{combat ? "No combat matches recorded this week yet." : "No matches recorded this week yet."}</p>}
+      {rows && rows.length === 0 && <p className="muted">{combat ? "No combat matches recorded in the last 7 days." : "No matches recorded in the last 7 days."}</p>}
       {rows && rows.length > 0 && (
         // the list fills the height the panel is given (wide screens: beside the video and the chart, where five rows
         // left most of it empty, user 2026-11-16); rows that do not fit whole are not shown
@@ -166,7 +168,7 @@ const RANGES: [PlayersSeen["range"], string][] = [
   ["30d", "1 month"],
 ];
 
-const SEEN_CHART_PX: [number, number] = [76, 220]; // as short as this where it has a row to itself, taller only to fill a panel
+const SEEN_CHART_PX: [number, number] = [120, 240]; // as short as this where it has a row to itself, taller only to fill a panel
 
 /** The height the layout has given a box, for a chart that fills it. */
 function useBoxHeight(start: number): [(el: HTMLDivElement | null) => void, number] {
@@ -182,9 +184,11 @@ function useBoxHeight(start: number): [(el: HTMLDivElement | null) => void, numb
   return [setEl, height];
 }
 
-/** One line (title, total, period) and a short chart (user, 2026-11-16, twice: "simplify this, make it smaller"). The
- * "From the latest match" tick box is gone: when nobody played in the period counted back from now (the archive can
- * stop before now), it is counted back from the newest match by itself, and the line says so. */
+/** Players seen (user, 2026-11-30: "too thin and lacks detail"): the total with its change on the same span before, new
+ * players, regulars (3+ matches) and the busiest hour or day as tiles, a taller chart, and which maps were played.
+ * When nobody played in the period counted back from now (the archive can stop before now), it is counted back from
+ * the newest match by itself, and the line says so. Answers cached before 2026.11.30 have no extra numbers: the tiles
+ * they need are left out. */
 function PlayersSeenChart() {
   const [range, setRange] = useState<PlayersSeen["range"]>("7d"); // 7 days: a quiet day no longer opens on an empty chart (Review GUI-2, user 2026-11-07)
   const [fromLatest, setFromLatest] = useState(false);
@@ -196,6 +200,11 @@ function PlayersSeenChart() {
   }, [d, range]);
   const [chartBox, boxHeight] = useBoxHeight(SEEN_CHART_PX[0]);
   const empty = !!d && d.unique_players === 0;
+  const span = RANGES.find(([value]) => value === d?.range)?.[1] ?? "";
+  const bucketName = (b: string) => (d?.unit === "hour" ? `${b.slice(11, 13)}:00` : WEEKDAY.format(new Date(`${b}T12:00:00Z`)) + " " + b.slice(8, 10));
+  const peak = d && !empty ? d.items.reduce((a, b) => (b.players > a.players ? b : a), d.items[0]) : null;
+  const change = d && d.previous_unique ? d.unique_players / d.previous_unique - 1 : null;
+  const mapTotal = d?.maps ? Object.values(d.maps).reduce((a, b) => a + b, 0) : 0;
   return (
     <section className="panel players-seen">
       <div className="section-head">
@@ -203,8 +212,7 @@ function PlayersSeenChart() {
           <h2>Players seen in Combat</h2>
           {d && !empty && (
             <span className="muted" title={`${dateTime(d.start)} – ${dateTime(d.end)}`}>
-              <strong className="big-number">{d.unique_players.toLocaleString()}</strong> players in {d.matches.toLocaleString()} matches
-              {d.anchor === "latest" && ` · up to the latest match, ${dateTime(d.end).slice(0, 10)}`}
+              last {span}{d.anchor === "latest" && ` up to the latest match, ${dateTime(d.end).slice(0, 10)}`}
             </span>
           )}
         </div>
@@ -220,26 +228,83 @@ function PlayersSeenChart() {
           ))}
         </div>
       </div>
-      {(!d || (empty && d.anchor === "now")) && <Skeleton lines={2} />}
+      {(!d || (empty && d.anchor === "now")) && <Skeleton lines={3} />}
       {d && empty && d.anchor === "latest" && <p className="muted">No matches recorded yet.</p>}
       {d && !empty && (
-        <div className="seen-chart" ref={chartBox}>
-          <BarChart
-            title={`Players per ${d.unit}`}
-            caption={false}
-            height={Math.max(SEEN_CHART_PX[0], Math.min(SEEN_CHART_PX[1], boxHeight))}
-            unit=" players"
-            data={d.items.map((i) => ({
-              label: d.unit === "hour" ? i.bucket.slice(11, 13) + "h" : i.bucket.slice(5),
-              tooltip: `${d.unit === "hour" ? `${i.bucket.slice(0, 10)} ${i.bucket.slice(11)}:00` : i.bucket} (UK time)`,
-              value: i.players,
-            }))}
-          />
-        </div>
+        <>
+          <div className="seen-stats">
+            <div className="seen-stat main">
+              <span className="label">Players</span>
+              <strong>{int(d.unique_players)}</strong>
+              {change != null ? (
+                <span className={`seen-change ${change >= 0 ? "up" : "down"}`} title={`${int(d.previous_unique)} players in the ${span} before`}>
+                  {change >= 0 ? "▲" : "▼"} {pct(Math.abs(change))} <span className="muted">vs the {span} before</span>
+                </span>
+              ) : (
+                <span className="muted">in {int(d.matches)} matches</span>
+              )}
+            </div>
+            {d.new_players != null && (
+              <div className="seen-stat" title="Players whose first recorded match is in this period">
+                <span className="label">New</span>
+                <strong>{int(d.new_players)}</strong>
+                <span className="muted">{pct(d.new_players / d.unique_players)} of players</span>
+              </div>
+            )}
+            {d.regulars != null && (
+              <div className="seen-stat" title="Players with 3 or more matches in this period">
+                <span className="label">Regulars</span>
+                <strong>{int(d.regulars)}</strong>
+                <span className="muted">3+ matches</span>
+              </div>
+            )}
+            <div className="seen-stat">
+              <span className="label">Matches</span>
+              <strong>{int(d.matches)}</strong>
+              <span className="muted">{num(d.matches / Math.max(1, d.items.length), 1)} per {d.unit}</span>
+            </div>
+            {peak && (
+              <div className="seen-stat" title={`The ${d.unit} with the most players (UK time)`}>
+                <span className="label">Busiest {d.unit}</span>
+                <strong>{int(peak.players)}</strong>
+                <span className="muted">{bucketName(peak.bucket)}</span>
+              </div>
+            )}
+          </div>
+          <div className="seen-chart" ref={chartBox}>
+            <BarChart
+              title={`Players per ${d.unit}`}
+              caption={false}
+              height={Math.max(SEEN_CHART_PX[0], Math.min(SEEN_CHART_PX[1], boxHeight))}
+              unit=" players"
+              data={d.items.map((i) => ({
+                label: d.unit === "hour" ? i.bucket.slice(11, 13) + "h" : i.bucket.slice(5),
+                tooltip: `${d.unit === "hour" ? `${i.bucket.slice(0, 10)} ${i.bucket.slice(11)}:00` : i.bucket} (UK time)${i.matches != null ? ` · ${int(i.matches)} matches` : ""}`,
+                value: i.players,
+              }))}
+            />
+          </div>
+          {d.maps && mapTotal > 0 && (
+            <div className="seen-maps" aria-label="Matches by map">
+              <div className="seen-map-bar" aria-hidden="true">
+                {Object.entries(d.maps).map(([m, n]) => (
+                  <span key={m} style={{ width: `${(n / mapTotal) * 100}%`, background: `var(--map-${m}, var(--muted))` }} />
+                ))}
+              </div>
+              <ul className="seen-map-keys">
+                {Object.entries(d.maps).map(([m, n]) => (
+                  <li key={m}><i style={{ background: `var(--map-${m}, var(--muted))` }} />{title(m)} <span className="muted">{pct(n / mapTotal)}</span></li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </>
       )}
     </section>
   );
 }
+
+const WEEKDAY = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "UTC" });
 
 function ActivityChart() {
   const [bucket, setBucket] = useState<"day" | "week" | "month" | "year">("day");
@@ -409,6 +474,8 @@ export function HomePage() {
           <a href="https://echovrce.com" target="_blank" rel="noopener noreferrer">echovrce.com</a>.
         </p>
       </div>
+
+      <HomeChallenges />
 
       {!o && !overview.error && <Skeleton cards={6} lines={0} />}
       <Status loading={false} error={overview.error} />

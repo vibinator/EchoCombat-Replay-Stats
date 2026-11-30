@@ -18,6 +18,29 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.11.30.1 — 00:08
+
+- **Challenges banner on the home page** (user, 30 Nov: "add a banner for the Challenges, and include the current top
+  winners and other interesting facts (that are randomised)"). Under the site description: the top 3 of "Top players"
+  (most challenges fully complete, tiers reached) and one fact at a time, shuffled on every visit and turning every 7
+  seconds (held while pointed at, "Next fact" button): players taking part, tiers and crowns reached, the most completed
+  challenge, a challenge only one player has finished, one nobody has, the latest tier reached, the leader's margin, a
+  top player's strongest category, Mega Prize challenges, days left in the period. Before the launch it is a "Coming soon"
+  teaser. One new shared answer, `/api/challenges/highlights` (Cloudflare may keep it; counted once per ranking).
+- **Players seen in Combat has more detail** (user, 30 Nov: "too thin and lacks detail"). Tiles for players (with the
+  change on the same span before), new players, regulars (3+ matches), matches (and per hour / day) and the busiest hour
+  or day; a taller chart whose tooltip also gives the matches; a bar of the maps played. The players-seen answer has the
+  new numbers (`previous_unique`, `new_players`, `regulars`, `maps`, `matches` per bucket).
+- **The top strip of home cards is compact** (user, 30 Nov): label over one line of number and note, a thin trend line.
+- **"This week" on the home page is a rolling 7 days** (user, 30 Nov): most active, most kills and most MVPs count the
+  last 7 x 24 hours instead of from Monday. New period `7d` for the Combat leaderboard answer (the home page only); the
+  Leaderboard page, the Combat leaderboard page and the player pages keep their calendar "This week".
+- **The Challenges look across the site** (user, 30 Nov: "follow the similar design scheme on the challenges and bring it
+  across to all of the pages, menus, tabs, tables"): the menu as pills with the picked page tinted and glowing, a
+  cyan-to-violet line under the top bar, pill tabs, the big section tabs styled like the challenge period tabs, rounder
+  panels / cards / tables with a faint blue edge, table headings over a blue rule and a tinted row under the pointer,
+  rounder buttons and fields with a blue focus ring. One block at the end of styles.css.
+
 ## 2026.11.29.11 — 18:15
 
 - **Three payload challenges say "you push", not "your team pushes"** (user, 29 Nov). Payload Pedal to the Metal, Payload

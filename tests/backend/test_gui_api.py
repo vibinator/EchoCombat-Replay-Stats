@@ -109,6 +109,10 @@ def test_activity_and_players_seen(client):
     seen = client.get("/api/overview/players-seen", params={"range": "24h", "anchor": "latest"}).json()
     assert seen["unique_players"] == 2 and seen["matches"] == 3 and len(seen["items"]) in (24, 25)
     assert max(i["players"] for i in seen["items"]) == 2
+    # the extra detail (user, 2026-11-30): matches per bucket and per map, new players, 3+ match regulars, the span before
+    assert sum(i["matches"] for i in seen["items"]) == 3 and sum(seen["maps"].values()) == 3
+    assert seen["new_players"] <= seen["unique_players"] and 0 <= seen["regulars"] <= seen["unique_players"]
+    assert seen["previous_unique"] >= 0
     week = client.get("/api/overview/players-seen", params={"range": "7d", "anchor": "latest"}).json()
     assert len(week["items"]) in (7, 8)
     assert client.get("/api/overview/players-seen", params={"range": "1y"}).status_code == 422

@@ -59,7 +59,10 @@ TEXT_MAX = 64  # name searches
 
 
 def period_start(period: str, today: date | None = None) -> str | None:
-    """Calendar period start in recorder-local time (D17), as an ISO prefix comparable to started_at."""
+    """Calendar period start in recorder-local time (D17), as an ISO prefix comparable to started_at. "7d" is not a
+    calendar period: the last 7 x 24 hours to the second (the home page "This week", user 2026-11-30: rolling 7 days)."""
+    if period == "7d":
+        return (datetime.now() - timedelta(days=7)).isoformat(timespec="seconds")
     today = today or datetime.now().date()
     if period == "day":
         start = today

@@ -931,7 +931,14 @@ export interface PlayersSeen {
   end: string;
   unique_players: number;
   matches: number;
-  items: { bucket: string; players: number }[];
+  /** matches: from 2026.11.30 (an answer cached before has none) */
+  items: { bucket: string; players: number; matches?: number }[];
+  /** from 2026.11.30: distinct players in the same span just before, players new in the range, players with 3+
+   * matches in it, and matches per map (most first) */
+  previous_unique?: number;
+  new_players?: number;
+  regulars?: number;
+  maps?: Record<string, number>;
 }
 
 export interface SearchResult {
@@ -1376,6 +1383,35 @@ export interface Achiever {
 }
 export const getAchievers = (limit = 10) => request<Achiever[]>(`/api/leaderboard/achievers?limit=${limit}`);
 
+/** A challenge named in a home page fact: `players` = how many completed it (only_one: who). */
+export interface HighlightChallenge {
+  id: number;
+  name: string;
+  period: AchievementRule["period"];
+  icon: string | null;
+  players: number;
+  user_id?: string;
+  player?: string;
+}
+/** The home page Challenges banner: the top 3 and a pool of facts the page picks from at random. */
+export interface ChallengeHighlights {
+  calculating: boolean; // the ranking is still being built after a restart
+  top: Achiever[];
+  recent: RecentUnlock[];
+  facts: {
+    players?: number; // players with any progress
+    challenges?: number;
+    tiers?: number; // every tier reached, by everyone
+    crowns?: number; // challenges fully complete, by everyone
+    prizes?: number; // challenges with a Mega Prize
+    most_completed?: HighlightChallenge[];
+    only_one?: HighlightChallenge[];
+    unclaimed_count?: number;
+    unclaimed?: HighlightChallenge[];
+  };
+}
+export const getChallengeHighlights = () => request<ChallengeHighlights>("/api/challenges/highlights");
+
 export type HeatmapLayerMode = "team" | "weapons" | "ordnance" | "tacmod" | "loadout" | "speed" | "pose";
 
 export const getMatchHeatmapBy = (id: number, mode: HeatmapLayerMode | "player", cell: number, player?: string) =>
@@ -1745,7 +1781,8 @@ export interface CombatMatchDetail {
 export const getCombatPlayer = (userId: string, period: Period = "all", map?: string) =>
   request<CombatPlayerStats>(`/api/combat/players/${encodeURIComponent(userId)}${query({ period, map })}`);
 
-export const getCombatBoard = (q: { stat: string; period: Period; map?: string; min_games: number; offset: number; limit: number }) =>
+/** period "7d": the last 7 x 24 hours (the home page "This week"), not a calendar period */
+export const getCombatBoard = (q: { stat: string; period: Period | "7d"; map?: string; min_games: number; offset: number; limit: number }) =>
   request<CombatBoard>(`/api/combat/leaderboard${query({ ...q })}`);
 
 export const getCombatStats = () => request<CombatStatOption[]>("/api/combat/stats");

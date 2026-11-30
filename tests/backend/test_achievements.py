@@ -577,6 +577,14 @@ def test_achiever_facts_and_endpoint(tmp_path):
         top = client.get("/api/leaderboard/achievers").json()  # no minimum of games (user, 2026-11-27)
         assert {r["name"] for r in top} == {"Player", "Other", "Mate", "Rival"}
         assert all(r["total"] == len(COUNTED_RULES) and 0 <= r["completed"] <= len(RULES) and "medals" in r for r in top)  # + George League (user, 2026-11-27)
+        # the home page banner (user, 2026-11-30): the top 3 of the same ranking and the facts the page picks from
+        h = client.get("/api/challenges/highlights").json()
+        assert h["calculating"] is False and [r["user_id"] for r in h["top"]] == [r["user_id"] for r in top[:3]]
+        f = h["facts"]
+        assert f["players"] >= 1 and f["challenges"] == len(COUNTED_RULES)
+        assert f["unclaimed_count"] + len({c["id"] for c in f["most_completed"]}) <= len(COUNTED_RULES)
+        assert all(c["players"] == 1 and c["player"] for c in f["only_one"]) and all(c["players"] == 0 for c in f["unclaimed"])
+        assert isinstance(h["recent"], list) and len(h["recent"]) <= 5
 
 
 def test_day_challenges_count_any_24_hours():

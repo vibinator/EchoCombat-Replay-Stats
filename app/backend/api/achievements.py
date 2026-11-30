@@ -669,8 +669,70 @@ def recent_unlocks(request: Request, limit: int = Query(20, ge=1, le=100)):
     """Latest 100 % completions by players active in the last 30 days of the archive."""
     require_launched(request)
     with request.app.state.sessionmaker() as db:
-        window = counted_window(db)
-        combat = combat_achievements.recent(request.app.state.sessionmaker, window)
-        replay = (_ready_or_start(request) or {"recent": []})["recent"]
-        merged = sorted(replay[:limit] + combat[:limit], key=lambda e: e["at"], reverse=True)
-        return json_reply(request, icons.apply(db, merged[:limit]))
+        return json_reply(request, icons.apply(db, _latest_unlocks(request, db, limit)))
+
+
+def _latest_unlocks(request: Request, db, limit: int) -> list[dict]:
+    combat = combat_achievements.recent(request.app.state.sessionmaker, counted_window(db))
+    replay = (_ready_or_start(request) or {"recent": []})["recent"]
+    return sorted(replay[:limit] + combat[:limit], key=lambda e: e["at"], reverse=True)[:limit]
+
+
+HIGHLIGHT_NAMES = 12  # challenge names sent per fact list (the home page picks some at random)
+_highlights_memo: dict[int, tuple[dict, dict]] = {}  # id(sessions) -> (the counted ranking, the facts from it)
+
+
+@router.get("/api/challenges/highlights")
+def challenge_highlights(request: Request):
+    """The home page Challenges banner (user, 2026-11-30: "the current top winners and other interesting facts (that are
+    randomised)"): the top 3 of "Top players" and a pool of facts about everyone's progress, the same for every visitor
+    (Cloudflare may keep it). The page picks and rotates the facts itself, so the answer stays cacheable."""
+    require_launched(request)
+    if _ready_or_start(request) is None:  # the first ranking after a restart is still being built: nothing to show yet
+        return json_reply(request, {"calculating": True, "top": [], "facts": {}, "recent": []})
+    from .leaderboard import achievers  # leaderboard imports this module
+    top = achievers(request, limit=3, min_games=1)
+    data = _counted(request)
+    sessions = request.app.state.sessionmaker
+    memo = _highlights_memo.get(id(sessions))
+    if memo is None or memo[0] is not data:
+        with sessions() as db:
+            memo = _highlights_memo[id(sessions)] = (data, _facts(db, data))
+    with sessions() as db:
+        recent = icons.apply(db, _latest_unlocks(request, db, 5))
+    return json_reply(request, {"calculating": False, "top": top, "facts": memo[1], "recent": recent})
+
+
+def _facts(db, data: dict) -> dict:
+    """Numbers about every player's progress, counted once per ranking (it changes every few minutes): who takes part,
+    tiers and crowns reached, the most and least completed challenges, the ones nobody has finished yet."""
+    rules = profile_achievements.COUNTED_RULES
+    progress = data["progress"]
+    players = [pid for pid, _, _ in data["rows"] if any(p > 0 for p in progress.get(pid, ()))]
+    done = [0] * len(rules)  # players who completed each challenge
+    only: dict[int, int] = {}  # challenge index -> its one finisher
+    tiers = crowns = 0
+    for pid in players:
+        for i, (rule, p) in enumerate(zip(rules, progress[pid])):
+            if p >= 1:
+                done[i] += 1
+                only[i] = pid
+            tiers += int(p * len(rule.levels) + 1e-6) if rule.levels else p >= 1
+        crowns += sum(1 for p in progress[pid] if p >= 1)
+    names = {pid: (name, user_id) for pid, name, user_id in db.execute(
+        select(Player.id, Player.name, Player.user_id).where(Player.id.in_([only[i] for i, n in enumerate(done) if n == 1])))}
+
+    def card(i: int) -> dict:
+        r = rules[i]
+        return {"id": r.id, "name": r.name, "period": r.period, "icon": icon_file(r), "players": done[i]}
+
+    finished = sorted((i for i, n in enumerate(done) if n), key=lambda i: -done[i])
+    solo = [card(i) | {"user_id": names[only[i]][1], "player": names[only[i]][0]} for i in finished if done[i] == 1 and only[i] in names]
+    return {
+        "players": len(players), "challenges": len(rules), "tiers": tiers, "crowns": crowns,
+        "prizes": sum(1 for r in rules if getattr(r, "prize", "")),
+        "most_completed": icons.apply(db, [card(i) for i in finished[:HIGHLIGHT_NAMES]]),
+        "only_one": icons.apply(db, solo[:HIGHLIGHT_NAMES]),
+        "unclaimed_count": sum(1 for n in done if n == 0),
+        "unclaimed": icons.apply(db, [card(i) for i, n in enumerate(done) if n == 0][:HIGHLIGHT_NAMES * 3]),
+    }
