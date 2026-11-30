@@ -18,6 +18,26 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.11.30.3 — 01:03
+
+- **Any 7 Day challenges: the 3-different-days rule starts at gold, not silver** (user, 30 Nov: "it shouldn't stop at
+  Silver and up, it should be gold and up"). Bronze and silver can now be won in one session; gold and the crown still
+  need games on 3 different days (each 24+ hours after the last, rolling) inside the 7 days. Until the 3rd day the count
+  stops at the silver target instead of the bronze one. Applies to all 44 seven-day challenges that had the rule (the
+  "only X" gear ones, the map / mode / objective ones and the 10 Combat ones). Unchanged: the four 7-day averages still need
+  3 days for every tier; Gearhead and Two-Handed Bot (runs of games) have no day rule; Pew Pew Proof keeps its own.
+  Texts say "gold and up on at least 3 different days", the rule note "Gold+: 3+ different days", the popup "different
+  days (for gold and up)". Tier numbers unchanged.
+- **Challenges page: no list of every challenge** (user, 30 Nov: "it is confusing players, people should be working on
+  their own personal challenges page"). "All challenges" with the period dates and the cards under it are gone from
+  /challenges; in their place (user: "random facts, winners, stats and guides"): tiles (players taking part, tiers
+  reached, challenges fully complete, still unclaimed, days left), "Did you know?" (3 random facts), "One of a kind" (5
+  challenges only one player has finished, and who), "Most completed" (top 5), "Up for grabs" (6 random unfinished ones)
+  and "How it works" (own page, tiers, Specials, One Day, One Week, Cumulative, what counts). Shuffled on every visit
+  and every hour, from the banner's answer (`/api/challenges/highlights`). Each player's own page keeps the full list.
+- After deploying: the standings are counted again by themselves on the first visit (the rules changed): the banner says
+  "being counted" for a minute or two. Players held at bronze by the rule move up to silver where their games reach it.
+
 ## 2026.11.30.2 — 00:49
 
 - **"Playback" is now the "Replay Viewer"** (user, 30 Nov). The match page tab, its hint ("Watch the match in 2D or 3D")

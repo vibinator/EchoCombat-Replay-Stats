@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router";
-import { getAchievements, getAchievers, getChallenges, getMe, getMyProfile, getRarity, getRecentUnlocks, loginUrl, searchPlayers } from "../api";
-import { AchievementRules, AchievementsView, ChallengeBanner, ComingSoon, GroupedBadges, keepsColours, MegaPrizesSection, ScrollToNew, useAchievementsAccess } from "../components/AchievementsView";
+import { getAchievements, getAchievers, getMe, getMyProfile, getRecentUnlocks, loginUrl, searchPlayers } from "../api";
+import { AchievementRules, AchievementsView, ChallengeBanner, ComingSoon, keepsColours, MegaPrizesSection, useAchievementsAccess } from "../components/AchievementsView";
 import { Avatar, useAvatars } from "../components/Avatar";
+import { ChallengeHub } from "../components/ChallengeHub";
 import { Status } from "../components/common";
 import { achievementsPath, dateTime, int, medalRuleText, nameSlug, pct, playerPath } from "../format";
 import { useApi } from "../useApi";
@@ -165,29 +166,6 @@ function RecentUnlocks() {
   );
 }
 
-function Catalogue() {
-  const rules = useApi(getRarity, "catalogue");
-  const w = useApi(getChallenges, "challenge").data;
-  return (
-    <>
-      <div className="section-head">
-        {/* the challenge period in small text by the heading (user, 2026-11-27) */}
-        <h2>
-          All challenges
-          {w?.start && (
-            <small className="muted period-note" title="Only matches played inside this period count for challenges">
-              {dateTime(w.start)} → {w.end ? dateTime(w.end) : "open-ended"}
-            </small>
-          )}
-        </h2>
-        <ScrollToNew ready={!!rules.data} />
-      </div>
-      <Status loading={rules.loading} error={rules.error} />
-      {rules.data && <GroupedBadges items={rules.data} />}
-    </>
-  );
-}
-
 export function AchievementsPage() {
   usePageTitle("Challenges");
   const { visible, start, total, peek } = useAchievementsAccess();
@@ -246,7 +224,10 @@ function LaunchedAchievementsPage() {
             <TopPlayers />
             <RecentUnlocks />
           </div>
-          <Catalogue />
+          {/* no list of every challenge here (user, 2026-11-30: "it is confusing players, people should be working on their
+              own personal challenges page"): facts, winners, stats and guides instead; the full list with progress is on each
+              player's own challenges page */}
+          <ChallengeHub />
           <AchievementRules />
         </>
       )}

@@ -215,7 +215,8 @@ COMBAT_RULES = [replace(r, award=r.name.endswith("(Award card)"), name=plain_nam
 # Full challenges (user, 2026-11-27: "Make Combat count"): were counted=False (provisional, 2026-11-05). Changing a target now
 # changes people's tiers, totals and ranking.
 COMBAT_RULES = [replace(r, counted=True) for r in COMBAT_RULES]
-# Any 7 days: silver and up need games on 3+ different days, like the replay ones (user, 2026-11-28; achievements.spread_week)
+# Any 7 days: gold and up need games on 3+ different days, like the replay ones (user, 2026-11-28; gold and up instead of
+# silver and up since 2026-11-30; achievements.spread_week)
 COMBAT_RULES = [spread_week(r) for r in COMBAT_RULES]
 
 

@@ -15,7 +15,7 @@ const RECHECK_MS = 15_000; // the standings are still being counted (after a res
 const REFRESH_MS = 3_600_000; // new facts every hour, also for a page left open (user, 2026-11-30)
 const PLACES = ["gold", "silver", "bronze"] as const;
 
-type Fact = { key: string; kicker: string; body: ReactNode };
+export type Fact = { key: string; kicker: string; body: ReactNode };
 
 function shuffle<T>(items: T[]): T[] {
   const out = [...items];
@@ -38,7 +38,8 @@ function days(ms: number): number {
   return Math.max(0, Math.round(ms / 86_400_000));
 }
 
-function buildFacts(h: ChallengeHighlights, w: ChallengeWindow | null): Fact[] {
+/** Also used by the Challenges page (ChallengeHub). */
+export function buildFacts(h: ChallengeHighlights, w: ChallengeWindow | null): Fact[] {
   const f = h.facts;
   const out: Fact[] = [];
   const name = (id: number | string, text: string) => <strong key={id} className="hc-hl">{text}</strong>;

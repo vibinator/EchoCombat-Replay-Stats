@@ -65,7 +65,7 @@ def test_time_on_the_objective_counts_on_capture_point_maps_only():
     r = results([game(time_s=600.0), game(time_s=240.0, map_="combustion"), game(time_s=120.0, map_="fission"),
                  game(time_s=60.0, map_="surge"), game(time_s=900.0, map_="")])
     assert r[206]["count"] == r[217]["count"] == 14  # 600 + 240 s
-    assert r[294]["count"] == 10  # the same 14 min, but all on one day: a 7-day one stops at bronze (silver+ needs 3 days)
+    assert r[294]["count"] == 14  # the same 14 min on one day: under the silver target (15), so no 3 days needed (gold+ only)
     assert r[206]["name"] == "Hold the Hill" and not {285, 286, 287} & set(r)
 
 
@@ -82,8 +82,9 @@ def test_any_7_days_is_a_rolling_window():
     games = [game(kills=70, deaths=1, started="2026-11-05T20:00:00"), game(kills=70, deaths=90, started="2026-11-11T19:00:00"),
              game(kills=70, deaths=1, started="2026-11-13T21:00:00")]
     r = results(games)
-    assert r[209]["count"] == 30 and r[214]["count"] == 1  # 5 + 11 Nov and 11 + 13 Nov fit in 7 days, all three do not;
-    # 140 kills on 2 days stops at bronze (30): silver and up need 3 different days (2026-11-28)
+    assert r[209]["count"] == 140 and r[214]["count"] == 1  # 5 + 11 Nov and 11 + 13 Nov fit in 7 days, all three do not;
+    # 140 kills on 2 days: under the silver target (150), gold and up need 3 different days (2026-11-30; silver+ 2026-11-28)
+    assert results(games + [game(kills=200, started="2026-11-13T22:00:00")])[209]["count"] == 150  # 340 on 2 days: held at silver
     assert results(games + [game(kills=70, started="2026-11-12T20:00:00")])[209]["count"] == 210  # 11, 12 and 13 Nov
     assert r[173]["count"] == 210 and r[221]["count"] == 2  # all time keeps everything
     times = medal_times(games, RULES_HERE)
@@ -97,11 +98,13 @@ def test_award_cards():
     assert r[233]["count"] == 2 and r[234]["count"] == 2 and r[235]["count"] == 2  # MVP: day, 7 days, all time
     assert r[236]["count"] == 1 and r[237]["count"] == 1 and r[238]["count"] == 1 and r[239]["count"] == 1
     assert r[240]["count"] == 0 and r[242]["count"] == 0
-    # the 7-day cards follow the 3-day rule too (user, 2026-11-28): 3 Guard cards on 2 days stop at bronze (2), on 3 days silver (3)
-    two_days = [game(awards=["guard"], started=s) for s in ("2026-11-05T20:00:00", "2026-11-05T21:00:00", "2026-11-06T20:00:00")]
-    assert results(two_days)[236]["count"] == 2
-    three_days = two_days[:1] + [game(awards=["guard"], started=s) for s in ("2026-11-06T20:00:00", "2026-11-07T20:00:00")]
-    assert results(three_days)[236]["count"] == 3 and results(three_days)[236]["tier"] == "silver"
+    # the 7-day cards follow the 3-day rule too (user, 2026-11-28; gold and up since 2026-11-30): 5 Guard cards on 2 days stop
+    # at silver (3), on 3 days gold (5)
+    two_days = [game(awards=["guard"], started=s) for s in ("2026-11-05T20:00:00", "2026-11-05T21:00:00", "2026-11-05T22:00:00",
+                                                            "2026-11-06T20:00:00", "2026-11-06T21:00:00")]
+    assert results(two_days)[236]["count"] == 3 and results(two_days)[236]["tier"] == "silver"
+    three_days = two_days + [game(awards=["guard"], started="2026-11-07T21:00:00")]
+    assert results(three_days)[236]["count"] == 6 and results(three_days)[236]["tier"] == "gold"
     one = results([game(awards=["mvp"]), game(awards=["medic"])])
     assert one[249]["progress"] == 1 and one[252]["progress"] == 1 and one[254]["progress"] == 0 and one[263]["progress"] == 0  # one medal each
     assert results([game(awards=["hot_shot", "x"])])[242]["count"] == 1  # an unknown card is just not counted for a rule

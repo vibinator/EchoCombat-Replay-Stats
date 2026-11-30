@@ -58,7 +58,7 @@ GAME_MIN_IN_BOUNDS_S = 120.0  # all-time averages (73 speed, 71 / 72 close to a 
 GEAR_VETERAN = (6, 17, 55, 170, 400)  # games using it
 GEAR_DAY = (3, 6, 9, 13, 17)  # "only X" games in one day (finals 3 / 5 / 8 / 16 / 20; eased 2026-11-03 from the 1-3 Nov games)
 GEAR_WEEK = (6, 12, 18, 35, 55)  # "only X" games in any 7 days
-WEEK_GEAR_FREE = 5  # "only X" in 7 days: bronze (5 games) needs no spread; silver and up needs WEEK_MIN_DAYS different days (user, 2026-11-05; 4 until the bronze target became 5 on 2026-11-26)
+WEEK_GEAR_FREE = 10  # "only X" in 7 days: up to silver (10 games) needs no spread; gold and up needs WEEK_MIN_DAYS different days (user, 2026-11-30: "it should be gold and up"; was silver and up with a cap of 5 = bronze since 2026-11-05)
 TIERS = [(1.0, "gold"), (0.75, "silver"), (0.5, "bronze"), (0.25, "white")]
 
 
@@ -725,8 +725,8 @@ def _games_using(slot: str, code: str):
 
 def _only_games(slot: str, code: str, min_days: int = 0):
     """Games with only this item. `min_days` (7-day rules): the count stops at WEEK_GEAR_FREE (silver) unless these games
-    fall on that many different days, so one evening cannot fill the week but bronze and silver stay as easy as before (user,
-    2026-11-05). Adding games never lowers it, so maximal windows are enough."""
+    fall on that many different days, so one evening cannot fill the week but bronze and silver need no spread (user,
+    2026-11-05; gold and up since 2026-11-30). Adding games never lowers it, so maximal windows are enough."""
     def only_games(games):
         hits = [g for g in games if code in g._only[slot]]
         if not min_days or len(hits) <= WEEK_GEAR_FREE:
@@ -911,7 +911,7 @@ def _build_rules() -> list[Rule]:
     i = 30
     for slot, items in (("weapon", WEAPONS), ("ordnance", ORDNANCES), ("tacmod", TACMODS)):
         for code, label, icon in items:
-            rules.append(_ladder(i, names[code], f"Play games using only {label} in any 7 days, silver and up on at least {WEEK_MIN_DAYS} different days", icon,
+            rules.append(_ladder(i, names[code], f"Play games using only {label} in any 7 days, gold and up on at least {WEEK_MIN_DAYS} different days", icon,
                                  _only_games(slot, code, WEEK_MIN_DAYS), GEAR_WEEK, "week"))
             i += 1
     rules += [
@@ -1058,12 +1058,12 @@ def _build_rules() -> list[Rule]:
     weekly = (("weapon", "rifle", "Starburst", "Star Power (Weapon)"), ("weapon", "magnum", "Protostar", "Protostar Powerhouse (Weapon)"),
               ("weapon", "smg", "Quark", "Quark Quake (Weapon)"), ("ordnance", "loc", "Translocator", "Blink and You'll Miss It (Ordnance)"))
     for i, (slot, code, label, name) in enumerate(weekly, 127):
-        rules.append(_ladder(i, name, f"Play games using only {label} in any 7 days, silver and up on at least {WEEK_MIN_DAYS} different days", GEAR_ICONS[code],
+        rules.append(_ladder(i, name, f"Play games using only {label} in any 7 days, gold and up on at least {WEEK_MIN_DAYS} different days", GEAR_ICONS[code],
                              _only_games(slot, code, WEEK_MIN_DAYS), GEAR_WEEK, "week", new=True, group="Experimental gear"))
     rules += [
         _ladder(131, "Full Charge (Tac Mod)", "Play games using only Overcharge in any 24 hours", GEAR_ICONS["buff"],
                 _only_games("tacmod", "buff"), GEAR_DAY, "day", new=True, group="Experimental gear"),
-        _ladder(132, "Charged Up (Tac Mod)", f"Play games using only Overcharge in any 7 days, silver and up on at least {WEEK_MIN_DAYS} different days", GEAR_ICONS["buff"],
+        _ladder(132, "Charged Up (Tac Mod)", f"Play games using only Overcharge in any 7 days, gold and up on at least {WEEK_MIN_DAYS} different days", GEAR_ICONS["buff"],
                 _only_games("tacmod", "buff", WEEK_MIN_DAYS), GEAR_WEEK, "week", new=True, group="Experimental gear"),
         # Blazar and Dot Field were released too (user, 2026-10-31): the same set as the other new gear
         _ladder(133, "Blazar Veteran (Weapon)", "Play games using Blazar", "blazar", _games_using("weapon", "chain"), GEAR_VETERAN,
@@ -1074,9 +1074,9 @@ def _build_rules() -> list[Rule]:
                 _only_games("weapon", "chain"), GEAR_DAY, "day", new=True, group="Experimental gear"),
         _ladder(136, "Dot to Dot (Ordnance)", "Play games using only Dot Field in any 24 hours", GEAR_ICONS["dot"],
                 _only_games("ordnance", "dot"), GEAR_DAY, "day", new=True, group="Experimental gear"),
-        _ladder(137, "Blazar Barrage (Weapon)", f"Play games using only Blazar in any 7 days, silver and up on at least {WEEK_MIN_DAYS} different days", "blazar",
+        _ladder(137, "Blazar Barrage (Weapon)", f"Play games using only Blazar in any 7 days, gold and up on at least {WEEK_MIN_DAYS} different days", "blazar",
                 _only_games("weapon", "chain", WEEK_MIN_DAYS), GEAR_WEEK, "week", new=True, group="Experimental gear"),
-        _ladder(138, "Dot Matrix (Ordnance)", f"Play games using only Dot Field in any 7 days, silver and up on at least {WEEK_MIN_DAYS} different days", GEAR_ICONS["dot"],
+        _ladder(138, "Dot Matrix (Ordnance)", f"Play games using only Dot Field in any 7 days, gold and up on at least {WEEK_MIN_DAYS} different days", GEAR_ICONS["dot"],
                 _only_games("ordnance", "dot", WEEK_MIN_DAYS), GEAR_WEEK, "week", new=True, group="Experimental gear"),
     ]
 
@@ -1154,7 +1154,7 @@ def _build_rules() -> list[Rule]:
                     new=True, group="Experimental gear"),
             _ladder(i + 1, f"{day_name} ({tag})", f"Play games using only {label} in any 24 hours", icon,
                     _only_games(slot, code), GEAR_DAY, "day", new=True, group="Experimental gear"),
-            _ladder(i + 2, f"{week_name} ({tag})", f"Play games using only {label} in any 7 days, silver and up on at least {WEEK_MIN_DAYS} different days", icon,
+            _ladder(i + 2, f"{week_name} ({tag})", f"Play games using only {label} in any 7 days, gold and up on at least {WEEK_MIN_DAYS} different days", icon,
                     _only_games(slot, code, WEEK_MIN_DAYS), GEAR_WEEK, "week", new=True, group="Experimental gear"),
         ]
     return rules
@@ -1202,7 +1202,7 @@ def _rule_notes(rule: Rule) -> list[str]:
     if getattr(fn, "use_only", False) or rule.id in _NOTE_ONLY_IDS:
         notes.append(f"\"Only\" = {ONLY_SHARE:.0%}+ of the game")
     if getattr(fn, "min_days", 0) and rule.period == "week":
-        notes.append(f"Silver+: {fn.min_days}+ different days")
+        notes.append(f"Gold+: {fn.min_days}+ different days")
     if rule.id == 67:
         notes.append(f"{LOADOUT_USED_S / 60:g}+ min per loadout")
     return [n for n in notes if n]
@@ -1246,7 +1246,8 @@ RULES = [replace(r, name=plain_name(r.name)) for r in (_tuned(r) for r in _build
 
 
 # Any 7 days is time-limited, all time is game-based (user, 2026-11-28): every 7-day challenge needs games on WEEK_MIN_DAYS
-# different days of the 7 for silver and up, like the gear ones; bronze can be won in one session. The averages already need
+# different days of the 7 for gold and up (user, 2026-11-30; silver and up until then), like the gear ones; bronze and silver
+# can be won in one session. The averages already need
 # the days for every medal. Left out: the streaks, where a run of games in a row is the point (Gearhead, Pew Pew Proof,
 # Two-Handed Bot). On the others it moves silver by 0-6 points and nothing above: the players who reach gold already play on
 # 3+ days. The Combat award cards in 7 days (Jack of the Week, Guard Duty on Kronos II, Medic on Call) were left out earlier
@@ -1270,12 +1271,13 @@ def _days_adding(count, games, enough: int | None = None) -> int:
 
 
 def spread_week(rule: Rule) -> Rule:
-    """The rule with the 3-day rule for silver and up, if it is a 7-day ladder without a day rule of its own."""
+    """The rule with the 3-day rule for gold and up (user, 2026-11-30: "it should be gold and up"; was silver and up), if it
+    is a 7-day ladder without a day rule of its own: the count stops at the silver target until the 3rd day."""
     count = rule.count
     if (rule.period != "week" or not rule.levels or rule.id in WEEK_SPREAD_EXEMPT or isinstance(count, _AvgValue)
             or getattr(count, "min_days", 0)):
         return rule
-    cap = rule.levels[0]
+    cap = rule.levels[1] if len(rule.levels) > 1 else rule.levels[0]  # silver
 
     def spread(games):
         value = count(games)
@@ -1287,9 +1289,9 @@ def spread_week(rule: Rule) -> Rule:
     for attr in ("min_length", "min_s", "enough_players", "min_per_team", "use_only"):
         if hasattr(count, attr):
             setattr(spread, attr, getattr(count, attr))
-    spread.min_days = WEEK_MIN_DAYS  # rule note "Silver+: 3+ different days"
+    spread.min_days = WEEK_MIN_DAYS  # rule note "Gold+: 3+ different days"
     what, _, targets = rule.description.rpartition(" (")
-    text = f"{what}, silver and up on at least {WEEK_MIN_DAYS} different days ({targets}" if what else rule.description
+    text = f"{what}, gold and up on at least {WEEK_MIN_DAYS} different days ({targets}" if what else rule.description
     return replace(rule, description=text, count=spread, score=_levelled(spread, rule.levels))
 
 
@@ -1426,7 +1428,7 @@ def requirements(rule: Rule, games: list) -> list[dict]:
                         "need": count.min_in_bounds_s / 60, "window": to})
     else:
         days = count.days_adding(window) if hasattr(count, "days_adding") else _days_adding(count, window)
-        out.append({"what": "different days (for silver and up)", "have": days, "need": count.min_days, "window": to})
+        out.append({"what": "different days (for gold and up)", "have": days, "need": count.min_days, "window": to})
     return out
 
 

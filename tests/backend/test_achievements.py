@@ -143,7 +143,7 @@ def test_the_popup_says_what_is_left():
     assert r[71]["needs"] == [{"what": "games with 2+ min in bounds", "have": 30, "need": 100}]
     assert r[48]["needs"] == [{"what": "different days", "have": 2, "need": 3, "window": "2026-10-02"},
                               {"what": "minutes in bounds", "have": 60.8, "need": 10.0, "window": "2026-10-02"}]
-    assert r[50]["needs"] == [{"what": "different days (for silver and up)", "have": 2, "need": 3, "window": "2026-10-02"}]
+    assert r[50]["needs"] == [{"what": "different days (for gold and up)", "have": 2, "need": 3, "window": "2026-10-02"}]
     assert r[53]["needs"][0]["have"] == 0  # no Surge games: no Surge days
     assert "needs" not in r[23] and "needs" not in r[69]  # one game / a plain total: nothing else needed
 
@@ -491,25 +491,27 @@ def test_seven_day_map_and_mode_targets():
     assert by_id(evaluate(days * 3))[53]["tier"] == "crown"  # 18 games over 6 days
     assert by_id(evaluate(days * 2 + days[:5]))[53]["tier"] == "gold"  # 17
     spread = [game("2026-10-01", map_="surge")] * 9 + [game("2026-10-20", map_="surge")] * 9
-    assert by_id(evaluate(spread))[53]["tier"] == "bronze"  # 18 games, but only 9 in any 7 days, all on one day
-    assert by_id(evaluate([game("2026-10-01", map_="surge")] * 18))[53]["tier"] == "bronze"  # one day: silver+ needs 3 days
+    assert by_id(evaluate(spread))[53]["tier"] == "silver"  # 18 games, but only 9 in any 7 days, all on one day: held at silver
+    assert by_id(evaluate([game("2026-10-01", map_="surge")] * 18))[53]["tier"] == "silver"  # one day: gold+ needs 3 days (2026-11-30)
     assert by_id(evaluate([game(f"2026-10-0{1 + i % 3}", map_="surge") for i in range(18)]))[53]["tier"] == "crown"
     gaps = [game(f"2026-10-0{(1, 4, 7)[i % 3]}", map_="surge") for i in range(18)]  # any 3 days of the 7, not in a row
     assert by_id(evaluate(gaps))[53]["tier"] == "crown"
     other_days = [game("2026-10-02", map_="dyson"), game("2026-10-03", map_="dyson")]  # the 3 days must be Surge days
-    assert by_id(evaluate([game("2026-10-01", map_="surge")] * 18 + other_days))[53]["tier"] == "bronze"
+    assert by_id(evaluate([game("2026-10-01", map_="surge")] * 18 + other_days))[53]["tier"] == "silver"
 
 
-def test_seven_day_gear_needs_three_days_from_silver():
+def test_seven_day_gear_needs_three_days_from_gold():
+    """User, 2026-11-30: "it shouldn't stop at Silver and up, it should be gold and up"."""
     assert next(r for r in RULES if r.id == 34).levels == (5, 10, 15, 20)  # 2026-11-26 (was 1 / 6 / 9 / 13)
     one_evening = [game("2026-10-01")] * 20  # 20 Detonator-only games, all on one day
-    assert by_id(evaluate(one_evening))[34]["tier"] == "bronze"  # silver and up need games on 3+ days
+    assert by_id(evaluate(one_evening))[34]["tier"] == "silver"  # gold and up need games on 3+ days
+    assert by_id(evaluate(one_evening))[34]["count"] == 10  # held at the silver target
     two_days = [game("2026-10-01")] * 10 + [game("2026-10-02")] * 10
-    assert by_id(evaluate(two_days))[34]["tier"] == "bronze"
+    assert by_id(evaluate(two_days))[34]["tier"] == "silver"
     three_days = [game("2026-10-01")] * 10 + [game("2026-10-02")] * 9 + [game("2026-10-07")]  # 3 days, all inside 7 days
     assert by_id(evaluate(three_days))[34]["tier"] == "crown"
     too_wide = [game("2026-10-01")] * 10 + [game("2026-10-02")] * 9 + [game("2026-10-09")]  # the 3rd day is outside the window
-    assert by_id(evaluate(too_wide))[34]["tier"] == "bronze"
+    assert by_id(evaluate(too_wide))[34]["tier"] == "silver"
 
 
 def test_seven_day_completion_is_the_game_that_reached_it():
@@ -520,7 +522,7 @@ def test_seven_day_completion_is_the_game_that_reached_it():
     assert by_id(evaluate(games))[34]["tier"] == "crown"
     assert unlock_dates(games)[34] == "2026-10-03"  # the 20th game, on the 3rd day (was 2026-10-06, the window's last)
     times = medal_times(games)[34]
-    assert times["bronze"].startswith("2026-10-01") and times["silver"].startswith("2026-10-03")  # silver+ waits for the 3rd day
+    assert times["silver"].startswith("2026-10-01") and times["gold"].startswith("2026-10-03")  # gold+ waits for the 3rd day
 
 
 def test_three_days_are_rolling_24_hours():
@@ -535,13 +537,13 @@ def test_three_days_are_rolling_24_hours():
     assert rolling_days([at("2026-11-27T21:30:00"), at("2026-11-28T21:30:00")]) == 2  # exactly 24 hours is a new day
     launch = [at(f"2026-11-27T22:{m:02d}:00") for m in range(0, 40, 5)] * 2  # 16 Detonator games on launch night
     launch += [at("2026-11-28T22:00:00")] * 2 + [at("2026-11-29T12:00:00")] * 2  # 20 games on 3 calendar dates
-    assert by_id(evaluate(launch))[34]["count"] == 5  # 2 rolling days: stops at bronze
+    assert by_id(evaluate(launch))[34]["count"] == 10  # 2 rolling days: stops at silver (gold and up since 2026-11-30)
     # what the 3-day rule holds back, for "25 played, 1 more day and they count" (user, 2026-11-29)
     assert by_id(evaluate(launch))[34]["held"] == {"count": 20, "days": 2, "need": 3, "tier": "crown"}
     assert "held" not in by_id(evaluate(launch + [at("2026-11-29T22:30:00")]))[34]  # nothing held back once it counts
     assert "held" not in by_id(evaluate(launch[:4]))[34]  # 4 games: below the cap, nothing held back
     assert by_id(evaluate(launch + [at("2026-11-29T22:30:00")]))[34]["tier"] == "crown"  # the 3rd rolling day
-    assert "Silver+: 3+ different days" in rule_notes(next(r for r in RULES if r.id == 34))
+    assert "Gold+: 3+ different days" in rule_notes(next(r for r in RULES if r.id == 34))
 
 
 def test_all_gear_shares_one_ladder_per_kind():
