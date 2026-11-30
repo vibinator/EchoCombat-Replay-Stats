@@ -1040,6 +1040,13 @@ export interface ChallengeWindow {
   total: number;
   /** sneak peek for the "Coming soon" page: counts per section and a few badge pictures, no names */
   peek: AchievementPeek;
+  /** counted challenges per period and the tiers to reach in all (the Challenges page headline) */
+  summary?: ChallengeSummary;
+}
+
+export interface ChallengeSummary {
+  periods: Partial<Record<AchievementRule["period"], number>>;
+  tiers: number;
 }
 
 export interface AchievementPeek {

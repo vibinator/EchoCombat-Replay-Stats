@@ -18,6 +18,26 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.11.30.4 — 01:29
+
+- **Challenges page: a hero that hypes the Flamingo Challenges** (user, 30 Nov: "summarise the amount of challenges and
+  category, hype it up", "hype up Flamingo challenges more than the mega prizes", "keep it simple and hyped"). At the top:
+  "202 challenges. 4 ways to win. 739 tiers to claim." with the period's days left, then one coloured tile per tab
+  (Specials 32, One Day 43, One Week 51, Cumulative 76) saying what each one asks. `/api/challenges` now also returns
+  `summary` (counted challenges per period and the total number of tiers). The page title is now just "Flamingo
+  Challenges"; the Mega Prizes stay at the top, above the hero (user, 30 Nov).
+- **The player search is easier to find** (user, 30 Nov: make "find a player" more obvious, for your own page or
+  someone else's). It now sits at the foot of the hero, with a big search box and a magnifier icon. Matches drop down as
+  you type, so you no longer need to press Search. Logged out it says "Find your challenges", with the Discord login
+  button beside it. Logged in it says "Look up a player", next to "View my challenges".
+- **Less clutter** (user, 30 Nov). "How it works" moved above Top players and is down to 3 cards: the 4 period cards
+  are now the hero's tiles. Removed the "Did you know?" cards, which repeated Top players and Recent tiers, and the
+  "Time left" tile, which is now in the hero. The stats row has a heading, "The period so far".
+- **Formatting fixes** (user, 30 Nov: "fix this formatting"). The Top players cards no longer leave an empty band at
+  the bottom (their content is centred). A long challenge name in Recent tiers stops at 2 lines (the full name shows on
+  hover). On wide screens, "One of a kind" and "Most completed" split into columns, so the player or count sits next to
+  its challenge instead of across the screen.
+
 ## 2026.11.30.3 — 01:03
 
 - **Any 7 Day challenges: the 3-different-days rule starts at gold, not silver** (user, 30 Nov: "it shouldn't stop at

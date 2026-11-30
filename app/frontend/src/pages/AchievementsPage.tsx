@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-r
 import { getAchievements, getAchievers, getMe, getMyProfile, getRecentUnlocks, loginUrl, searchPlayers } from "../api";
 import { AchievementRules, AchievementsView, ChallengeBanner, ComingSoon, keepsColours, MegaPrizesSection, useAchievementsAccess } from "../components/AchievementsView";
 import { Avatar, useAvatars } from "../components/Avatar";
-import { ChallengeHub } from "../components/ChallengeHub";
+import { ChallengeGuides, ChallengeHub, ChallengesHero } from "../components/ChallengeHub";
 import { Status } from "../components/common";
 import { achievementsPath, dateTime, int, medalRuleText, nameSlug, pct, playerPath } from "../format";
 import { useApi } from "../useApi";
@@ -48,12 +48,33 @@ function MyChallengesButton({ viewing }: { viewing: string | null }) {
   );
 }
 
-/** Find a player's challenges: top right of the page, beside the title, the matches in a list that drops down under it
- *  (user, 2026-11-28: it sat in a weird spot under the period banner). */
-function PlayerPicker() {
+/** Look up challenges, at the foot of the hero (user, 2026-11-30: make the search more obvious, to find your own page or
+ *  anyone else's; logged in, it is about other players, as "View my challenges" sits beside it). */
+function PlayerLookup() {
+  const me = useApi(getMe, "me");
+  const loggedIn = !!me.data?.user;
+  return (
+    <div className="ch-lookup">
+      <strong className="ch-lookup-label">{loggedIn ? "Look up a player" : "Find your challenges"}</strong>
+      <PlayerPicker placeholder={loggedIn ? "Search any player's name" : "Search your in-game name, or anyone's"} />
+      <MyChallengesButton viewing={null} />
+    </div>
+  );
+}
+
+/** The search box: matches drop down under it as you type (and on Enter). */
+function PlayerPicker({ placeholder }: { placeholder: string }) {
   const [q, setQ] = useState("");
   const [search, setSearch] = useState("");
   const found = useApi(() => (search ? searchPlayers(search, 10) : Promise.resolve(null)), search);
+
+  // search as you type, a moment after the last key
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < 2) { if (!term) setSearch(""); return; }
+    const t = setTimeout(() => setSearch(term), 350);
+    return () => clearTimeout(t);
+  }, [q]);
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -62,9 +83,15 @@ function PlayerPicker() {
 
   return (
     <div className="ch-find">
-      <form className="search" onSubmit={submit} role="search">
-        <input type="search" maxLength={64} placeholder="Find a player" aria-label="Find a player" value={q}
-          onChange={(e) => { setQ(e.target.value); if (!e.target.value) setSearch(""); }} />
+      <form className="search large" onSubmit={submit} role="search">
+        <span className="ch-find-box">
+          <svg className="ch-find-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="2.2" />
+            <path d="M15.5 15.5 21 21" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+          </svg>
+          <input type="search" maxLength={64} placeholder={placeholder} aria-label="Find a player" value={q}
+            onChange={(e) => setQ(e.target.value)} />
+        </span>
         <button type="submit">Search</button>
       </form>
       {search && (found.loading || found.error || found.data) && (
@@ -157,7 +184,7 @@ function RecentUnlocks() {
           <li key={`${e.user_id}-${e.id}-${i}`} title={medalRuleText(e.description, e.medal)}>
             <span className="rank">{dateTime(e.at)}</span>
             <span className="who"><Avatar name={e.name} url={avatars[e.user_id]} size={32} /><Link to={achievementsPath(e.user_id, e.name)} className="name">{e.name}</Link></span>
-            <strong className="big"><RecentIcon icon={e.icon} medal={e.medal} />{e.achievement}</strong>
+            <strong className="big"><RecentIcon icon={e.icon} medal={e.medal} /><span className="recent-name" title={e.achievement}>{e.achievement}</span></strong>
             <span><span className={`medal-chip ${e.medal ?? "gold"}`}>{e.medal ?? "completed"}</span></span>
           </li>
         ))}
@@ -201,32 +228,35 @@ function LaunchedAchievementsPage() {
   return (
     <section>
       <div className="section-head">
-        <h1>Flamingo Challenges &amp; Mega Prizes{player && name.data && <span className="muted"> · {name.data.name}</span>}</h1>
+        {/* the Flamingo Challenges lead; the Mega Prizes have their own section lower down (user, 2026-11-30: "hype up
+            Flamingo challenges more than the mega prizes") */}
+        <h1>Flamingo Challenges{player && name.data && <span className="muted"> · {name.data.name}</span>}</h1>
         {/* one link back (user, 2026-11-27): "All challenges" is already in the site menu */}
         {player && (
           <Link to={d ? playerPath(d.user_id, d.name) : `/players/${encodeURIComponent(player)}`}>← Player profile</Link>
         )}
-        {!player && <PlayerPicker />}
       </div>
-      <MyChallengesButton viewing={d?.user_id ?? null} />
       {player ? (
         <>
+          <MyChallengesButton viewing={d?.user_id ?? null} />
           <ChallengeBanner />
           <AchievementsView userId={player} />
         </>
       ) : (
         <>
+          {/* kept simple (user, 2026-11-30: "too cluttered now, keep it simple and hyped"): the Mega Prizes stay at the top
+              (user, 2026-11-30), then the hero with the search, how it works, the standings and the rules */}
           <MegaPrizesSection />
-          <div className="ach-intro">
-            <ChallengeBanner />
-          </div>
+          <ChallengeBanner />
+          <ChallengesHero><PlayerLookup /></ChallengesHero>
+          <ChallengeGuides />
           <div className="ach-duo">
             <TopPlayers />
             <RecentUnlocks />
           </div>
           {/* no list of every challenge here (user, 2026-11-30: "it is confusing players, people should be working on their
-              own personal challenges page"): facts, winners, stats and guides instead; the full list with progress is on each
-              player's own challenges page */}
+              own personal challenges page"): winners and stats instead; the full list with progress is on each player's
+              own challenges page */}
           <ChallengeHub />
           <AchievementRules />
         </>

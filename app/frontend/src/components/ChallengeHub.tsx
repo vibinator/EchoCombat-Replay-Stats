@@ -4,7 +4,6 @@ import { getChallengeHighlights, getChallenges, type HighlightChallenge } from "
 import { achievementsPath, instant, int } from "../format";
 import { useApi } from "../useApi";
 import { keepsColours } from "./AchievementsView";
-import { buildFacts } from "./HomeChallenges";
 
 /* The main Challenges page, in place of the list of every challenge (user, 2026-11-30: "it is confusing players, people
    should be working on their own personal challenges page ... in its place, add other random facts, winners, stats and
@@ -12,7 +11,6 @@ import { buildFacts } from "./HomeChallenges";
    shuffled on every visit and again every hour. */
 
 const REFRESH_MS = 3_600_000;
-const FACT_CARDS = 3;
 const UP_FOR_GRABS = 6;
 
 function shuffle<T>(items: T[]): T[] {
@@ -32,57 +30,38 @@ function ChallengeIcon({ c }: { c: HighlightChallenge }) {
 }
 
 /** How the challenges work, in a few lines each (the full rules stay in "Rules" below). */
+// the four periods are explained on the hero's tiles (user, 2026-11-30: less clutter), so only these three here
 const GUIDES: { title: string; body: string }[] = [
   { title: "Start on your own page", body: "Log in with Discord or search your name: your page shows every challenge with your progress, the next target and what is still missing." },
   { title: "Four tiers", body: "Bronze, silver, gold and the pink crown. A challenge counts as complete at the crown; every tier you reach adds to your total." },
-  { title: "Specials", body: "Done in one match: one good game is enough." },
-  { title: "One Day", body: "Your best 24 hours in a row, at any time of day, not a calendar day." },
-  { title: "One Week", body: "Your best 7 days in a row. Bronze and silver can be won in one session; gold and the crown need games on 3 different days, each 24+ hours after the last." },
-  { title: "Cumulative", body: "Everything you play during the challenge period adds up." },
   { title: "What counts", body: "Matches with 2+ players per team inside the challenge period. \"Only\" a weapon or gear means 90%+ of the game." },
 ];
 
 export function ChallengeHub() {
   const [ask, setAsk] = useState(0);
   const h = useApi(getChallengeHighlights, `challenge-highlights:${ask}`).data;
-  const w = useApi(getChallenges, "challenge").data;
   useEffect(() => {
     const t = setTimeout(() => setAsk((n) => n + 1), h?.calculating ? 15_000 : REFRESH_MS);
     return () => clearTimeout(t);
   }, [h, ask]);
-  // not the kinds the lists below already show (one of a kind, most completed, up for grabs, the stats tiles)
-  const facts = useMemo(() => (h ? buildFacts(h, w).filter((x) => !/^(solo|most|open|unclaimed|tiers|players|ends|since)/.test(x.key)).slice(0, FACT_CARDS) : []), [h, w, ask]);
   const grabs = useMemo(() => shuffle(h?.facts.unclaimed ?? []).slice(0, UP_FOR_GRABS), [h, ask]);
   const solo = useMemo(() => shuffle(h?.facts.only_one ?? []).slice(0, 5), [h, ask]);
 
   const f = h?.facts;
-  const daysLeft = w?.end ? Math.max(0, Math.ceil((instant(w.end).getTime() - Date.now()) / 86_400_000)) : null;
   return (
-    <section className="chub" aria-label="Challenge facts, winners and guides">
+    <section className="chub" aria-label="Challenge stats and winners">
       {h?.calculating && <p className="muted">The standings are being counted: they show here by themselves in a minute or two.</p>}
       {f && !h.calculating && (
         <>
+          {/* no "Did you know?" cards nor a "Time left" tile (user, 2026-11-30: "too cluttered"): they repeated Top players,
+              Recent tiers and the hero */}
+          <h2 className="chub-head">The period so far</h2>
           <div className="chub-stats">
             <div><span className="label">Players taking part</span><strong>{int(f.players ?? 0)}</strong></div>
             <div><span className="label">Tiers reached</span><strong>{int(f.tiers ?? 0)}</strong><span className="muted">by everyone</span></div>
             <div><span className="label">Fully complete</span><strong>{int(f.crowns ?? 0)}</strong><span className="muted">crowns won</span></div>
             <div><span className="label">Still unclaimed</span><strong>{int(f.unclaimed_count ?? 0)}</strong><span className="muted">of {int(f.challenges ?? 0)} challenges</span></div>
-            {daysLeft != null && <div><span className="label">Time left</span><strong>{int(daysLeft)}</strong><span className="muted">{daysLeft === 1 ? "day" : "days"} in the period</span></div>}
           </div>
-
-          {facts.length > 0 && (
-            <>
-              <h2 className="chub-head">Did you know?</h2>
-              <div className="chub-facts">
-                {facts.map((x) => (
-                  <div key={x.key} className="chub-card">
-                    <span className="hc-kicker">{x.kicker}</span>
-                    <p>{x.body}</p>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
 
           <div className="chub-two">
             {solo.length > 0 && (
@@ -127,7 +106,58 @@ export function ChallengeHub() {
           )}
         </>
       )}
+    </section>
+  );
+}
 
+/** The page's tabs, in their order, with a line of hype each (labels as on the tabs, so they match what players click). */
+const HERO_PERIODS: [period: string, label: string, hint: string][] = [
+  ["game", "Specials", "Pull it off in one match"],
+  ["day", "One Day", "Your best 24 hours, any time of day"],
+  ["week", "One Week", "Your best 7 days · gold and up need 3 different days"],
+  ["all", "Cumulative", "Every match in the period stacks up"],
+];
+
+/** The headline of the Challenges page (user, 2026-11-30: "summarise the amount of challenges and category, hype it
+ *  up" and "hype up Flamingo challenges more than the mega prizes"): the count, the tabs with how many each holds and
+ *  the tiers to reach; the player search goes at its foot (children). */
+export function ChallengesHero({ children }: { children?: React.ReactNode }) {
+  const w = useApi(getChallenges, "challenge").data;
+  const s = w?.summary;
+  // an answer cached from before `summary` (Cloudflare keeps /api/ for a while): the search still shows
+  if (!w || !s) return children ? <section className="chero">{children}</section> : null;
+  const cats = HERO_PERIODS.filter(([p]) => (s.periods[p as keyof typeof s.periods] ?? 0) > 0);
+  const daysLeft = w.active && w.end ? Math.max(0, Math.ceil((instant(w.end).getTime() - Date.now()) / 86_400_000)) : null;
+  return (
+    <section className="chero" aria-label="Flamingo Challenges at a glance">
+      <div className="chero-head">
+        <span className="hc-kicker">
+          {w.active ? <>Challenge period live{daysLeft != null && <> · {int(daysLeft)} {daysLeft === 1 ? "day" : "days"} left</>}</> : "Flamingo Challenges"}
+        </span>
+        <h2>
+          <span className="chero-num">{int(w.total)}</span> challenges. <span className="chero-num">{cats.length}</span> ways to win.{" "}
+          <span className="chero-num">{int(s.tiers)}</span> tiers to claim.
+        </h2>
+        <p>Every game you play pushes you up the ladder: bronze, silver, gold… then the pink crown.</p>
+      </div>
+      <ul className="chero-cats">
+        {cats.map(([p, label, hint]) => (
+          <li key={p} style={{ "--tab-colour": `var(--period-${p})` } as React.CSSProperties}>
+            <strong>{int(s.periods[p as keyof typeof s.periods] ?? 0)}</strong>
+            <span className="label">{label}</span>
+            <span className="muted">{hint}</span>
+          </li>
+        ))}
+      </ul>
+      {children}
+    </section>
+  );
+}
+
+/** "How it works": its own block, above Top players (user, 2026-11-30). */
+export function ChallengeGuides() {
+  return (
+    <section className="chub" aria-label="How challenges work">
       <h2 className="chub-head">How it works</h2>
       <div className="chub-guides">
         {GUIDES.map((g) => (

@@ -84,7 +84,21 @@ def get_challenges(request: Request):
         # whether everybody may see the Mega Prizes: the page then asks nobody's own /api/arena/visible (2026-11-27 review)
         mega_public = mega_visible(db, False)
     total = len(profile_achievements.COUNTED_RULES)  # with the George League ones (user, 2026-11-27)
-    return info | {"previews": not info["launched"] and previews, "total": total, "peek": peek, "mega_public": mega_public}
+    return info | {"previews": not info["launched"] and previews, "total": total, "peek": peek, "mega_public": mega_public,
+                   "summary": _summary()}
+
+
+# The Challenges page's headline (user, 2026-11-30: "summarise the amount of challenges and category, hype it up")
+@functools.cache
+def _summary() -> dict:
+    """How many counted challenges per period (the page's tabs), and how many tiers there are to reach in all
+    (a ladder has one per target, a won-or-not challenge one). Fixed for the life of the process (the rules are code)."""
+    rules = profile_achievements.COUNTED_RULES
+    periods: dict[str, int] = defaultdict(int)
+    for r in rules:
+        periods[r.period] += 1
+    tiers = sum(len(r.levels) if r.levels else 1 for r in rules)
+    return {"periods": dict(periods), "tiers": tiers}
 
 
 # Shown in full on the "Coming soon" page (user, 2026-10-31; refreshed 2026-11-03): original day, week and all-time

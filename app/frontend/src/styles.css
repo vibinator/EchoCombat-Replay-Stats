@@ -2341,6 +2341,10 @@ td.best {
 /* 19rem left half of each card empty once the extra lines went to hover text (user, 2026-11-27: too much padding) */
 .ach-duo .top-players li, .ach-duo .recent-unlocks li { box-sizing: border-box; }
 .ach-duo .top-players li, .ach-duo .recent-unlocks li { gap: 2px; padding: 10px 12px; }
+/* the cards share the tallest one's height: a Top players card's few lines sat at the top over an empty band, so they are
+   centred, and a long challenge name stops at 2 lines (user, 2026-11-30: "fix this formatting") */
+.ach-duo .top-players li { justify-content: center; }
+.recent-unlocks .recent-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; min-width: 0; }
 @media (max-width: 700px) { .ach-duo { grid-template-columns: 1fr; } .ach-duo .top-players li, .ach-duo .recent-unlocks li { min-height: 0; } }
 @media (max-width: 900px) { .ach-duo { grid-template-columns: 1fr; } }
 .medal-chip {
@@ -6009,9 +6013,46 @@ tr.cloud-drop-on td {
 .profile-place select { display: block; margin-top: 2px; }
 
 /* Own challenges button at the top of the Challenges page (user, 2026-11-28) */
-/* Find a player, top right beside the Challenges title; the matches drop down over the page (user, 2026-11-28) */
-.ch-find { position: relative; align-self: center; flex: 0 1 22rem; }
+/* Challenges page hero (user, 2026-11-30: "summarise the amount of challenges and category, hype it up", "keep it simple
+   and hyped"): the headline, a tile per tab, and the player search at its foot */
+.chero {
+  display: grid; gap: 14px; margin: 4px 0 18px; padding: 20px 22px; border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--period-all) 45%, var(--line));
+  background:
+    radial-gradient(90% 140% at 0% 0%, color-mix(in srgb, var(--period-game) 18%, transparent), transparent 60%),
+    radial-gradient(90% 140% at 100% 100%, color-mix(in srgb, var(--period-all) 20%, transparent), transparent 60%),
+    var(--panel);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--period-game) 25%, transparent), 0 8px 28px rgba(0, 0, 0, 0.3);
+}
+.chero-head h2 { margin: 2px 0 4px; font-size: clamp(1.3rem, 2.6vw, 2rem); line-height: 1.2; }
+.chero-head p { margin: 0; color: var(--muted); }
+.chero-head .hc-kicker { color: var(--period-game); }
+.chero-num {
+  background: linear-gradient(90deg, var(--period-game), var(--period-all)); -webkit-background-clip: text; background-clip: text;
+  color: transparent; font-variant-numeric: tabular-nums;
+}
+.chero-cats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.chero-cats li {
+  display: grid; gap: 2px; padding: 10px 14px; border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--tab-colour) 50%, var(--line));
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tab-colour) 18%, var(--panel)), var(--panel) 75%);
+}
+.chero-cats strong { font-size: 2rem; line-height: 1; color: var(--tab-colour); font-variant-numeric: tabular-nums; }
+.chero-cats .label { font-weight: 700; }
+.chero-cats .muted { font-size: 0.82rem; }
+/* Look up challenges at the foot of the hero, with a big search box (user, 2026-11-30: more obvious); the matches drop
+   down over the page */
+.ch-lookup { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.ch-lookup-label { flex: none; font-size: 1.05rem; }
+.ch-lookup .my-challenges { margin: 0; }
+.ch-lookup .my-challenges-button { min-width: 0; font-size: 1rem; }
+.ch-find { position: relative; flex: 2 1 24rem; min-width: 0; }
 .ch-find .search { margin: 0; max-width: none; }
+.ch-find-box { position: relative; flex: 1; min-width: 0; display: flex; }
+.ch-find-box input { width: 100%; padding-left: 38px; border: 2px solid color-mix(in srgb, var(--period-all) 55%, var(--line)); border-radius: 10px; }
+.ch-find-box input:focus { border-color: var(--period-all); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--period-all) 25%, transparent); }
+.ch-find-icon { position: absolute; left: 11px; top: 50%; width: 18px; height: 18px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.ch-find .search button { padding: 0 18px; font-weight: 600; }
 .ch-find-results {
   position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; right: 0; padding: 8px 32px 8px 12px; border: 1px solid var(--line);
   border-radius: 10px; background: var(--panel); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); max-height: 20rem; overflow-y: auto;
@@ -6019,7 +6060,7 @@ tr.cloud-drop-on td {
 .ch-find-results .picker { margin: 0; }
 .ch-find-results p { margin: 0; }
 .ch-find-close { position: absolute; top: 4px; right: 6px; padding: 0 6px; border: 0; background: none; color: var(--muted); font-size: 1.1rem; cursor: pointer; }
-@media (max-width: 720px) { .ch-find { flex-basis: 100%; } }
+@media (max-width: 720px) { .ch-find, .ch-lookup .my-challenges, .ch-lookup .my-challenges-button { flex-basis: 100%; } .chero { padding: 16px; } }
 .my-challenges { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 4px 0 16px; }
 .my-challenges-button { flex: 0 1 auto; min-width: 280px; font-size: 1.1rem; }
 @media (max-width: 720px) { .my-challenges-button { flex: 1 1 100%; min-width: 0; } }
@@ -6118,7 +6159,9 @@ button.hc-next:hover { color: var(--text); border-color: var(--hc-b); }
 .chub-card .hc-kicker { color: var(--hc-b); }
 .chub-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px; }
 .chub-two .chub-head { margin: 0 0 4px; }
-.chub-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+/* in columns when the card is wide, so a player or count sits near its challenge, not across a wide screen (user, 2026-11-30:
+   "fix this formatting") */
+.chub-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 4px 28px; margin: 0; padding: 0; list-style: none; }
 .chub-list li { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .chub-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .chub-icon { flex: none; width: 22px; height: 22px; object-fit: contain; }
