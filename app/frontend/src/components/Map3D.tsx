@@ -31,15 +31,30 @@ const MOVE_MS = 450; // eased camera moves (picking a camera, R)
 const DRAG_RAD_PER_PX = 0.006; // follow / first person: dragging turns the view this much per pixel
 const HINT_MS = 8000;
 const HINTS_KEY = "pb3d.hints"; // which cameras already showed their one-line "how to"
-const SHORT_LABEL: Record<Camera3D, string> = { orbit: "Orbit", top: "Top", blue: "Blue end", orange: "Orange end", objective: "Objective", follow: "Follow", first: "First person" };
-const HINT: Record<"free" | "follow" | "first", string> = {
-  free: "Drag to slide · right-drag to turn · wheel to zoom · W A S D to fly · ? for all controls",
+const LENS_KEY = "pb3d.lens"; // the field of view picked with the Lens slider (degrees)
+const LENS_MIN = 30;
+const LENS_MAX = 100;
+const FLY_TO_M = 9; // double-click a player: the camera stops at most this far from them
+const FIGHT_NEAR_M = 14; // players this close to a death belong to that fight (framing, the Director)
+const GROUP_M = 15; // the Director's "group": players this close to one another
+const OBJECTIVE_NEAR_M = 18; // and players this close to the payload count as fighting over it
+const DIRECTOR_HOLD_MS = 5000; // a shot is kept at least this long (real time) unless a fight starts
+const DIRECTOR_FIGHT_MS = 1200; // a fight takes over once the current shot has run this long
+const DIRECTOR_PAUSE_MS = 6000; // grabbing the view: the Director waits this long after the last touch
+const POSE_IDLE_MS = 700; // the camera has been still this long: its spot goes into the address (?pose=)
+const SHORT_LABEL: Record<Camera3D, string> = { director: "Director", orbit: "Orbit", top: "Top", blue: "Blue end", orange: "Orange end", objective: "Objective", follow: "Follow", first: "First person" };
+type ControlKind = "free" | "follow" | "first" | "director";
+const controlKind = (c: Camera3D): ControlKind => (c === "director" ? "director" : isFreeCamera(c) ? "free" : c === "follow" ? "follow" : "first");
+const HINT: Record<ControlKind, string> = {
+  director: "The Director picks the shots for you · grab the view to steer yourself · it takes over again when you let go",
+  free: "Drag to slide · right-drag to turn · wheel to zoom · double-click a player or the floor to fly there · ? for all controls",
   follow: "Drag to swing round the player · wheel for distance · double-click to reset",
   first: "Drag to look around · wheel to zoom · double-click to look where they look",
 };
 const LEGEND_KEY = "pb3d.legend"; // "0" = the PC controls card was folded away
-const LEGEND: Record<"free" | "follow" | "first", [string, string][]> = {
-  free: [["Left-drag", "Slide"], ["Right-drag", "Turn"], ["Wheel", "Zoom"], ["W A S D", "Fly"], ["Q / E", "Down / up"], ["Shift", "Faster"], ["R", "Reset view"], ["?", "All controls"]],
+const LEGEND: Record<ControlKind, [string, string][]> = {
+  director: [["Just watch", "Automatic shots"], ["Drag / wheel", "Steer for a while"], ["Double-click", "Fly there"], ["C", "Next camera"], ["?", "All controls"]],
+  free: [["Left-drag", "Slide"], ["Right-drag", "Turn"], ["Wheel", "Zoom"], ["Double-click", "Fly to it"], ["W A S D", "Fly"], ["Q / E", "Down / up"], ["Shift", "Faster"], ["R", "Reset view"], ["?", "All controls"]],
   follow: [["Drag", "Swing round"], ["Wheel", "Distance"], ["Double-click / R", "Reset"], ["1 – 9", "Pick player"], ["?", "All controls"]],
   first: [["Drag", "Look around"], ["Wheel", "Zoom"], ["Double-click / R", "Reset"], ["1 – 9", "Pick player"], ["?", "All controls"]],
 };
@@ -63,6 +78,9 @@ export interface Map3DProps {
   onUse2D: () => void;
   banner?: ReactNode; // the "Round won" / "Checkpoint" banner, over the view in full screen
   overlay?: ReactNode; // play controls and view options: shown over the view in full screen, where the page is hidden
+  focus?: { key: number; start: number; end: number } | null; // a fight picked with N / P: the steerable cameras turn to it
+  pose?: string | null; // ?pose= of a shared link: where the camera stood ("x,y,z,tx,ty,tz"), used once at the start
+  onPose?: (pose: string | null) => void; // the camera was moved by hand and is still now (null: back on a ready-made view)
 }
 
 /** Latest value of a 2 Hz objective series at a sample. */
@@ -87,7 +105,7 @@ export default function Map3D(props: Map3DProps) {
   if (!webgl) {
     return (
       <div className="pb3d-message">
-        <p>3D playback needs WebGL, which this browser or device does not offer.</p>
+        <p>The 3D Replay Viewer needs WebGL, which this browser or device does not offer.</p>
         <button type="button" onClick={props.onUse2D}>Show the 2D map</button>
       </div>
     );
@@ -180,14 +198,18 @@ function Stage(props: Map3DProps & { data: Playback3D }) {
   latest.current = props;
   const dirty = useRef(true);
   const screen = useFullscreen(mount);
-  const engine = useRef<{ setCamera: (c: Camera3D) => void } | null>(null);
+  const engine = useRef<{ mode: () => Camera3D; setCamera: (c: Camera3D) => void; reset: () => void; setLens: (deg: number) => void; frameFight: (t0: number, t1: number) => void } | null>(null);
+  const [lens, setLens] = useState(() => { try { return clamp(Number(localStorage.getItem(LENS_KEY)) || BASE_FOV, LENS_MIN, LENS_MAX); } catch { return BASE_FOV; } });
+  const lensNow = useRef(lens);
+  lensNow.current = lens;
+  const [directorNote, setDirectorNote] = useState<string | null>(null); // what the Director is showing now
   const [mapState, setMapState] = useState<"loading" | "ok" | "none" | "failed">(props.data.model ? "loading" : "none");
   const [failed, setFailed] = useState<string | null>(null);
   const [help, setHelp] = useState(false); // the "?" list of controls
   const [playOpen, setPlayOpen] = useState(true); // the play controls over the view in full screen
   const [legend, setLegend] = useState(() => { try { return localStorage.getItem(LEGEND_KEY) !== "0"; } catch { return true; } }); // PC controls card, always on view
   const toggleLegend = () => setLegend((v) => { try { localStorage.setItem(LEGEND_KEY, v ? "0" : "1"); } catch { /* ignore */ } return !v; });
-  const legendKind = isFreeCamera(props.camera) ? "free" : props.camera === "follow" ? "follow" : "first";
+  const legendKind = controlKind(props.camera);
   const [hint, setHint] = useState<string | null>(null); // one line of "how to" the first time a camera is used
   const hasObjective = !!(props.data.objects.route?.length || props.data.objects.point);
 
@@ -197,7 +219,7 @@ function Stage(props: Map3DProps & { data: Playback3D }) {
 
   // the first time a camera is used (per browser), say in one line how to move it; goes away by itself or at the first touch
   useEffect(() => {
-    const kind = isFreeCamera(props.camera) ? "free" : props.camera === "follow" ? "follow" : "first";
+    const kind = controlKind(props.camera);
     let seen: string[] = [];
     try { seen = JSON.parse(localStorage.getItem(HINTS_KEY) || "[]"); } catch { /* private window: shown every time */ }
     if (seen.includes(kind)) { setHint(null); return; }
@@ -251,7 +273,8 @@ function Stage(props: Map3DProps & { data: Playback3D }) {
     const span = Math.max(40, x1 - x0, z1 - z0);
     scene.fog = new THREE.Fog("#0d1118", span * 1.15, span * 3.6); // far parts fade into the sky
 
-    const camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.05, span * 12);
+    let baseFov = lensNow.current; // the Lens slider
+    const camera = new THREE.PerspectiveCamera(baseFov, 1, 0.05, span * 12);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.screenSpacePanning = true;
     controls.maxDistance = span * 3;
@@ -264,11 +287,14 @@ function Stage(props: Map3DProps & { data: Playback3D }) {
     controls.panSpeed = 1.2;
     // left drag moves sideways, right drag (or Shift + left drag) turns, wheel zooms, middle drag zooms
     controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
-    controls.addEventListener("change", () => { dirty.current = true; });
+    let lastChange = 0; // when the camera last moved (the spot goes into the address once it has been still a moment)
+    controls.addEventListener("change", () => { dirty.current = true; lastChange = performance.now(); });
 
     // --- map model ---
     let disposed = false;
     const mapMaterials: MapMaterial[] = [];
+    const mapMeshes: THREE.Mesh[] = []; // for double-click: they ignore ordinary clicks (those pick players only)
+    let floorY = ys[0] - 1.5; // the free cameras stay above this
     const mapSeeThrough = (on: boolean) => {
       for (const x of mapMaterials) {
         x.m.transparent = on || x.transparent;
@@ -283,6 +309,7 @@ function Stage(props: Map3DProps & { data: Playback3D }) {
         (gltf) => {
           if (disposed) return;
           mapMaterials.push(...dressMapModel(gltf.scene));
+          gltf.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) mapMeshes.push(o as THREE.Mesh); });
           scene.add(gltf.scene);
           // a faint grid under the arena, fading out with the fog: gives the floating map a place to sit
           const floor = new THREE.Box3().setFromObject(gltf.scene).min.y - 0.6;
@@ -291,6 +318,7 @@ function Stage(props: Map3DProps & { data: Playback3D }) {
           (grid.material as THREE.Material).transparent = true;
           (grid.material as THREE.Material).opacity = 0.55;
           grid.position.set(center.x, floor, center.z);
+          floorY = floor;
           grid.raycast = () => {};
           scene.add(grid);
           mapSeeThrough(!isFreeCamera(mode));
@@ -404,7 +432,7 @@ function Stage(props: Map3DProps & { data: Playback3D }) {
       sprite.visible = false;
       sprite.renderOrder = 10;
       scene.add(sprite);
-      return [{ t: d.t_s, sprite }];
+      return [{ t: d.t_s, sprite, uid: d.user_id, pos: sprite.position.clone() }];
     });
 
     // --- payload route and cart ---
@@ -537,10 +565,179 @@ function Stage(props: Map3DProps & { data: Playback3D }) {
     const resetRide = () => {
       drag.yaw = drag.pitch = 0;
       drag.dist = 1;
-      camera.fov = BASE_FOV;
+      camera.fov = baseFov;
       camera.updateProjectionMatrix();
       dirty.current = true;
     };
+
+    // --- framing: where to stand to see a set of points (a fight, the Director's shots) ---
+    const fitP = new THREE.Vector3(), fitT = new THREE.Vector3(), off = new THREE.Vector3();
+    /** Look at the middle of `pts` from far enough to see them all; from the camera's own side unless `az` / `el` are given. */
+    function frame(pts: THREE.Vector3[], az: number | null, el: number | null, outP: THREE.Vector3, outT: THREE.Vector3) {
+      outT.set(0, 0, 0);
+      for (const v of pts) outT.add(v);
+      outT.divideScalar(pts.length);
+      let r = 5;
+      for (const v of pts) r = Math.max(r, v.distanceTo(outT));
+      const dist = clamp((r / Math.tan((camera.fov * Math.PI) / 360)) * 1.25 + 6, 14, span * 0.9);
+      if (mode === "top") { outP.set(outT.x, outT.y + dist, outT.z + 0.01); return; }
+      off.subVectors(camera.position, controls.target);
+      const a = az ?? Math.atan2(off.x, off.z);
+      const e = el ?? clamp(Math.atan2(off.y, Math.hypot(off.x, off.z)), 0.7, 1.15); // from above: walls hide less
+      outP.set(outT.x + Math.sin(a) * Math.cos(e) * dist, outT.y + Math.sin(e) * dist, outT.z + Math.cos(a) * Math.cos(e) * dist);
+    }
+    /** Eased move of a steerable camera to a spot (straight there with reduced motion). */
+    function glideTo(pos: THREE.Vector3, target: THREE.Vector3) {
+      if (reducedMotion) {
+        tw.on = false;
+        camera.position.copy(pos);
+        controls.target.copy(target);
+      } else {
+        tw.fromP.copy(camera.position);
+        tw.fromT.copy(controls.target);
+        tw.toP.copy(pos);
+        tw.toT.copy(target);
+        tw.t0 = performance.now();
+        tw.on = true;
+      }
+      controls.update();
+      dirty.current = true;
+    }
+    const inPlay = (v: { x: number; z: number }) => v.x > x0 - 10 && v.x < x1 + 10 && v.z > z0 - 10 && v.z < z1 + 10; // not in a load-in room
+    /** Players on the map at a sample, with their head position. */
+    function playersAt(s: number) {
+      const out: { o: PlayerObj; v: THREE.Vector3 }[] = [];
+      for (const o of players) {
+        const pose = poseAt(o.track, s);
+        if (pose && inPlay(pose)) out.push({ o, v: new THREE.Vector3(pose.x, pose.y, pose.z) });
+      }
+      return out;
+    }
+    /** Where a fight happened: the deaths in it and everyone near them when it started. */
+    function fightPoints(t0: number, t1: number): THREE.Vector3[] {
+      const spots = skulls.filter((sk) => sk.t >= t0 - 0.01 && sk.t <= t1 + 0.01).map((sk) => sk.pos);
+      if (!spots.length) return [];
+      const near = playersAt(clamp(t0 * hz, 0, data.samples - 1)).filter(({ v }) => spots.some((d) => d.distanceTo(v) < FIGHT_NEAR_M));
+      return [...spots, ...near.map(({ v }) => v)];
+    }
+    function frameFight(t0: number, t1: number) {
+      if (!controls.enabled || mode === "director") return; // riding stays with the player; the Director finds fights itself
+      const pts = fightPoints(t0, t1);
+      if (!pts.length) return;
+      frame(pts, null, null, fitP, fitT);
+      moved = true;
+      glideTo(fitP, fitT);
+    }
+    function reset() {
+      if (controls.enabled) setCamera(mode);
+      else resetRide();
+    }
+    function setLens(deg: number) {
+      baseFov = deg;
+      camera.fov = deg;
+      camera.updateProjectionMatrix();
+      dirty.current = true;
+    }
+
+    // --- the camera spot in the address (?pose=), so "Copy link" opens the same view ---
+    let moved = false; // moved by hand since the last ready-made view
+    const fmt = (v: THREE.Vector3) => [v.x, v.y, v.z].map((n) => n.toFixed(1)).join(",");
+    const parsePose = (text: string | null | undefined) => {
+      const n = (text ?? "").split(",").map(Number);
+      return n.length === 6 && n.every(Number.isFinite) ? n : null;
+    };
+
+    // --- the Director: picks the shot by itself (fights, then the objective, then the biggest group, else the overview) ---
+    type Shot = { kind: "fight" | "payload" | "point" | "group" | "overview"; ids: string[]; fixed: THREE.Vector3[]; t?: number; deaths?: number };
+    const dir = { shot: null as Shot | null, since: 0, evalAt: 0, pausedUntil: 0, second: -1, az: 0.9, last: 0 };
+    const dirP = new THREE.Vector3(), dirT = new THREE.Vector3();
+    let note: string | null = null;
+    const say = (text: string | null) => { if (text !== note) { note = text; setDirectorNote(text); } };
+    /** Someone grabbed the view: remember it for the address, and the Director waits until they let go for a while. */
+    function steered() {
+      moved = true;
+      if (mode !== "director") return;
+      dir.pausedUntil = performance.now() + DIRECTOR_PAUSE_MS;
+      say("You are steering: the Director takes over again in a moment");
+    }
+    controls.addEventListener("start", steered);
+    function chooseShot(second: number): Shot {
+      const here = playersAt(clamp(second * hz, 0, data.samples - 1));
+      const ids = (list: typeof here) => list.map(({ o }) => o.track.user_id);
+      const fight = skulls.filter((sk) => sk.t >= second - 2 && sk.t <= second + 4); // a replay knows what is coming
+      if (fight.length) {
+        const spots = fight.map((sk) => sk.pos);
+        return { kind: "fight", ids: ids(here.filter(({ v }) => spots.some((d) => d.distanceTo(v) < FIGHT_NEAR_M))), fixed: spots, t: fight[0].t, deaths: fight.length };
+      }
+      if (cart?.visible) {
+        const at = cart.position;
+        const by = here.filter(({ v }) => v.distanceTo(at) < OBJECTIVE_NEAR_M);
+        if (by.length >= 2) return { kind: "payload", ids: ids(by), fixed: [at] };
+      }
+      if (point) {
+        const [px, pz, pr] = point;
+        const by = here.filter(({ v }) => Math.hypot(v.x - px, v.z - pz) < pr + 8);
+        if (by.length >= 2) return { kind: "point", ids: ids(by), fixed: [new THREE.Vector3(px, pointY + 1, pz)] };
+      }
+      let best: typeof here = [];
+      for (const a of here) {
+        const group = here.filter(({ v }) => v.distanceTo(a.v) < GROUP_M);
+        if (group.length > best.length) best = group;
+      }
+      if (best.length >= 3) return { kind: "group", ids: ids(best), fixed: [] };
+      return { kind: "overview", ids: ids(here), fixed: [] };
+    }
+    const shotText = (sh: Shot) =>
+      sh.kind === "fight" ? `Fight · ${sh.deaths} ${sh.deaths === 1 ? "death" : "deaths"}`
+        : sh.kind === "payload" ? "The payload" : sh.kind === "point" ? "The capture point"
+          : sh.kind === "group" ? `Group of ${sh.ids.length}` : "Overview";
+    function directorStep(now: number) {
+      const p = latest.current;
+      const dt = Math.min(0.1, Math.max(0, (now - dir.last) / 1000));
+      dir.last = now;
+      if (now < dir.pausedUntil) return;
+      const jumped = dir.second >= 0 && Math.abs(p.second - dir.second) > 3; // a seek: cut straight to what is there
+      let cut = false;
+      if (!dir.shot || jumped || now >= dir.evalAt) {
+        dir.evalAt = now + 400;
+        const next = chooseShot(p.second);
+        const cur = dir.shot;
+        if (cur && !jumped && cur.kind === next.kind && cur.t === next.t) { cur.ids = next.ids; cur.fixed = next.fixed; cur.deaths = next.deaths; }
+        else if (!cur || jumped || now - dir.since > DIRECTOR_HOLD_MS || (next.kind === "fight" && cur.kind !== "fight" && now - dir.since > DIRECTOR_FIGHT_MS)) {
+          dir.shot = next;
+          dir.since = now;
+          cut = true;
+        }
+      }
+      if (p.second !== dir.second) dir.az += dt * 0.05; // a slow drift round the action while the match plays
+      dir.second = p.second;
+      const shot = dir.shot!;
+      say(shotText(shot));
+      const s = clamp(p.second * hz, 0, data.samples - 1);
+      const pts = [...shot.fixed];
+      for (const id of shot.ids) {
+        const o = byId.get(id);
+        const pose = o ? poseAt(o.track, s) : null;
+        if (pose) pts.push(new THREE.Vector3(pose.x, pose.y, pose.z));
+      }
+      const place = () => { if (pts.length) frame(pts, dir.az, 0.8, dirP, dirT); else presetPose("orbit", dirP, dirT); };
+      place();
+      if (cut && dirT.distanceTo(controls.target) > span * 0.3) { // somewhere else entirely: a cut from a new side
+        dir.az += (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.7);
+        place();
+        camera.position.copy(dirP);
+        controls.target.copy(dirT);
+      } else if (reducedMotion) {
+        camera.position.copy(dirP);
+        controls.target.copy(dirT);
+      } else {
+        const k = 1 - Math.exp(-dt * 2.2);
+        camera.position.lerp(dirP, k);
+        controls.target.lerp(dirT, k);
+      }
+      settling = camera.position.distanceTo(dirP) > 0.05 || controls.target.distanceTo(dirT) > 0.05 ? 1 : 0;
+      dirty.current = true;
+    }
 
     let started = false;
     function setCamera(next: Camera3D) {
@@ -553,10 +750,19 @@ function Stage(props: Map3DProps & { data: Playback3D }) {
       if (!isFreeCamera(next)) { camera.near = 0.05; camera.updateProjectionMatrix(); } // riding: close to the player's head
       mapSeeThrough(!isFreeCamera(next));
       const glide = started && !reducedMotion;
+      const first = !started;
       started = true;
       tw.on = blend.on = false;
+      moved = false;
+      dir.shot = null;
+      dir.pausedUntil = 0;
+      dir.second = -1;
+      if (next !== "director") say(null);
+      if (!first) latest.current.onPose?.(null); // a ready-made view again: no camera spot in the address
       if (controls.enabled) {
         presetPose(next, tw.toP, tw.toT);
+        const shared = first && next !== "director" ? parsePose(latest.current.pose) : null; // opened from a link with ?pose=
+        if (shared) { tw.toP.set(shared[0], shared[1], shared[2]); tw.toT.set(shared[3], shared[4], shared[5]); }
         if (glide) {
           if (!wasFree) { // leaving a ride: start from the camera's own view, looking ahead
             camera.getWorldDirection(look);
@@ -579,7 +785,7 @@ function Stage(props: Map3DProps & { data: Playback3D }) {
       }
       dirty.current = true;
     }
-    engine.current = { setCamera };
+    engine.current = { mode: () => mode, setCamera, reset, setLens, frameFight };
     setCamera(mode);
 
     // --- keyboard: W A S D move (Shift = faster), Q / E down / up, R puts the camera back (orbit and top-down only) ---
@@ -591,9 +797,9 @@ function Stage(props: Map3DProps & { data: Playback3D }) {
       if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
       if (e.key === "?") { setHelp((h) => !h); return; }
       const k = e.key.toLowerCase();
-      if (k === "r") { if (controls.enabled) setCamera(mode); else resetRide(); return; } // free: back to the camera's own spot; riding: look where the player looks
+      if (k === "r") { reset(); return; } // free: back to the camera's own spot; riding: look where the player looks
       if (!controls.enabled) return;
-      if (k.length === 1 && "wasdqe".includes(k)) { held.add(k); tw.on = false; e.preventDefault(); dirty.current = true; }
+      if (k.length === 1 && "wasdqe".includes(k)) { held.add(k); tw.on = false; steered(); e.preventDefault(); dirty.current = true; }
     };
     const onKeyUp = (e: KeyboardEvent) => { fast = e.shiftKey; held.delete(e.key.toLowerCase()); };
     const onBlur = () => { held.clear(); fast = false; };
@@ -661,13 +867,53 @@ function Stage(props: Map3DProps & { data: Playback3D }) {
       else { camera.fov = clamp(camera.fov * f, 8, 100); camera.updateProjectionMatrix(); }
       dirty.current = true;
     };
-    const onDouble = () => { if (!isFreeCamera(mode)) resetRide(); };
+    const aim = (e: MouseEvent) => {
+      const box = renderer.domElement.getBoundingClientRect();
+      ray.setFromCamera(new THREE.Vector2(((e.clientX - box.left) / box.width) * 2 - 1, -((e.clientY - box.top) / box.height) * 2 + 1), camera);
+    };
+    const playerHit = () => ray.intersectObjects(pickable.filter((o) => o.parent?.visible !== false && o.parent?.parent?.visible !== false), false)[0];
+    // double-click: riding puts the camera back; the steerable cameras fly to the player (and pick them) or the spot
+    const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const spot = new THREE.Vector3();
+    const onDouble = (e: MouseEvent) => {
+      if (!isFreeCamera(mode)) { resetRide(); return; }
+      aim(e);
+      const hit = playerHit();
+      off.subVectors(camera.position, controls.target);
+      if (hit) {
+        const uid = hit.object.userData.uid as string;
+        const o = byId.get(uid);
+        if (!o) return;
+        fitT.copy(o.group.position);
+        off.setLength(clamp(off.length(), 4, FLY_TO_M));
+        if (latest.current.follow !== uid) latest.current.onPick(uid);
+      } else {
+        const hits: THREE.Intersection[] = [];
+        for (const m of mapMeshes) if (m.visible) THREE.Mesh.prototype.raycast.call(m, ray, hits);
+        hits.sort((a, b) => a.distance - b.distance);
+        if (hits[0]) fitT.copy(hits[0].point);
+        else {
+          ground.constant = -controls.target.y; // no map model: the level the camera looks at
+          if (!ray.ray.intersectPlane(ground, spot)) return;
+          fitT.copy(spot);
+        }
+        off.setLength(clamp(off.length() * 0.6, 8, Math.max(8, off.length())));
+      }
+      fitP.copy(fitT).add(off);
+      steered();
+      glideTo(fitP, fitT);
+    };
+    let lastClick = { at: 0, x: 0, y: 0 };
     const onUp = (e: PointerEvent) => {
       ride = null;
       if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
-      const box = renderer.domElement.getBoundingClientRect();
-      ray.setFromCamera(new THREE.Vector2(((e.clientX - box.left) / box.width) * 2 - 1, -((e.clientY - box.top) / box.height) * 2 + 1), camera);
-      const hit = ray.intersectObjects(pickable.filter((o) => o.parent?.visible !== false && o.parent?.parent?.visible !== false), false)[0];
+      // the second click of a double-click does not pick again (it would let go of the player the first click picked)
+      const now = performance.now();
+      const again = now - lastClick.at < 450 && Math.hypot(e.clientX - lastClick.x, e.clientY - lastClick.y) < 8;
+      lastClick = { at: again ? 0 : now, x: e.clientX, y: e.clientY };
+      if (again) return;
+      aim(e);
+      const hit = playerHit();
       if (hit) latest.current.onPick(hit.object.userData.uid as string);
     };
     renderer.domElement.addEventListener("pointerdown", onDown);
@@ -886,9 +1132,16 @@ function Stage(props: Map3DProps & { data: Playback3D }) {
           controls.target.lerpVectors(tw.fromT, tw.toT, e);
           if (k >= 1) tw.on = false;
           dirty.current = true;
-        }
+        } else if (mode === "director") directorStep(now);
         fly(now);
         controls.update(); // damping: carries on gliding after the mouse is released (marks the frame dirty while it moves)
+        // never under the map: below the lowest part of it there is nothing to see, and the controls get confusing
+        if (camera.position.y < floorY + 1) { camera.position.y = floorY + 1; dirty.current = true; }
+        // moved by hand and still for a moment: the spot goes into the address (Copy link keeps it)
+        if (moved && mode !== "director" && !tw.on && !held.size && now - lastChange > POSE_IDLE_MS) {
+          moved = false;
+          latest.current.onPose?.(`${fmt(camera.position)},${fmt(controls.target)}`);
+        }
         // depth precision: a near plane that grows with the distance keeps surfaces centimetres apart (floor / ring / route)
         // from flickering when the camera is far away, and still lets you get close
         const near = clamp(camera.position.distanceTo(controls.target) * 0.01, 0.05, 2);
@@ -920,6 +1173,7 @@ function Stage(props: Map3DProps & { data: Playback3D }) {
       renderer.domElement.removeEventListener("dblclick", onDouble);
       controls.dispose();
       engine.current = null;
+      setDirectorNote(null);
       scene.traverse((o) => {
         const m = o as THREE.Mesh;
         m.geometry?.dispose();
@@ -939,8 +1193,20 @@ function Stage(props: Map3DProps & { data: Playback3D }) {
   }, [props.data]);
 
   useEffect(() => {
-    engine.current?.setCamera(props.camera);
+    // not again on the first render (the scene has just started on this camera, maybe at a shared link's ?pose=)
+    if (engine.current && engine.current.mode() !== props.camera) engine.current.setCamera(props.camera);
   }, [props.camera]);
+
+  useEffect(() => {
+    engine.current?.setLens(lens);
+    try { localStorage.setItem(LENS_KEY, String(lens)); } catch { /* private window: this visit only */ }
+  }, [lens]);
+
+  // N / P (or the fight buttons) picked a fight: a steerable camera turns to where it happens
+  const focus = props.focus;
+  useEffect(() => {
+    if (focus) engine.current?.frameFight(focus.start, focus.end);
+  }, [focus]);
 
   // follow / first person need someone to look from: the first player on the map. Only when the camera is switched to
   // one of them: letting go of the player while riding (Esc, the roster) puts the camera back, and must not pick someone else
@@ -962,6 +1228,13 @@ function Stage(props: Map3DProps & { data: Playback3D }) {
           <button key={c.value} type="button" className={c.value === props.camera ? "active" : ""} aria-pressed={c.value === props.camera}
             title={c.help} onClick={() => props.onCamera(c.value)}>{SHORT_LABEL[c.value]}</button>
         ))}
+        <button type="button" className="pb3d-reset" title="Put the camera back (R)" aria-label="Put the camera back" onClick={() => engine.current?.reset()}>⟲</button>
+        <label className="pb3d-lens" title="Lens: a wider or narrower view (field of view)">
+          Lens
+          <input type="range" min={LENS_MIN} max={LENS_MAX} step={5} value={lens} aria-label="Lens (field of view, degrees)"
+            onChange={(e) => setLens(Number(e.target.value))} />
+          <span>{lens}°</span>
+        </label>
         <button type="button" className="pb3d-full" aria-pressed={screen.full} aria-label={screen.full ? "Leave full screen" : "Full screen"}
           title={screen.full ? "Leave full screen (Esc)" : "Full screen"} onClick={screen.toggle}>{screen.full ? "✕" : "⛶"}</button>
         <button type="button" className={`pb3d-help-btn${help ? " active" : ""}`} aria-expanded={help} aria-label="Show the controls" title="How to move around (?)"
@@ -991,13 +1264,15 @@ function Stage(props: Map3DProps & { data: Playback3D }) {
         <div className="pb3d-help" role="dialog" aria-label="3D controls">
           <div className="pb3d-help-head"><strong>Moving around</strong><button type="button" aria-label="Close" onClick={() => setHelp(false)}>×</button></div>
           <dl>
-            {CONTROL_HELP.filter((r) => !r.only || r.only === (isFreeCamera(props.camera) ? "free" : props.camera) || (r.only === "ride" && !isFreeCamera(props.camera))).map((r) => (
+            {CONTROL_HELP.filter((r) => !r.only || r.only === (isFreeCamera(props.camera) ? "free" : props.camera) || (r.only === "ride" && !isFreeCamera(props.camera))
+              || (r.only === "director" && props.camera === "director")).map((r) => (
               <div key={`${r.only}${r.keys}`}><dt>{r.keys}</dt><dd>{r.does}</dd></div>
             ))}
           </dl>
         </div>
       )}
       {hint && !help && <div className="pb3d-hint" role="status">{hint}</div>}
+      {props.camera === "director" && directorNote && <div className="pb3d-director" aria-live="polite"><span>Director</span> {directorNote}</div>}
       {failed && <div className="pb3d-message overlay"><p>{failed}</p><button type="button" onClick={props.onUse2D}>Show the 2D map</button></div>}
       {mapState === "loading" && <div className="pb3d-note">Loading the map…</div>}
       {mapState === "failed" && <div className="pb3d-note">The map model could not be loaded: players only.</div>}

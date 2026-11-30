@@ -80,7 +80,7 @@ export default function Heatmap3DView(props: Props) {
       <div className="pb3d-message">
         <p className="muted">
           {data.data.matches_3d < data.data.matches
-            ? `No 3D positions yet for ${data.data.matches === 1 ? "this match" : "these matches"}: they are recorded for matches imported since 3D playback arrived.`
+            ? `No 3D positions yet for ${data.data.matches === 1 ? "this match" : "these matches"}: they are recorded for matches imported since the 3D Replay Viewer arrived.`
             : "No position data for this selection."}
         </p>
         <button type="button" onClick={props.onUse2D}>Show the 2D map</button>

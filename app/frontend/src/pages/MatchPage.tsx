@@ -222,8 +222,10 @@ const TABS: [Tab, string][] = [
   ["gear", "Weapons, ordnance, tac mods"],
   ["timeline", "Score and events over time"],
   ["heatmap", "Where everyone went"],
-  ["playback", "Watch the positions move"],
+  ["playback", "Watch the match in 2D or 3D"],
 ];
+// names on the tabs where the key alone reads wrong; the address keeps the key (?tab=playback), so old links still work
+const TAB_NAME: Partial<Record<Tab, string>> = { playback: "Replay Viewer" }; // user, 2026-11-30: was "Playback"
 
 function TimelineTab({ id }: { id: number }) {
   const t = useApi(() => getTimeline(id), `t${id}`);
@@ -393,7 +395,7 @@ function MatchContent({ id }: { id: number }) {
           <div className="tabs section-tabs" role="tablist" aria-label="Match views" ref={tabStrip}>
             {tabs.map(([t, hint]) => (
               <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "tab active" : "tab"} onClick={() => setTab(t)}>
-                <span className="tab-label">{title(t)}</span>
+                <span className="tab-label">{TAB_NAME[t] ?? title(t)}</span>
                 <span className="tab-hint">{hint}</span>
               </button>
             ))}

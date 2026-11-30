@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import { Link } from "react-router";
 import { getMatchThumbnails, type MatchSummary, type MatchTag } from "../api";
-import { duration, instant, minimapUrl, modeLabel, scoreText, title } from "../format";
+import { duration, instant, minimapUrl, modeLabel, scoreText, title, ukDateTime } from "../format";
 import { useApi } from "../useApi";
 import { LocalTime, TeamBadge } from "./common";
 import { EmptyState } from "./ui";
@@ -115,6 +115,56 @@ function Card({ m, heat, compact = false }: { m: MatchSummary; heat: string | un
   );
 }
 
+/** "5 min ago" / "3 h ago" inside the last 24 hours, then the day and time on the viewer's clock. */
+function when(iso: string, now = Date.now()): string {
+  const d = instant(iso);
+  const min = (now - d.getTime()) / 60000;
+  if (Number.isNaN(min)) return iso.slice(0, 16).replace("T", " ");
+  if (min < 1) return "just now";
+  if (min < 60) return `${Math.round(min)} min ago`;
+  if (min < 24 * 60) return `${Math.round(min / 60)} h ago`;
+  return d.toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+const ROW_NAMES = 3; // names per team on a home page row
+
+/** One home page row (user, 2026-11-30: "tidy up the Latest matches pane, it's too cluttered"): map and winner, then
+ * score, when and how long, then one plain line of names (blue vs orange). Only Close / Stomp stay as a tag; the match
+ * number, player count and the other tags are on the Matches page and the match itself. */
+function Row({ m, heat }: { m: MatchSummary; heat: string | undefined }) {
+  const tag = m.tags?.find((t) => t === "close" || t === "stomp");
+  const team = (side: "blue" | "orange") => {
+    const all = (m.players ?? []).filter((p) => p.team === side);
+    if (!all.length) return null;
+    const more = all.length - ROW_NAMES;
+    return <span className={`row-team ${side}`}>{all.slice(0, ROW_NAMES).map((p) => p.name).join(", ")}{more > 0 && <span className="muted"> +{more}</span>}</span>;
+  };
+  const blue = team("blue"), orange = team("orange");
+  return (
+    <Link to={`/matches/${m.id}`} className="match-row" title={`Match #${m.id} · ${modeLabel(m.mode)} · ${m.player_count ?? "?"} players`}>
+      <MatchThumb map={m.map} heat={heat} />
+      <div className="match-row-body">
+        <div className="match-row-line">
+          <strong>{title(m.map)}</strong>
+          <span className="muted match-row-mode">{modeLabel(m.mode)}</span>
+          <span className="match-row-end"><TeamBadge team={m.winner} /></span>
+        </div>
+        <div className="match-row-line muted">
+          <span className="match-row-score">{scoreText(m)}</span>
+          <span title={`Your time. UK time: ${ukDateTime(m.started_at)}`}>{when(m.started_at)}</span>
+          <span>{duration(m.duration_s)}</span>
+          {tag && <span className={`match-tag ${tag} match-row-end`} title={tagHint(tag, m)}>{TAG_LABEL[tag]}</span>}
+        </div>
+        {(blue || orange) && (
+          <div className="match-row-line match-row-names">
+            {blue}{blue && orange && <span className="muted"> vs </span>}{orange}
+          </div>
+        )}
+      </div>
+    </Link>
+  );
+}
+
 /** Visual match list: minimap thumbnail with team heat, score, winner, tags and (when loaded) the players' names.
  * `compact`: one short row per match, small thumbnail on the left (home page, beside the live video); when the list is
  * wide enough the tags and names sit beside the score (styles.css, container query on .live-latest-matches).
@@ -125,7 +175,7 @@ export function MatchCards({ matches, compact = false, byDay = false }: { matche
   if (!byDay || compact) {
     return (
       <div className={compact ? "match-cards compact" : "match-cards"}>
-        {matches.map((m) => <Card key={m.id} m={m} heat={thumbnails[m.id]} compact={compact} />)}
+        {matches.map((m) => (compact ? <Row key={m.id} m={m} heat={thumbnails[m.id]} /> : <Card key={m.id} m={m} heat={thumbnails[m.id]} />))}
       </div>
     );
   }

@@ -186,7 +186,7 @@ function hasObjective(p: Playback): boolean {
 function CameraOptions({ hasObjective: objective }: { hasObjective: boolean }) {
   return (
     <>
-      {(["View", "Ride a player"] as const).map((g) => (
+      {(["Automatic", "View", "Ride a player"] as const).map((g) => (
         <optgroup key={g} label={g}>
           {CAMERAS.filter((x) => x.group === g && (x.value !== "objective" || objective)).map((x) => (
             <option key={x.value} value={x.value}>{x.label}</option>
@@ -201,7 +201,8 @@ function CameraOptions({ hasObjective: objective }: { hasObjective: boolean }) {
  * Animated player dots over the minimap, driven by the 2 Hz position tracks, with scoreboard, objective (payload route /
  * capture point), roster, fights, death summary, loadout changes and event markers.
  * `clock` = a shared clock (compare mode); `compact` = only scoreboard, map and feed. With `matchId` (single match, not
- * compare) the map can switch to 3D (Map3D) and the view is kept in the address: ?view=3d&cam=&player=&t=&until=.
+ * compare) the map can switch to 3D (Map3D) and the view is kept in the address: ?view=3d&cam=&pose=&player=&t=&until=
+ * (pose = where a hand-moved 3D camera stands, so "Copy link" opens the same view).
  * In compare mode PlaybackCompare chooses the view for both sides (`view3d`, `camera3d`).
  */
 export function PlaybackView({ playback, clock, compact = false, label, matchId, view3d = false, camera3d = "orbit" }: {
@@ -228,6 +229,8 @@ export function PlaybackView({ playback, clock, compact = false, label, matchId,
   const cameraNow = useRef(camera);
   cameraNow.current = camera;
   const until = linked ? Number(params.get("until")) || 0 : 0; // a clip link: stop here
+  const [startPose] = useState(() => (linked ? params.get("pose") : null)); // the 3D camera spot of a shared link (used once)
+  const [focus, setFocus] = useState<{ key: number; start: number; end: number } | null>(null); // the fight N / P picked (3D turns to it)
   const [copied, setCopied] = useState("");
   const setParam = useCallback((changes: Record<string, string | null>) => {
     setParams((prev) => {
@@ -317,14 +320,13 @@ export function PlaybackView({ playback, clock, compact = false, label, matchId,
       c.setPlaying(true);
     } else c.setPlaying((p) => !p);
   }, [c, second, end, hz]);
-  const nextFight = () => {
-    const f = fights.find((x) => x.start - 2 > second + 0.5);
-    if (f) jump(Math.max(0, f.start - 2));
+  const goToFight = (f: Fight | undefined) => {
+    if (!f) return;
+    jump(Math.max(0, f.start - 2));
+    setFocus({ key: Date.now(), start: f.start, end: f.end });
   };
-  const prevFight = () => {
-    const f = [...fights].reverse().find((x) => x.start - 2 < second - 2);
-    if (f) jump(Math.max(0, f.start - 2));
-  };
+  const nextFight = () => goToFight(fights.find((x) => x.start - 2 > second + 0.5));
+  const prevFight = () => goToFight([...fights].reverse().find((x) => x.start - 2 < second - 2));
 
   // roster order (blue, then orange): keys 1-9, 0 pick a player
   const order = useMemo(() => [1, 2].flatMap((team) => playback.players.filter((p) => (p.points.find((q) => q)?.[2] ?? 0) === team)), [playback.players]);
@@ -345,7 +347,7 @@ export function PlaybackView({ playback, clock, compact = false, label, matchId,
       const k = list.findIndex((x) => x.value === cameraNow.current);
       const next = list[(k + 1) % list.length].value;
       cameraNow.current = next;
-      setParam({ cam: next === "orbit" ? null : next });
+      setParam({ cam: next === "orbit" ? null : next, pose: null });
     } else if (e.key === " ") {
       e.preventDefault();
       toggle();
@@ -693,7 +695,7 @@ export function PlaybackView({ playback, clock, compact = false, label, matchId,
   const pos = (s: number) => `${(s / total) * 100}%`;
 
   return (
-    <div className={`playback pb-fs${screen.fakeClass}${screen.full ? " is-full" : ""}`} ref={root} tabIndex={0} onKeyDown={onKey} aria-label="Match playback (space: play / pause, arrow keys: skip, , .: one step, Home / End, [ ]: speed, N / P: next / previous fight)">
+    <div className={`playback pb-fs${screen.fakeClass}${screen.full ? " is-full" : ""}`} ref={root} tabIndex={0} onKeyDown={onKey} aria-label="Replay Viewer (space: play / pause, arrow keys: skip, , .: one step, Home / End, [ ]: speed, N / P: next / previous fight)">
       {label && <h3 className="pb-label">{label}</h3>}
       <div className="pb-score">
         <div className="pb-team blue">
@@ -834,7 +836,9 @@ export function PlaybackView({ playback, clock, compact = false, label, matchId,
             <Stage3DBoundary onUse2D={() => setParam({ view: null })}>
               <Suspense fallback={<div className="pb3d-message"><p className="muted">Loading 3D…</p></div>}>
                 <Map3D id={matchId} playback={playback} second={second} follow={follow} onPick={pick} camera={camera} names={names}
-                  onCamera={(c) => { cameraNow.current = c; setParam({ cam: c === "orbit" ? null : c }); }}
+                  onCamera={(c) => { cameraNow.current = c; setParam({ cam: c === "orbit" ? null : c, pose: null }); }}
+                  focus={focus} pose={startPose}
+                  onPose={linked ? (v) => { if ((params.get("pose") ?? null) !== v) setParam({ pose: v }); } : undefined}
                   trailSeconds={trail / hz} trailColor={trailColor} deaths={deaths} swaps={swapLabels} weapons={weapons} hands={hands}
                   banner={banner ? <div className="pb-banner" aria-live="polite">{eventLabel(banner)}</div> : null}
                   overlay={!clock && (

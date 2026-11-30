@@ -11,6 +11,7 @@ import { Avatar, useAvatars } from "./Avatar";
    page shuffles them on every visit and turns to the next one every few seconds, held while pointed at. */
 
 const FACT_MS = 7_000;
+const RECHECK_MS = 15_000; // the standings are still being counted (after a restart): ask again this often
 const PLACES = ["gold", "silver", "bronze"] as const;
 
 type Fact = { key: string; kicker: string; body: ReactNode };
@@ -130,7 +131,15 @@ function Podium({ top }: { top: ChallengeHighlights["top"] }) {
 }
 
 function Launched({ w }: { w: ChallengeWindow | null }) {
-  const h = useApi(getChallengeHighlights, "challenge-highlights").data;
+  // after a restart the first count takes a minute or two: ask again by itself until the standings are there (user,
+  // 2026-11-30: the "being counted" line stayed until the page was reloaded)
+  const [ask, setAsk] = useState(0);
+  const h = useApi(getChallengeHighlights, `challenge-highlights:${ask}`).data;
+  useEffect(() => {
+    if (!h?.calculating) return;
+    const t = setTimeout(() => setAsk((n) => n + 1), RECHECK_MS);
+    return () => clearTimeout(t);
+  }, [h, ask]);
   const facts = useMemo(() => (h ? buildFacts(h, w) : []), [h, w]);
   return (
     <section className="hc-banner" aria-labelledby="hc-title">
@@ -145,7 +154,7 @@ function Launched({ w }: { w: ChallengeWindow | null }) {
           <Facts facts={facts} />
         </>
       ) : (
-        <p className="muted hc-wait">{h?.calculating ? "The standings are being counted. Check back in a few minutes." : "Loading the standings…"}</p>
+        <p className="muted hc-wait">{h?.calculating ? "The standings are being counted: they show here by themselves in a minute or two." : "Loading the standings…"}</p>
       )}
     </section>
   );

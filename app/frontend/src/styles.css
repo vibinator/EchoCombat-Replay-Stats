@@ -1284,6 +1284,37 @@ kbd {
     max-height: 340px;
   }
 }
+/* home "Latest matches" rows (user, 2026-11-30: "too cluttered"): small thumbnail, three quiet lines (map + winner;
+   score, when, length and Close / Stomp; blue vs orange names), each cut off with an ellipsis instead of wrapping */
+.match-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 10px 5px 5px;
+  border: 1px solid var(--accent-line, var(--line));
+  border-radius: 10px;
+  background: var(--panel);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.15s, background 0.15s;
+}
+.match-row:hover { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 6%, var(--panel)); text-decoration: none; }
+.match-row .match-card-thumb { width: 84px; height: 52px; flex-shrink: 0; border-radius: 6px; overflow: hidden; }
+.match-row-body { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.match-row-line { display: flex; align-items: center; gap: 0 8px; min-width: 0; white-space: nowrap; overflow: hidden; font-size: 0.8rem; }
+.match-row-line:first-child { font-size: 0.95rem; }
+.match-row-line > * { flex: none; }
+.match-row-line > .match-row-names, .match-row-names > * { overflow: hidden; text-overflow: ellipsis; }
+.match-row-line:not(.match-row-names) > span + span:not(.match-row-end)::before { content: "·"; margin-right: 8px; color: var(--muted); }
+.match-row-line > .match-row-mode::before { content: none; }
+.match-row-line > .match-row-mode { font-size: 0.78rem; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
+.match-row-end { margin-left: auto; }
+.match-row .team-badge { font-size: 0.72rem; padding: 1px 8px; }
+.match-row .match-tag { font-size: 0.68rem; padding: 0 6px; }
+.match-row-score { color: var(--text); font-weight: 600; }
+.match-row-names { display: block; text-overflow: ellipsis; font-size: 0.78rem; }
+.match-row-names .row-team.blue { color: color-mix(in srgb, var(--blue) 75%, var(--text)); }
+.match-row-names .row-team.orange { color: color-mix(in srgb, var(--orange) 75%, var(--text)); }
 /* compact match rows: thumbnail left, details right; rows keep their full height (never squeezed to fit) */
 .match-cards.compact {
   grid-template-columns: 1fr;
@@ -3906,6 +3937,66 @@ button.small {
   min-width: 30px;
   padding: 4px 0;
   border-radius: 50%;
+}
+/* reset button, Lens slider (user, 2026-11-30: "make the 3D Replay Viewer more user friendly and easier to use") */
+.pb3d-bar .pb3d-reset {
+  min-width: 30px;
+  padding: 4px 0;
+  font-size: 15px;
+}
+.pb3d-bar .pb3d-lens {
+  pointer-events: auto;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  background: rgba(10, 12, 16, 0.72);
+  color: #e6e9ef;
+  font: 600 12px/1.2 system-ui, sans-serif;
+}
+.pb3d-bar .pb3d-lens input {
+  width: 84px;
+  margin: 0;
+  padding: 0;
+  accent-color: #19d9fc;
+  box-shadow: none;
+}
+.pb3d-bar .pb3d-lens span {
+  min-width: 2.6em;
+  color: #9aa4b2;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 640px) { .pb3d-bar .pb3d-lens input { width: 56px; } }
+/* what the Director is showing (top middle, clear of the controls card on the left) */
+.pb3d-director {
+  z-index: 3;
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 24px);
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(25, 217, 252, 0.45);
+  background: rgba(10, 12, 16, 0.78);
+  color: #fff;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.pb3d-director span {
+  margin-right: 6px;
+  color: #19d9fc;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.7rem;
 }
 .pb3d-help {
   z-index: 3; /* above the canvas and the name labels */
