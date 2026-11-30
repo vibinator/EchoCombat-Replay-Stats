@@ -21,7 +21,7 @@ from fastapi import APIRouter, Query, Request
 from sqlalchemy import func, select
 
 from .. import auth, combat_achievements, icons, profile_achievements
-from ..achievements import MIN_PER_TEAM, RULES, Game, evaluate, icon_file, in_window, medal_times, overall, rule_notes, unlock_dates, unlock_threshold
+from ..achievements import FULL_GAME_S, MIN_PER_TEAM, RULES, Game, evaluate, icon_file, in_window, medal_times, overall, rule_notes, unlock_dates, unlock_threshold
 from ..admin_actions import (WINDOW_KEYS, achievements_counting, achievements_launched, achievements_visibility,
                              challenge_window, mega_visible, previews_can_see, window_active)
 from .. import achievements as engine, gear as gear_tables
@@ -466,9 +466,11 @@ def _compute_ranking(sessions, window: tuple) -> dict:
     changed = False
     evaluated: dict[int, list] = {}
     rows, progress = [], {}
+    counted_games: dict[int, int] = {}  # games that count for challenges: who is "taking part" for the rarity shares
     for pid, gs in games.items():
         if not gs:
             continue
+        counted_games[pid] = sum(1 for g in gs if g.enough_players and g.play_time_s >= FULL_GAME_S)
         key = (fingerprints[pid], window)
         entry = previous.get(pid)
         if entry is None or entry[0] != key:
@@ -483,7 +485,7 @@ def _compute_ranking(sessions, window: tuple) -> dict:
     recent = _recent(games, latest, people, evaluated)
     if changed or untimed != sum(1 for e in evaluated.values() if e[3] is None):
         _save_results(sessions, evaluated)
-    return {"rows": rows, "progress": progress, "recent": recent}
+    return {"rows": rows, "progress": progress, "recent": recent, "counted_games": counted_games}
 
 
 def _recent(games: dict[int, list[Game]], latest: str | None, people: dict, evaluated: dict[int, list]) -> list[dict]:
@@ -642,17 +644,50 @@ def achievement_progress(request: Request) -> dict[int, list[float]]:
 
 @router.get("/api/achievements")
 def list_achievements(request: Request):
-    """The rule catalogue with rarity: share of players (10+ games) who unlocked (25 %+, tiered: bronze) / completed each."""
+    """The rule catalogue with rarity: share of the players taking part (10+ counted games in the challenge period,
+    _taking_part; Combat: 10+ counted Combat games) who unlocked (25 %+, tiered: bronze) / completed each."""
     require_launched(request)
     sessions = request.app.state.sessionmaker
     data = _ready_or_start(request)  # None = no shares yet: the list itself is quick
     out = _rarity(sessions, data) if data is not None else _catalogue([])
     with sessions() as db:
         window = counted_window(db)
-        return json_reply(request, icons.apply(db, out + combat_achievements.catalogue(sessions, window) + profile_achievements.catalogue(db)))
+        profile = profile_achievements.catalogue(db)
+        if data is not None:
+            profile = _profile_shares(request, data, profile)
+        return json_reply(request, icons.apply(db, out + combat_achievements.catalogue(sessions, window) + profile))
 
 
 _rarity_memo: dict[int, tuple[dict, list[dict]]] = {}  # id(sessions) -> (the ranking it was counted from, the catalogue)
+
+
+def _taking_part(data: dict) -> set[int]:
+    """Players the rarity shares are out of (user, 2026-11-30: "it should only be people included in the challenge and
+    challenge period time"): RARITY_MIN_GAMES+ games inside the challenge period that count for challenges (2v2 or
+    bigger, FULL_GAME_S+ played), as the Combat shares count their games. Until then every game in the period counted
+    here, 1v1s and short drop-ins too. A ranking built before this change has no counts: all its games, as before."""
+    counted = data.get("counted_games")
+    if counted is None:
+        return {pid for pid, games, _ in data["rows"] if games >= RARITY_MIN_GAMES}
+    return {pid for pid, n in counted.items() if n >= RARITY_MIN_GAMES}
+
+
+def _profile_shares(request: Request, data: dict, entries: list[dict]) -> list[dict]:
+    """Edit your Bio and the George League cards out of the same players as the rest (they were out of every player with
+    a page, whatever the period): their progress is in the counted ranking (with_league), after the replay rules."""
+    taking_part = _taking_part(data)
+    progress = _counted(request)["progress"]
+    values = [progress[pid] for pid in taking_part if pid in progress]
+    index = {r.id: i for i, r in enumerate(profile_achievements.COUNTED_RULES)}
+    out = []
+    for e in entries:
+        i = index.get(e["id"])
+        if i is None or not values:
+            out.append(e)
+            continue
+        share = round(sum(p[i] >= 1 for p in values) / len(values), 4)  # won or not: a tier is the whole card
+        out.append(e | {"unlocked_share": share, "completed_share": share})
+    return out
 
 
 def _rarity(sessions, data: dict) -> list[dict]:
@@ -660,7 +695,8 @@ def _rarity(sessions, data: dict) -> list[dict]:
     comparisons in Python (130 ms a request on the dev PC, 2026-11-16), and the ranking only changes every few minutes."""
     memo = _rarity_memo.get(id(sessions))
     if memo is None or memo[0] is not data:
-        eligible = [data["progress"][pid] for pid, games, _ in data["rows"] if games >= RARITY_MIN_GAMES]
+        taking_part = _taking_part(data)
+        eligible = [data["progress"][pid] for pid, _, _ in data["rows"] if pid in taking_part]
         memo = _rarity_memo[id(sessions)] = (data, _catalogue(eligible))
     return memo[1]
 

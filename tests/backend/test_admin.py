@@ -220,6 +220,9 @@ def test_unreadable_reprocess_keeps_previous_results(client):
 def test_challenge_period(client):
     info = client.get("/api/challenges").json()
     peek = info.pop("peek")
+    # the Challenges page headline (2026-11-30): counted challenges per period, and the tiers to reach in all
+    summary = info.pop("summary")
+    assert sum(summary["periods"].values()) == len(COUNTED_RULES) and summary["tiers"] >= len(COUNTED_RULES)
     # "previews": the preview role sees achievements before the launch (the same for everyone; whether this visitor has
     # the role is in /api/auth/me)
     assert info == {"start": None, "end": None, "updated_at": None, "launched": False, "active": False, "previews": True,

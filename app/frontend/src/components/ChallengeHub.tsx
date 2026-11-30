@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
-import { getAchievements, getChallengeHighlights, getChallenges, getMe, getMyProfile, getRarity, type HighlightChallenge } from "../api";
+import { getChallengeHighlights, getChallenges, getRarity, type HighlightChallenge } from "../api";
 import { achievementsPath, instant, int, pct } from "../format";
 import { useApi } from "../useApi";
-import { keepsColours, progressSummary } from "./AchievementsView";
+import { keepsColours } from "./AchievementsView";
 
 /* The main Challenges page, above the list of every challenge (that list was taken off on 2026-11-30 and put back at
    the bottom the same day). First added in place of it (user, 2026-11-30: "it is confusing players, people
@@ -33,9 +33,9 @@ function ChallengeIcon({ c }: { c: HighlightChallenge }) {
 
 /** How the challenges work, in a few lines each (the full rules stay in "Rules" below). */
 // the four periods are explained on the hero's tiles (user, 2026-11-30: less clutter), so only these three here
-// short, one slim row (user, 2026-11-30: "i don't want people to scroll alot")
+// short, one slim row (user, 2026-11-30: "i don't want people to scroll alot"); no "Your own page" card, the search row
+// just above says it (user, 2026-11-30: "avoid repeating")
 const GUIDES: { title: string; body: string }[] = [
-  { title: "Your own page", body: "Search your name or log in with Discord: every challenge, your progress and your next target." },
   { title: "Four tiers", body: "Bronze, silver, gold, then the pink crown = complete. Every tier adds to your total." },
   { title: "What counts", body: "Matches with 2+ per team in the period. \"Only\" a weapon or gear = 90%+ of the game." },
 ];
@@ -113,35 +113,6 @@ const HERO_PERIODS: [period: string, label: string, hint: string][] = [
   ["all", "Cumulative", "Every match in the period stacks up"],
 ];
 
-/** Your own standing, one line in the hero (user, 2026-11-30: "add Your progress in the hero"): complete, tiers, a bar, and
- *  the challenge closest to its next tier as a link to it. Only when logged in with a linked player. */
-function YourProgress() {
-  const me = useApi(getMe, "me");
-  const loggedIn = !!me.data?.user;
-  const mine = useApi(() => (loggedIn ? getMyProfile() : Promise.resolve(null)), `my-profile|${loggedIn}`).data;
-  const id = mine?.user_id ?? null;
-  const d = useApi(() => (id ? getAchievements(id) : Promise.resolve(null)), id ?? "my-achievements:none").data;
-  if (!d) return null;
-  const p = progressSummary(d.items);
-  const mineUrl = achievementsPath(d.user_id, d.name);
-  return (
-    <div className="chero-you">
-      <Link className="chero-you-label" to={mineUrl}>Your progress</Link>
-      <span><b>{int(p.complete)}</b> / {int(p.total)} complete · <b>{int(p.tiers)}</b> tiers</span>
-      <span className="chero-you-bar" role="progressbar" aria-label={`${p.complete} of ${p.total} challenges complete`}
-        aria-valuemin={0} aria-valuemax={p.total} aria-valuenow={p.complete}>
-        <span style={{ width: `${p.total ? (p.complete / p.total) * 100 : 0}%` }} />
-      </span>
-      {p.next && (
-        <span className="chero-you-next">
-          Next up: <Link to={`${mineUrl}?section=p-${p.next.a.period}`}>{p.next.a.name}</Link>{" "}
-          <span className="muted">· {pct(p.next.fraction)} of the way to</span> <span className={`medal-chip ${p.next.medal}`}>{p.next.medal}</span>
-        </span>
-      )}
-    </div>
-  );
-}
-
 /** The headline of the Challenges page (user, 2026-11-30: "summarise the amount of challenges and category, hype it
  *  up" and "hype up Flamingo challenges more than the mega prizes"): the count, the tabs with how many each holds and
  *  the tiers to reach; the player search goes at its foot (children). */
@@ -169,14 +140,16 @@ export function ChallengesHero({ children }: { children?: React.ReactNode }) {
           <p>
             <b>{int(f.facts.players)}</b> players taking part · <b>{int(f.facts.tiers ?? 0)}</b> tiers reached{" "}
             <span className="muted">({int(Math.round((f.facts.tiers ?? 0) / f.facts.players))} each on average)</span> ·{" "}
-            <b>{int(f.facts.crowns ?? 0)}</b> crowns won · <b>{int(f.facts.unclaimed_count ?? 0)}</b> still unclaimed
-            {f.top[0] && <> · leader: <Link to={achievementsPath(f.top[0].user_id, f.top[0].name)}>{f.top[0].name}</Link> with <b>{int(f.top[0].completed)}</b> complete</>}
+            <b>{int(f.facts.crowns ?? 0)}</b> crowns won
+            {/* no "still unclaimed" total nor the leader here (user, 2026-11-30: "avoid repeating"): the tiles count the
+                unclaimed per tab and Top players shows the leader */}
           </p>
         ) : (
           <p>Every game you play pushes you up the ladder: bronze, silver, gold… then the pink crown.</p>
         )}
       </div>
-      <YourProgress />
+      {/* no "Your progress" line here (user, 2026-11-30: "shouldn't the personal stuff be on their own personal challenge
+          page?"): the player's own page has it; "View my challenges" below leads there */}
       <ul className="chero-cats">
         {cats.map(([p, label, hint]) => {
           // more on each tab (user, 2026-11-30: "add more info about the challenges and stats"): how many nobody has

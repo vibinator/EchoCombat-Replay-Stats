@@ -18,6 +18,25 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.11.30.7 — 02:34
+
+- **"Your progress" taken out of the Challenges hero again** (user, 30 Nov: "shouldn't the personal stuff be on their own
+  personal challenge page?"). A player's own page already opens with the same thing: the "fully complete" bar and "Your
+  next tiers". The overview stays about everyone, and "View my challenges" leads to your own page.
+- **No repeats on the Challenges page** (user, 30 Nov: "avoid repeating"). Three things are gone:
+  - the hero's "still unclaimed" total: the tab tiles already count the unclaimed per tab, and they add up to it
+  - the hero's leader: Top players shows them
+  - the "Your own page" card in How it works: the search row just above says the same (2 cards left: Four tiers, What
+    counts)
+- **Rarity tags removed** (user, 30 Nov: "remove the Rarity tags, there don't work well with the site, and the data").
+  The Legendary / Epic / Rare tags from 2026.11.30.5 are gone from every challenge list.
+- **The "x% of players" shares count only players taking part in the challenge** (user, 30 Nov: "it should only be
+  people included in the challenge and challenge period time"). The shares are out of players with 10+ games that count for challenges inside
+  the challenge period (2v2 or bigger, 4+ minutes played), as the Combat shares already were. Before, every game in the
+  period counted, 1v1s and short drop-ins too. Edit your Bio and the George League cards were out of every player with
+  a page, whatever the period; now they're out of the same players as the rest. This changes the "x% of players" lines
+  on the challenge cards, the "most reached" on the hero's tiles and the "rarest" sort.
+
 ## 2026.11.30.6 — 02:31
 
 - **Challenges hero: fonts and more info** (user, 30 Nov: "fix any font issues, font sizes too big and add a little bit
