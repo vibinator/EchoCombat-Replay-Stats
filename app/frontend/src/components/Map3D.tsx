@@ -871,21 +871,43 @@ function Stage(props: Map3DProps & { data: Playback3D }) {
       const box = renderer.domElement.getBoundingClientRect();
       ray.setFromCamera(new THREE.Vector2(((e.clientX - box.left) / box.width) * 2 - 1, -((e.clientY - box.top) / box.height) * 2 + 1), camera);
     };
-    const playerHit = () => ray.intersectObjects(pickable.filter((o) => o.parent?.visible !== false && o.parent?.parent?.visible !== false), false)[0];
+    const PICK_PX = 20; // a click this close to a player's head (or on their name) picks them: far away they are a few pixels
+    const headOnScreen = new THREE.Vector3();
+    /** The player under the pointer: their head or body, else the nearest head within PICK_PX, else a name label hit. */
+    const playerAt = (e: MouseEvent): string | null => {
+      aim(e);
+      const hit = ray.intersectObjects(pickable.filter((o) => o.parent?.visible !== false && o.parent?.parent?.visible !== false), false)[0];
+      if (hit) return hit.object.userData.uid as string;
+      const box = renderer.domElement.getBoundingClientRect();
+      let best: string | null = null, bestD = PICK_PX;
+      for (const o of players) {
+        if (!o.group.visible) continue;
+        if (o.label.visible) {
+          const r = o.labelEl.getBoundingClientRect();
+          if (r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return o.track.user_id;
+        }
+        headOnScreen.copy(o.group.position).project(camera);
+        if (headOnScreen.z > 1) continue; // behind the camera
+        const d = Math.hypot(box.left + ((headOnScreen.x + 1) / 2) * box.width - e.clientX, box.top + ((1 - headOnScreen.y) / 2) * box.height - e.clientY);
+        if (d < bestD) { bestD = d; best = o.track.user_id; }
+      }
+      return best;
+    };
     // double-click: riding puts the camera back; the steerable cameras fly to the player (and pick them) or the spot
     const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     const spot = new THREE.Vector3();
     const onDouble = (e: MouseEvent) => {
       if (!isFreeCamera(mode)) { resetRide(); return; }
-      aim(e);
-      const hit = playerHit();
+      const uid = playerAt(e);
       off.subVectors(camera.position, controls.target);
-      if (hit) {
-        const uid = hit.object.userData.uid as string;
+      if (uid) {
         const o = byId.get(uid);
         if (!o) return;
         fitT.copy(o.group.position);
-        off.setLength(clamp(off.length(), 4, FLY_TO_M));
+        // from above them (at least ~50 degrees up), so a wall beside them is not in the way
+        const az = Math.atan2(off.x, off.z), el = Math.max(0.9, Math.atan2(off.y, Math.hypot(off.x, off.z)));
+        const d = clamp(off.length(), 4, FLY_TO_M);
+        off.set(Math.sin(az) * Math.cos(el) * d, Math.sin(el) * d, Math.cos(az) * Math.cos(el) * d);
         if (latest.current.follow !== uid) latest.current.onPick(uid);
       } else {
         const hits: THREE.Intersection[] = [];
@@ -912,9 +934,8 @@ function Stage(props: Map3DProps & { data: Playback3D }) {
       const again = now - lastClick.at < 450 && Math.hypot(e.clientX - lastClick.x, e.clientY - lastClick.y) < 8;
       lastClick = { at: again ? 0 : now, x: e.clientX, y: e.clientY };
       if (again) return;
-      aim(e);
-      const hit = playerHit();
-      if (hit) latest.current.onPick(hit.object.userData.uid as string);
+      const uid = playerAt(e);
+      if (uid) latest.current.onPick(uid);
     };
     renderer.domElement.addEventListener("pointerdown", onDown);
     renderer.domElement.addEventListener("pointerup", onUp);

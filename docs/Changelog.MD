@@ -18,6 +18,39 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.11.30.2 — 00:49
+
+- **"Playback" is now the "Replay Viewer"** (user, 30 Nov). The match page tab, its hint ("Watch the match in 2D or 3D")
+  and the 3D messages. Links keep `?tab=playback`, so old links still work.
+- **3D Replay Viewer, easier to use** (user, 30 Nov: "more user friendly and easier to use"; the saved navigation ideas):
+  - **Director** camera (first in the camera bar): picks the shots by itself, fights first (it sees them coming), then
+    the payload or capture point when players are on it, then the biggest group, else the overview; a label at the top
+    says what it shows. Grab the view to steer: it takes over again 6 seconds after you let go.
+  - **Double-click** a player (or their name) in Orbit / Top / the end views: the camera glides to them, from above,
+    and picks them. Double-click the floor: it glides there and turns around that spot. A click near a player's head or
+    on their name now picks them (they are a few pixels across from far away).
+  - **N / P and the fight buttons** also turn the camera to the fight (the deaths and the players near them).
+  - **Lens** slider (30–100°, kept per browser) and a **⟲** button (same as R) in the camera bar.
+  - The camera **stays above the map** (no more getting lost underneath it).
+  - **Copy link keeps the camera spot**: once a hand-moved camera is still, its spot goes into the address
+    (`?pose=x,y,z,tx,ty,tz`) and a shared link opens the same view. Picking a camera clears it.
+  - Follow keeps the angle you dragged it to until R (user's choice).
+- **Latest matches on the home page, tidied** (user, 30 Nov: "too cluttered"). Each row: map and mode, the winner; the
+  score, when ("3 h ago" inside 24 hours) and how long; one plain line of names, blue vs orange (3 per team, "+N").
+  Only Close / Stomp stay as a tag; the match number, player count and the Combat report tag are on the match itself.
+  The Matches page keeps its cards.
+- **"Today" is now "Last 24 hours" everywhere** (user, 30 Nov: "anything that is today, should be last 24 hours"),
+  counted back from now, not from midnight: the Leaderboard, player pages and Combat page period, the home page
+  match count, the first day heading on the Matches page. The server's `day` period is the last 24 hours to the second
+  (`period_start`), and answers counted over a rolling period carry the hour in their cache key (`window_key`), so they
+  move on even when no new match comes in. Rank changes compare with the 24 hours before.
+- **Challenges banner**: the facts scroll up one after another every 7 seconds with a thin bar running to the next
+  (held while pointed at; a click on "Next fact" no longer stops them for good). New facts every hour: the page asks
+  again and shuffles them, and the server counts them again at least hourly. More compact (lower podium rows, smaller
+  pictures, less padding). While the standings are still being counted after a restart, the banner asks again every
+  15 seconds by itself instead of waiting for a reload.
+- To do after deploying: nothing (no re-read).
+
 ## 2026.11.30.1 — 00:08
 
 - **Challenges banner on the home page** (user, 30 Nov: "add a banner for the Challenges, and include the current top
