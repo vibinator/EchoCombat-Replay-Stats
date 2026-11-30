@@ -37,7 +37,7 @@ Working record of what changed in each release, newest first.
   - Follow keeps the angle you dragged it to until R (user's choice).
 - **Latest matches on the home page, tidied** (user, 30 Nov: "too cluttered"). Each row: map and mode, the winner; the
   score, when ("3 h ago" inside 24 hours) and how long; one plain line of names, blue vs orange (3 per team, "+N").
-  Only Close / Stomp stay as a tag; the match number, player count and the Combat report tag are on the match itself.
+  Only Close / Dominant win stay as a tag; the match number, player count and the Combat report tag are on the match itself.
   The Matches page keeps its cards.
 - **"Today" is now "Last 24 hours" everywhere** (user, 30 Nov: "anything that is today, should be last 24 hours"),
   counted back from now, not from midnight: the Leaderboard, player pages and Combat page period, the home page
@@ -49,6 +49,8 @@ Working record of what changed in each release, newest first.
   again and shuffles them, and the server counts them again at least hourly. More compact (lower podium rows, smaller
   pictures, less padding). While the standings are still being counted after a restart, the banner asks again every
   15 seconds by itself instead of waiting for a reload.
+- **"Stomp" is now "Dominant win"** (user, 30 Nov: "too negative"), with a green edge instead of red, on the match
+  cards, the home page rows and the Matches page summary ("dominant wins N%"). The API keeps the `stomp` key.
 - To do after deploying: nothing (no re-read).
 
 ## 2026.11.30.1 — 00:08

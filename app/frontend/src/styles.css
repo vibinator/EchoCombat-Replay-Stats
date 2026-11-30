@@ -1285,7 +1285,7 @@ kbd {
   }
 }
 /* home "Latest matches" rows (user, 2026-11-30: "too cluttered"): small thumbnail, three quiet lines (map + winner;
-   score, when, length and Close / Stomp; blue vs orange names), each cut off with an ellipsis instead of wrapping */
+   score, when, length and Close / Dominant win; blue vs orange names), each cut off with an ellipsis instead of wrapping */
 .match-row {
   display: flex;
   align-items: center;
@@ -5294,7 +5294,7 @@ tr.cloud-drop-on td {
   line-height: 1.5;
 }
 .match-tag.close { border-color: var(--tier-gold); color: var(--text); }
-.match-tag.stomp { border-color: var(--bad); color: var(--text); }
+.match-tag.stomp { border-color: var(--ok); color: var(--text); } /* "Dominant win": green, not red (user, 2026-11-30) */
 .match-tag.combat { border-color: var(--chart-1); }
 .match-tag.repaired { border-style: dashed; }
 .match-cards.compact .match-tags,

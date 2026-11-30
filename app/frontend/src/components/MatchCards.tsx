@@ -25,7 +25,7 @@ function MatchThumb({ map, heat }: { map: string; heat: string | undefined }) {
   );
 }
 
-const TAG_LABEL: Record<MatchTag, string> = { close: "Close", stomp: "Stomp", full: "Full lobby", combat: "Combat report", repaired: "Repaired" };
+const TAG_LABEL: Record<MatchTag, string> = { close: "Close", stomp: "Dominant win", /* user, 2026-11-30: "Stomp" was too negative; the key stays */ full: "Full lobby", combat: "Combat report", repaired: "Repaired" };
 
 /** Why a tag is on this card (the thresholds live in backend/api/matches.py CLOSENESS). */
 function tagHint(tag: MatchTag, m: MatchSummary): string {
@@ -130,7 +130,7 @@ function when(iso: string, now = Date.now()): string {
 const ROW_NAMES = 3; // names per team on a home page row
 
 /** One home page row (user, 2026-11-30: "tidy up the Latest matches pane, it's too cluttered"): map and winner, then
- * score, when and how long, then one plain line of names (blue vs orange). Only Close / Stomp stay as a tag; the match
+ * score, when and how long, then one plain line of names (blue vs orange). Only Close / Dominant win stay as a tag; the match
  * number, player count and the other tags are on the Matches page and the match itself. */
 function Row({ m, heat }: { m: MatchSummary; heat: string | undefined }) {
   const tag = m.tags?.find((t) => t === "close" || t === "stomp");

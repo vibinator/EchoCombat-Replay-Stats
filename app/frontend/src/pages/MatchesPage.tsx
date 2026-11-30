@@ -56,10 +56,10 @@ function SummaryStrip({ s }: { s: MatchesSummary }) {
         </div>
       )}
       {decided > 0 && (
-        <div className="ms-tile" title="Close: 2–1, payload delivered with 30 s or less left, or held at the last checkpoint. Stomp: 2–0, delivered with 3+ min left, or held before the first checkpoint.">
+        <div className="ms-tile" title="Close: 2–1, payload delivered with 30 s or less left, or held at the last checkpoint. Dominant win: 2–0, delivered with 3+ min left, or held before the first checkpoint.">
           <span className="label">Close games</span>
           <strong>{share(s.close, decided)}%</strong>
-          <span className="muted">stomps {share(s.stomp, decided)}%</span>
+          <span className="muted">dominant wins {share(s.stomp, decided)}%</span>
         </div>
       )}
       {spread && topMap && (
