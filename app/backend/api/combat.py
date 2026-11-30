@@ -9,7 +9,6 @@ import json
 import time
 import weakref
 from collections import Counter
-from datetime import datetime
 
 from fastapi import APIRouter, Path, Query, Request
 from sqlalchemy import case, func, select
@@ -20,7 +19,7 @@ from ..combat import AWARDS, award_name
 from ..errors import ApiError
 from ..gear import ORDNANCES, WEAPONS
 from ..models import CombatFile, CombatMatch, CombatPlayer, Match, PlayerAlias
-from .derived import MAP_PATTERN, PERIODS, ID_MAX, period_start, ratio
+from .derived import MAP_PATTERN, PERIODS, ID_MAX, period_start, ratio, window_key
 
 router = APIRouter(prefix="/api/combat", tags=["combat"])
 
@@ -183,7 +182,7 @@ def award_options():
 @router.get("/players/{user_id}")
 def player(request: Request, user_id: str = USER_PATH, period: str = Query("all", pattern=PERIOD_PATTERN),
            map: str | None = Query(None, pattern=MAP_PATTERN)):
-    return _kept(request, "combat-player", (user_id, period, map), lambda: _player(request, user_id, period, map))
+    return _kept(request, "combat-player", (user_id, period, map, window_key(period)), lambda: _player(request, user_id, period, map))
 
 
 def _player(request: Request, user_id: str, period: str, map: str | None):
@@ -260,8 +259,7 @@ def leaderboard(request: Request, stat: str = Query("kills", pattern="^(" + "|".
                 period: str = Query("all", pattern=PERIOD_PATTERN), map: str | None = Query(None, pattern=MAP_PATTERN),
                 min_games: int = Query(MIN_GAMES_DEFAULT, ge=1, le=1000), limit: int = Query(50, ge=1, le=200),
                 offset: int = Query(0, ge=0)):
-    moves = datetime.now().strftime("%Y-%m-%dT%H") if period == "7d" else ""  # a rolling window moves every hour, reports or not
-    return _kept(request, "combat-leaderboard", (stat, period, map, min_games, limit, offset, moves),
+    return _kept(request, "combat-leaderboard", (stat, period, map, min_games, limit, offset, window_key(period)),
                  lambda: _leaderboard(request, stat, period, map, min_games, limit, offset))
 
 

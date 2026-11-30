@@ -12,7 +12,7 @@ from ..duplicates import counted
 from ..errors import ApiError
 from ..gear import ORDNANCES, TACMODS, WEAPONS
 from ..models import Match, MatchPlayer, MatchPlayerLoadout, Player, PlayerAlias, Replay
-from .derived import gear, match_summary, period_start, ratio
+from .derived import gear, match_summary, period_start, ratio, window_key
 from .matches import CLOSENESS, match_cards
 from .players import games_of
 
@@ -24,7 +24,7 @@ log = logging.getLogger(__name__)
 def overview(request: Request):
     """Archive totals, today / this week, most-played map, top players this week, latest matches."""
     v = visibility.view(request)
-    return cached_response(request, "overview", (v,), lambda: _overview(request, v))
+    return cached_response(request, "overview", (v, window_key("day")), lambda: _overview(request, v))  # rolling 24 h / 7 days
 
 
 def _overview(request: Request, v: visibility.View = visibility.ALL_SHOWN) -> dict:

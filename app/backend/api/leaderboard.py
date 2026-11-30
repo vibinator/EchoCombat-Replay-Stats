@@ -16,7 +16,7 @@ from ..achievements import achiever_facts
 from ..profile_achievements import COUNTED_RULES
 from ..admin_actions import achievements_launched, previews_can_see
 from .achievements import achievement_progress, achievement_ranking, require_launched
-from .derived import MAP_PATTERN, MODE_PATTERN, PERIODS, gear, period_start, ratio
+from .derived import MAP_PATTERN, MODE_PATTERN, PERIODS, gear, period_start, ratio, window_key
 
 router = APIRouter(prefix="/api/leaderboard", tags=["leaderboard"])
 
@@ -116,7 +116,7 @@ def _where(period, map, private, shift_days: int = 0, mode: str | None = None):
         if period == "all":
             conditions.append(Match.started_at < (today - timedelta(days=shift_days)).isoformat())
         else:
-            prev_end = date.fromisoformat(start)
+            prev_end = datetime.fromisoformat(start) if period == "day" else date.fromisoformat(start)  # day: rolling 24 h
             prev_start = {"day": prev_end - timedelta(days=1), "week": prev_end - timedelta(days=7),
                           "month": (prev_end - timedelta(days=1)).replace(day=1)}[period]
             conditions += [Match.started_at >= prev_start.isoformat(), Match.started_at < prev_end.isoformat()]
@@ -253,7 +253,7 @@ def leaderboard(
     if stat == "achievements":  # has its own background-refreshed cache
         require_launched(request)
         return _leaderboard(request, *params)
-    return cached_response(request, "leaderboard", params, lambda: _leaderboard(request, *params))
+    return cached_response(request, "leaderboard", params + (window_key(period),), lambda: _leaderboard(request, *params))
 
 
 def _leaderboard(request, stat, period, map, private, min_games, weapon, tacmod, ordnance, compare, limit, offset,

@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime, timedelta
 
 import pytest
 import replay_factory as rf
@@ -92,7 +92,9 @@ def test_player_search_and_profile(client):
 
 def test_period_start():
     wednesday = date(2026, 10, 28)
-    assert period_start("day", wednesday) == "2026-10-28"
+    # "day" is the last 24 hours to the second (user, 2026-11-30), whatever date is given
+    day = datetime.fromisoformat(period_start("day", wednesday))
+    assert abs((datetime.now() - timedelta(hours=24) - day).total_seconds()) < 5
     assert period_start("week", wednesday) == "2026-10-26"
     assert period_start("month", wednesday) == "2026-10-01"
     assert period_start("all", wednesday) is None

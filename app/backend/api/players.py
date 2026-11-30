@@ -19,7 +19,7 @@ from ..models import Event, Match, MatchPlayer, MatchPlayerLoadout, Player, Play
 from ..stats import quality
 from ..stats.maps import HEATMAP_LAYOUTS
 from .matches import MAPS_3D
-from .derived import MAP_PATTERN, PERIODS, TEXT_MAX, dominant_arm, loadout, match_summary, period_start, ratio
+from .derived import MAP_PATTERN, PERIODS, TEXT_MAX, dominant_arm, loadout, match_summary, period_start, ratio, window_key
 
 router = APIRouter(prefix="/api/players", tags=["players"])
 
@@ -191,7 +191,7 @@ def _site_averages(request: Request, period: str, map_: str | None) -> dict:
 def compare_players(request: Request, user_ids: str, period: str = Query("all", pattern="^(" + "|".join(PERIODS) + ")$")):
     """Profiles of 2-4 players side by side + head-to-head record of the first two."""
     v = visibility.view(request)
-    return cached_response(request, "compare", (user_ids, period, v), lambda: _compare_players(request, user_ids, period, v))
+    return cached_response(request, "compare", (user_ids, period, v, window_key(period)), lambda: _compare_players(request, user_ids, period, v))
 
 
 def _compare_players(request: Request, user_ids: str, period: str, v: visibility.View = visibility.ALL_SHOWN) -> dict:
@@ -228,7 +228,7 @@ def get_player(
     map: str | None = Query(None, pattern=MAP_PATTERN),
 ):
     v = visibility.view(request)
-    return cached_response(request, "player", (user_id, period, map, v),
+    return cached_response(request, "player", (user_id, period, map, v, window_key(period)),
                            lambda: _get_player(request, user_id, period, map, v))
 
 

@@ -58,18 +58,27 @@ ID_MAX = 32  # user ids (digits, < 21) and similar keys
 TEXT_MAX = 64  # name searches
 
 
+ROLLING = {"day": timedelta(hours=24), "7d": timedelta(days=7)}  # periods counted back from now, not from a calendar date
+
+
 def period_start(period: str, today: date | None = None) -> str | None:
-    """Calendar period start in recorder-local time (D17), as an ISO prefix comparable to started_at. "7d" is not a
-    calendar period: the last 7 x 24 hours to the second (the home page "This week", user 2026-11-30: rolling 7 days)."""
-    if period == "7d":
-        return (datetime.now() - timedelta(days=7)).isoformat(timespec="seconds")
+    """Period start in recorder-local time (D17), as an ISO prefix comparable to started_at. "day" and "7d" are not
+    calendar periods: the last 24 hours (user 2026-11-30: "anything that is today should be last 24 hours"; was from
+    midnight) and the last 7 x 24 hours (the home page "This week", user 2026-11-30), to the second. Week and month
+    are calendar periods: from Monday, from the 1st."""
+    if period in ROLLING:
+        return (datetime.now() - ROLLING[period]).isoformat(timespec="seconds")
     today = today or datetime.now().date()
-    if period == "day":
-        start = today
-    elif period == "week":
+    if period == "week":
         start = today - timedelta(days=today.weekday())
     elif period == "month":
         start = today.replace(day=1)
     else:
         return None
     return start.isoformat()
+
+
+def window_key(period: str) -> str:
+    """Goes into the cache key of answers counted over a rolling period: the window moves every hour even when no new
+    match comes in (cached answers are otherwise only rebuilt for new data, or at midnight). "" for the others."""
+    return datetime.now().strftime("%Y-%m-%dT%H") if period in ROLLING else ""
