@@ -18,6 +18,18 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.12.01.1 — 00:10
+
+- **Mega Prize counts were being wiped; fixed** (user, 30 Nov: Mermaid Ash's Combat count fell from 12 to 3). Anyone the
+  match list showed as spectator or moderator in a public match lost **every** match counted for them in that mode.
+  Now watching only means that match gets no time; nothing counted is ever deleted. Same for Arena and Combat.
+- **Restoring what was lost:** at start the site reads `restore-counted.json` from the database folder, if it is there,
+  adds the missing matches and renames it to `.done`. It holds the rows still in the NAS snapshots of 28-30 Nov and asks
+  for every valid Combat game since the Mega Prize start from the match reports (public, 4+ minutes, 2+ per team).
+  Arena has no match reports: Arena matches counted and wiped between two snapshots cannot be recovered.
+- **To do:** copy `restore-counted.json` to `data/database/` on the NAS, then upload and Recreate the container. The log
+  says "restored N wiped Mega Prize matches".
+
 ## 2026.11.30.12 — 23:31
 
 - Cumulative weapon, ordnance and tac mod challenges (every Veteran, No Gun Left Behind, Forbidden Arsenal, Loadout

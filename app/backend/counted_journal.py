@@ -1,0 +1,97 @@
+"""A second copy of every counted Mega Prize match, outside the database (user, 2026-11-30: "ensure Arena data is always
+recovered, never wipe anything"). Arena has no match reports, so a lost row could not be worked out again.
+
+`counted-journal.jsonl` beside the database, one line per counted (match, player), only ever added to. Each start puts
+back into the database whatever the journal has and the database lacks (rows deleted, or the whole database file gone),
+then adds to the journal whatever it lacks (counted before it existed, or restored)."""
+
+import json
+import logging
+import os
+from pathlib import Path
+
+from sqlalchemy import Engine, select
+from sqlalchemy.orm import Session
+
+from .models import ArenaCounted, ArenaPlayer, NakamaCombatCounted, NakamaCombatPlayer
+
+FILE = "counted-journal.jsonl"
+TABLES = ((ArenaCounted, ArenaPlayer), (NakamaCombatCounted, NakamaCombatPlayer))
+log = logging.getLogger("uvicorn.error")
+
+
+def _data(row) -> dict:
+    return {c.name: getattr(row, c.name) for c in row.__table__.columns}
+
+
+def append(folder: Path, pairs) -> None:
+    """pairs: (counted row, player row). On disk before returning. A journal that cannot be written never stops the
+    counting: the row is in the database and the next start adds it."""
+    lines = [json.dumps({"table": counted.__tablename__, "row": _data(counted), "player": _data(player)}) for counted, player in pairs]
+    if not lines:
+        return
+    try:
+        with open(folder / FILE, "ab+") as f:
+            if f.seek(0, os.SEEK_END):  # a line cut off by a power cut must not swallow the next one
+                f.seek(-1, os.SEEK_END)
+                if f.read(1) != b"\n":
+                    f.write(b"\n")
+            f.write(("\n".join(lines) + "\n").encode("utf-8"))
+            f.flush()
+            os.fsync(f.fileno())
+    except OSError as e:
+        log.warning("counted-match journal not written (%s)", e)
+
+
+def read(folder: Path) -> dict:
+    """{table: {(match id, user id): entry}}; unreadable lines are skipped."""
+    out: dict[str, dict] = {counted.__tablename__: {} for counted, _ in TABLES}
+    try:
+        with open(folder / FILE, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                try:
+                    entry = json.loads(line)
+                    out[entry["table"]][(entry["row"]["match_id"], entry["row"]["user_id"])] = entry
+                except (ValueError, KeyError, TypeError):
+                    continue
+    except FileNotFoundError:
+        pass
+    return out
+
+
+def put_back(db: Session, counted, player, row: dict, who: dict | None) -> bool:
+    """Add one counted match and raise the player's total, unless it is already there."""
+    if db.get(counted, (row["match_id"], row["user_id"])) is not None:
+        return False
+    total = db.get(player, row["user_id"])
+    if total is None:  # the player's row is gone too
+        total = player(**{c.name: who[c.name] for c in player.__table__.columns if c.name in who and c.name != "matches"}, matches=0)
+        db.add(total)
+    db.add(counted(**{c.name: row[c.name] for c in counted.__table__.columns if c.name in row}))
+    total.matches += 1
+    db.flush()
+    return True
+
+
+def sync(engine: Engine, folder: Path) -> int:
+    """Returns how many counted matches the database got back from the journal."""
+    journal = read(folder)
+    back = 0
+    missing = []
+    with Session(engine) as db:
+        for counted, player in TABLES:
+            entries = journal[counted.__tablename__]
+            have = set(db.execute(select(counted.match_id, counted.user_id)).tuples())
+            for key, entry in entries.items():
+                if key not in have:
+                    back += put_back(db, counted, player, entry["row"], entry["player"])
+            new = have - entries.keys()
+            if new:
+                players = {p.user_id: p for p in db.scalars(select(player))}
+                missing += [(row, players[row.user_id]) for row in db.scalars(select(counted))
+                            if (row.match_id, row.user_id) in new and row.user_id in players]
+        append(folder, missing)
+        db.commit()
+    if back:
+        log.warning("%d counted Mega Prize matches were missing from the database and came back from %s", back, FILE)
+    return back

@@ -14,11 +14,12 @@ import logging
 import threading
 import time
 from datetime import datetime, timezone
+from pathlib import Path
 
 import httpx
-from sqlalchemy import delete, select
+from sqlalchemy import select
 
-from . import discord_links, outbound
+from . import counted_journal, discord_links, outbound
 from .admin_actions import mega_window, window_active
 from .models import ArenaCounted, ArenaPlayer, NakamaAccount, NakamaCombatCounted, NakamaCombatPlayer
 
@@ -189,7 +190,6 @@ class Tracker:
             k.counted = {key: at for key, at in k.counted.items() if at >= now - DEDUPE_S or key in k.seen}
             k.trimmed = now
         present: dict[tuple[str, str], dict] = {}
-        barred: set[str] = set()
         small: set[tuple[str, str]] = set()  # in a match smaller than k.min_team per team right now: may not count yet
         k.sizes, k.labels = {}, {}
         for label in data.get("labels") or []:
@@ -203,14 +203,10 @@ class Tracker:
                     if not (p.get("user_id") and label.get("id")):
                         continue
                     if p.get("team") in NON_PLAYER_TEAMS:
-                        barred.add(str(p["user_id"]))
-                    else:
-                        present[(str(label["id"]), str(p["user_id"]))] = p
-                        if too_small:
-                            small.add((str(label["id"]), str(p["user_id"])))
-        if barred:
-            self._purge(k, barred)
-            present = {key: v for key, v in present.items() if key[1] not in barred}
+                        continue  # watching: no time in this match; what was counted before stays (user, 2026-11-30)
+                    present[(str(label["id"]), str(p["user_id"]))] = p
+                    if too_small:
+                        small.add((str(label["id"]), str(p["user_id"])))
         new: list[tuple[tuple[str, str], dict]] = []
         for key, p in present.items():
             if key in k.seen:
@@ -254,17 +250,6 @@ class Tracker:
                 "last_error": self._last_error[1] if self._last_error else None,
                 "last_error_at": _stamp(self._last_error[0]) if self._last_error else None}
 
-    def _purge(self, k: _Kind, user_ids: set[str]) -> None:
-        """Spectators and moderators keep no record (user, 2026-11-04): whoever is seen as one loses their counted matches."""
-        with self.sessionmaker() as db:
-            hit = db.scalars(select(k.player_model.user_id).where(k.player_model.user_id.in_(user_ids))).all()
-            if hit:
-                db.execute(delete(k.counted_model).where(k.counted_model.user_id.in_(hit)))
-                db.execute(delete(k.player_model).where(k.player_model.user_id.in_(hit)))
-                db.commit()
-        k.counted = {key: at for key, at in k.counted.items() if key[1] not in user_ids}
-        k.seen = {key: v for key, v in k.seen.items() if key[1] not in user_ids}
-
     @staticmethod
     def _audit(k: _Kind, match_id: str, user_id: str, p: dict) -> dict:
         """What the list showed about a match and a player when it is counted. The list is someone else's data: only short
@@ -289,10 +274,12 @@ class Tracker:
 
     def _save(self, k: _Kind, new, now: float) -> None:
         stamp = datetime.fromtimestamp(now).isoformat(timespec="seconds")
+        saved = []
         with self.sessionmaker() as db:
             for (match_id, user_id), p in new:
                 audit = {name: value for name, value in self._audit(k, match_id, user_id, p).items() if name in k.audit_columns}
-                db.add(k.counted_model(match_id=match_id, user_id=user_id, counted_at=now, **audit))
+                counted = k.counted_model(match_id=match_id, user_id=user_id, counted_at=now, **audit)
+                db.add(counted)
                 row = db.get(k.player_model, user_id)
                 if row is None:
                     row = k.player_model(user_id=user_id, username=p.get("username") or "?", display_name=p.get("display_name"),
@@ -304,4 +291,7 @@ class Tracker:
                 row.discord_id = p.get("discord_id") or row.discord_id
                 row.last_match_at = stamp
                 k.counted[(match_id, user_id)] = now
+                saved.append((counted, row))
             db.commit()
+            folder = Path(db.get_bind().url.database).parent
+        counted_journal.append(folder, saved)  # the copy outside the database (user, 2026-11-30)

@@ -47,6 +47,10 @@ def open_db(db_path: Path, cache_mb: int = 0) -> tuple[Engine, sessionmaker]:
     _backfill_counted(engine)
     _forget_old_lone_echo(engine)
     _hide_top_speeds(engine)
+    from .restore_counted import restore  # here: it imports models, which import this module
+    restore(engine, db_path.parent)
+    from .counted_journal import sync
+    sync(engine, db_path.parent)
     return engine, sessionmaker(engine, expire_on_commit=False)
 
 

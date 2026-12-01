@@ -89,7 +89,7 @@ def test_counts_after_three_minutes_once(tmp_path):
         assert {p.user_id: p.matches for p in db.scalars(select(ArenaPlayer))} == {u: 1 for u in six}
 
 
-def test_spectators_and_moderators_are_not_counted_and_lose_their_record(tmp_path):
+def test_spectators_and_moderators_are_not_counted_and_keep_their_record(tmp_path):
     steps = int(MIN_PRESENT_S // 60) + 1
     watching = label("m2", ["s", "m"])
     watching["players"][0]["team"], watching["players"][1]["team"] = "spectator", "moderator"
@@ -101,7 +101,9 @@ def test_spectators_and_moderators_are_not_counted_and_lose_their_record(tmp_pat
     for i in range(steps, 2 * steps):
         t.poll(now=1000.0 + 60 * i)
     with sm() as db:
-        assert {p.user_id for p in db.scalars(select(ArenaPlayer))} == set("abcdef")  # seen as spectator/moderator: record gone
+        # watching m2 adds nothing and takes nothing away (user, 2026-11-30: it wiped every earlier match)
+        assert {p.user_id: p.matches for p in db.scalars(select(ArenaPlayer))} == {u: 1 for u in "asmbcdef"}
+        assert {r.match_id for r in db.scalars(select(ArenaCounted))} == {"m1"}
 
 
 def test_short_stays_and_other_modes_do_not_count(tmp_path):
@@ -446,3 +448,83 @@ def test_mega_counts_are_cached_for_ten_minutes_per_period(tmp_path, monkeypatch
         actions.set_challenge_window(db, "2000-01-02", None)  # a new period: no waiting for the cache
         db.commit()
     assert api.player(request, "p1")["combat"]["matches"] == 3
+
+
+def test_wiped_matches_are_put_back_once(tmp_path):
+    """User, 2026-11-30: restore-counted.json beside the database returns the matches the old spectator rule deleted."""
+    import json
+
+    from backend.models import NakamaCombatCounted, NakamaCombatPlayer
+    _, sm = open_db(tmp_path / "t.db", 0)
+    with sm() as db:
+        db.add(NakamaCombatPlayer(user_id="a", username="a", matches=1, last_match_at="2026-11-30T23:00:00"))
+        db.add(NakamaCombatCounted(match_id="kept", user_id="a", counted_at=3.0))
+        db.commit()
+    player = {"username": "a", "display_name": "A", "discord_id": None, "matches": 9, "last_match_at": "2026-11-29T00:00:00"}
+    data = {"nakama_combat_counted": {
+        "rows": [{"match_id": m, "user_id": u, "counted_at": 1.0} for m, u in (("kept", "a"), ("lost", "a"), ("lost", "b"))],
+        "players": [{**player, "user_id": "a"}, {**player, "user_id": "b", "username": "b"}]}}
+    for _ in range(2):  # the same file laid down again changes nothing
+        (tmp_path / "restore-counted.json").write_text(json.dumps(data), encoding="utf-8")
+        _, sm = open_db(tmp_path / "t.db", 0)
+        with sm() as db:
+            assert {p.user_id: p.matches for p in db.scalars(select(NakamaCombatPlayer))} == {"a": 2, "b": 1}
+            assert len(db.scalars(select(NakamaCombatCounted)).all()) == 3
+        assert not (tmp_path / "restore-counted.json").exists()
+
+
+def test_restore_adds_the_valid_games_from_the_match_reports(tmp_path):
+    """User, 2026-11-30: all valid games since the Mega Prize start, not only those the snapshots still held."""
+    import json
+
+    from test_combat_achievements import FULL, _report
+
+    from backend.models import Match, NakamaAccount, NakamaCombatCounted, NakamaCombatPlayer, Replay
+
+    at = "2026-11-28T20:00:00"
+    sessions = [f"A0000000-0000-0000-0000-00000000000{i}" for i in range(1, 5)]
+    _, sm = open_db(tmp_path / "t.db", 0)
+    with sm() as db:
+        for i, (session, private, players) in enumerate(zip(sessions, (False, False, True, False), (FULL, FULL, FULL, FULL[:2]), strict=True)):
+            _report(db, session, started=at, players=players)  # public, already counted, private, one team only
+            replay = Replay(source_path=f"{i}.echoreplay", size_bytes=1, source_mtime=1.0, discovered_at=at, status="done")
+            db.add(replay)
+            db.flush()
+            db.add(Match(replay_id=replay.id, session_id=session, map_code="m", map="dyson", mode="combat", private_match=private,
+                         tournament_match=False, started_at=at, ended_at=at, duration_s=400.0, frame_count=1, frame_rate_hz=30.0,
+                         blue_rounds=0, orange_rounds=0, contested_s=0.0, has_tracks=False, blue_capture_s=0.0, orange_capture_s=0.0))
+        db.add(NakamaAccount(user_id="n1", replay_user_id="1", username="one", first_seen_at=at, last_seen_at=at))
+        db.add(NakamaCombatPlayer(user_id="n1", username="one", matches=1, last_match_at=at))
+        db.add(NakamaCombatCounted(match_id=sessions[1].lower() + ".node", user_id="n1", counted_at=1.0))
+        db.commit()
+    (tmp_path / "restore-counted.json").write_text(json.dumps({"combat_reports_since": "2026-11-27T21:20"}), encoding="utf-8")
+    _, sm = open_db(tmp_path / "t.db", 0)
+    with sm() as db:
+        assert db.get(NakamaCombatPlayer, "n1").matches == 2  # only the first match is added
+        assert {r.match_id.split(".")[0].upper() for r in db.scalars(select(NakamaCombatCounted))} == set(sessions[:2])
+
+
+def test_arena_counts_come_back_from_the_journal(tmp_path):
+    """User, 2026-11-30: never lose Arena data. Rows deleted, or the database gone, come back at the next start."""
+    steps = int(MIN_PRESENT_S // 60) + 1
+    eight = list("abcdefgh")
+    t, sm = tracker(tmp_path, [[label("m1", eight)]] * steps)
+    for i in range(steps):
+        t.poll(now=1000.0 + 60 * i)
+    journal = tmp_path / "counted-journal.jsonl"
+    assert len(journal.read_text().splitlines()) == 8
+    with sm() as db:
+        for row in [*db.scalars(select(ArenaCounted)), *db.scalars(select(ArenaPlayer))]:
+            db.delete(row)
+        db.commit()
+    with open(journal, "a") as f:
+        f.write('{"table": "arena_cou')  # cut off by a power cut
+    for gone in (False, True):
+        if gone:
+            sm.kw["bind"].dispose()
+            for file in tmp_path.glob("t.db*"):
+                file.unlink()
+        _, sm = open_db(tmp_path / "t.db", 0)
+        with sm() as db:
+            assert {p.user_id: p.matches for p in db.scalars(select(ArenaPlayer))} == {u: 1 for u in eight}
+            assert len(db.scalars(select(ArenaCounted)).all()) == 8
