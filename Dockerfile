@@ -21,6 +21,8 @@ WORKDIR /srv/echovr
 COPY app/backend/requirements.txt app/backend/requirements.txt
 RUN pip install --no-cache-dir -r app/backend/requirements.txt
 COPY app/ app/
+# compiled once here: with PYTHONDONTWRITEBYTECODE every start compiled the site's code again (seconds on the NAS)
+RUN python -m compileall -q app
 COPY --from=frontend /src/app/frontend/dist app/frontend/dist
 
 EXPOSE 8000

@@ -49,6 +49,7 @@ WINDOW_CHECK_S = 300  # the Mega Prize period is looked up at most this often (C
 NON_PLAYER_TEAMS = {"spectator", "moderator"}  # on the match list's "team" field: watching, not playing, so never counted (user, 2026-11-04)
 CHECK_FIRST_S = 300  # the first look for missed Combat games after a start
 CHECK_EVERY_S = 3600
+CHECK_DAYS = 7  # how far back it looks: older games were checked then, and a whole prize period would grow to minutes of NAS CPU
 CHECK_SETTLE_S = 900  # a game that ended less than this ago is left to the live list
 TIMERS_FILE = "counted-timers.json"
 TIMER_KEEP_S = 900  # a saved time older than this is not taken up again after a restart
@@ -145,13 +146,14 @@ class Tracker:
                     log.exception("check for missed Combat games failed")
 
     def check_combat(self, now: float | None = None) -> int:
-        """Add the valid Combat games of the Mega Prize period that were not counted (combat_check.py)."""
+        """Add the valid Combat games of the last CHECK_DAYS, inside the Mega Prize period, that were not counted (combat_check.py)."""
         now = time.time() if now is None else now
         with self.sessionmaker() as db:
             start, end = mega_window(db)
             if not start:
                 return 0
-            added = combat_check.add_missing(db, start, end, datetime.fromtimestamp(now - CHECK_SETTLE_S))
+            since = max(start, datetime.fromtimestamp(now - CHECK_DAYS * 86400).isoformat(timespec="seconds"))
+            added = combat_check.add_missing(db, since, end, datetime.fromtimestamp(now - CHECK_SETTLE_S))
             db.commit()
             folder = Path(db.get_bind().url.database).parent
         counted_journal.append(folder, added)

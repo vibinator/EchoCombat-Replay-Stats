@@ -580,8 +580,10 @@ def test_missed_combat_games_come_from_replays_and_are_not_counted_twice(tmp_pat
             db.add(NakamaAccount(user_id=u, replay_user_id=str(i), username=u, first_seen_at=at, last_seen_at=at))
         db.commit()
     assert t.check_combat(now=datetime.fromisoformat(ended).timestamp() + 60) == 0  # just ended: left to the live list
-    assert t.check_combat() == 3
-    assert t.check_combat() == 0
+    later = datetime.fromisoformat(ended).timestamp() + 3600
+    assert t.check_combat(now=later + 8 * 86400) == 0  # older than the days it looks back
+    assert t.check_combat(now=later) == 3
+    assert t.check_combat(now=later) == 0
     for i in range(steps):
         t.poll(now=1000.0 + 60 * i)
     with sm() as db:

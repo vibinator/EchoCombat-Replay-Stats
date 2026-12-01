@@ -18,6 +18,16 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.12.01.5 — 01:34
+
+- **Faster start** (user, 1 Dec: "improve startup time too"): the site's code is compiled when the image is built
+  instead of at every start, and the counted-match journal is only fully read for matches the database lacks.
+
+## 2026.12.01.4 — 01:28
+
+- **The hourly Combat check uses much less CPU as the prize period goes on** (user, 1 Dec: "how much extra CPU"): it
+  looks back 7 days (inside the period) instead of the whole period. Older games were checked while they were recent.
+
 ## 2026.12.01.3 — 01:08
 
 - **Missed Combat games are added every hour** (user, 1 Dec: "matches could be missed from the API (ie, server

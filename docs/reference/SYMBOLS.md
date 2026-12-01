@@ -113,9 +113,9 @@ Replays found in the share (D25). Read-only: files are added by the scanner; rep
 Keys for the public player-stats API (/api/v1, api/public.py; user, 2026-11-27: "open up an API for player stats",
 - `ROW`:22 / `PREFIX`:23 / `NAME_MAX`:24 / `MEMORY_S`:25 / `TOUCH_EVERY_S`:26 / `KEY`:28 / _hash:36 / redact:40 / _load:45 / create:56 / listing:73 / revoke:79 / forget:94 / find:98 / touch:113 / wait_for:131
 
-### `app/backend/arena.py` (370 lines)
+### `app/backend/arena.py` (372 lines)
 Public Echo Arena matches per player, counted from the live Nakama match list (user, 2026-11-04). Completely
-- `URL`:32 / `MIN_PRESENT_S`:33 / `MIN_TEAM`:39 / `COMBAT_MIN_TEAM`:40 / `MIN_SEEN`:41 / `TIMEOUT_S`:42 / `MAX_BYTES`:43 / `MAX_BACKOFF_S`:44 / `DEDUPE_S`:45 / `TRIM_EVERY_S`:46 / `ACCOUNT_REFRESH_S`:47 / `WINDOW_CHECK_S`:48 / `NON_PLAYER_TEAMS`:49 / `CHECK_FIRST_S`:50 / `CHECK_EVERY_S`:51 / `CHECK_SETTLE_S`:52 / `TIMERS_FILE`:53 / `TIMER_KEEP_S`:54 / `STATUS_OK_POLLS`:55 / _stamp:59 / is_public_arena:64 / is_public_combat:69 / **class _Kind**:74 / **class Tracker**:96 [start:113, stop:117, _fetch:121, _run:128, check_combat:147, _timers_path:162, _load_timers:165, _save_timers:179, _in_period:189, poll:198, _collect_accounts:211, _link:242, _poll_kind:246, status:297, _audit:319, _save:340]
+- `URL`:32 / `MIN_PRESENT_S`:33 / `MIN_TEAM`:39 / `COMBAT_MIN_TEAM`:40 / `MIN_SEEN`:41 / `TIMEOUT_S`:42 / `MAX_BYTES`:43 / `MAX_BACKOFF_S`:44 / `DEDUPE_S`:45 / `TRIM_EVERY_S`:46 / `ACCOUNT_REFRESH_S`:47 / `WINDOW_CHECK_S`:48 / `NON_PLAYER_TEAMS`:49 / `CHECK_FIRST_S`:50 / `CHECK_EVERY_S`:51 / `CHECK_DAYS`:52 / `CHECK_SETTLE_S`:53 / `TIMERS_FILE`:54 / `TIMER_KEEP_S`:55 / `STATUS_OK_POLLS`:56 / _stamp:60 / is_public_arena:65 / is_public_combat:70 / **class _Kind**:75 / **class Tracker**:97 [start:114, stop:118, _fetch:122, _run:129, check_combat:148, _timers_path:164, _load_timers:167, _save_timers:181, _in_period:191, poll:200, _collect_accounts:213, _link:244, _poll_kind:248, status:299, _audit:321, _save:342]
 
 ### `app/backend/auth.py` (559 lines)
 Discord login, only for previewing achievements before their launch date (D41). Login = OAuth2 "identify" (who
@@ -148,9 +148,9 @@ Echo Combat games the live match list missed (user, 2026-12-01: every valid game
 ### `app/backend/config.py` (150 lines)
 - `PROJECT_ROOT`:5 / `DEFAULT_SOURCE`:6 / `DISCORD_CLIENT_ID`:8 / `DISCORD_GUILD_ID`:9 / _secret:12 / **class Settings**:18 [from_env:95, processed_dir:136, db_path:140, combat_dir:144]
 
-### `app/backend/counted_journal.py` (98 lines)
+### `app/backend/counted_journal.py` (103 lines)
 A second copy of every counted Mega Prize match, outside the database (user, 2026-11-30: "ensure Arena data is always
-- `FILE`:18 / `TABLES`:19 / _data:23 / append:27 / read:46 / put_back:62 / sync:76
+- `FILE`:19 / `TABLES`:20 / `KEY`:23 / _data:26 / append:30 / read:49 / put_back:63 / sync:77
 
 ### `app/backend/db.py` (218 lines)
 - **class Base**:9 / `BUSY_TIMEOUT_S`:13 / utcnow:16 / open_db:20 / open_reader:60 / warm:83 / _add_missing_columns:101 / _add_missing_indexes:117 / `DERIVED_TABLES`:127 / `PRESERVED_TABLES`:129 / `COMBAT_TABLES`:133 / `IN_PLACE_COLUMNS`:138 / _backfill_counted:141 / `LONE_ECHO_SINCE`:148 / _forget_old_lone_echo:151 / _hide_top_speeds:162 / _add_columns_in_place:176 / _stale:190 / _rebuild_stale_tables:196

@@ -8,6 +8,7 @@ then adds to the journal whatever it lacks (counted before it existed, or restor
 import json
 import logging
 import os
+import re
 from pathlib import Path
 
 from sqlalchemy import Engine, select
@@ -18,6 +19,8 @@ from .models import ArenaCounted, ArenaPlayer, NakamaCombatCounted, NakamaCombat
 FILE = "counted-journal.jsonl"
 TABLES = ((ArenaCounted, ArenaPlayer), (NakamaCombatCounted, NakamaCombatPlayer))
 log = logging.getLogger("uvicorn.error")
+# a line as append() writes it: its key can be taken without parsing it (every start reads the whole journal)
+KEY = re.compile(r'\{"table": "(\w+)", "row": \{"match_id": "([^"\\]+)", "user_id": "([^"\\]+)", ')
 
 
 def _data(row) -> dict:
@@ -44,16 +47,14 @@ def append(folder: Path, pairs) -> None:
 
 
 def read(folder: Path) -> dict:
-    """{table: {(match id, user id): entry}}; unreadable lines are skipped."""
+    """{table: {(match id, user id): line}}; lines that are not whole are skipped."""
     out: dict[str, dict] = {counted.__tablename__: {} for counted, _ in TABLES}
     try:
         with open(folder / FILE, encoding="utf-8", errors="replace") as f:
             for line in f:
-                try:
-                    entry = json.loads(line)
-                    out[entry["table"]][(entry["row"]["match_id"], entry["row"]["user_id"])] = entry
-                except (ValueError, KeyError, TypeError):
-                    continue
+                key = KEY.match(line)
+                if key and key[1] in out and line.rstrip().endswith("}}"):
+                    out[key[1]][(key[2], key[3])] = line
     except FileNotFoundError:
         pass
     return out
@@ -82,9 +83,13 @@ def sync(engine: Engine, folder: Path) -> int:
         for counted, player in TABLES:
             entries = journal[counted.__tablename__]
             have = {(m, u) for m, u in db.execute(select(counted.match_id, counted.user_id))}
-            for key, entry in entries.items():
-                if key not in have:
-                    back += put_back(db, counted, player, entry["row"], entry["player"])
+            for key, line in entries.items():
+                if key not in have:  # rare: only then is the line parsed
+                    try:
+                        entry = json.loads(line)
+                        back += put_back(db, counted, player, entry["row"], entry["player"])
+                    except (ValueError, KeyError, TypeError):
+                        log.warning("%s: unreadable line for %s skipped", FILE, key)
             new = have - entries.keys()
             if new:
                 players = {p.user_id: p for p in db.scalars(select(player))}
