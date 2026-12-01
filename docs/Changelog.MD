@@ -18,6 +18,17 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.12.01.2 — 00:25
+
+- **Counted matches are kept twice, so Arena can always be recovered** (user, 1 Dec: "ensure Arena data is always
+  recovered, never wipe anything"). Every counted match (Arena and Combat) is also written to `counted-journal.jsonl`
+  in the database folder, only ever added to. At each start whatever the database lacks comes back from it, also when
+  the database file itself was deleted. The first start writes everything already counted into it. Keep that file.
+- **Restore also follows merged players** (and, without a link, the one account of the same name that was counted in
+  the same games), so davidyarker's and echofox's missing games are included. Replaces the restore file of 2026.12.01.1.
+- Not covered: matches wiped before this version between two NAS snapshots (Arena), and games never counted because
+  the site was down or restarting.
+
 ## 2026.12.01.1 — 00:10
 
 - **Mega Prize counts were being wiped; fixed** (user, 30 Nov: Mermaid Ash's Combat count fell from 12 to 3). Anyone the

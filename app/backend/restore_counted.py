@@ -33,7 +33,7 @@ log = logging.getLogger("uvicorn.error")
 
 
 def _from_reports(db: Session, since: str) -> int:
-    main = dict(db.execute(select(PlayerAlias.alias_user_id, PlayerAlias.main_user_id)).tuples())  # merged player ids
+    main = dict(db.execute(select(PlayerAlias.alias_user_id, PlayerAlias.main_user_id)).all())  # merged player ids
     accounts: dict[str, list] = {}  # main player id -> their Nakama accounts, the latest seen last
     names: dict[str, list] = {}
     for acc in db.scalars(select(NakamaAccount).order_by(NakamaAccount.last_seen_at)):

@@ -519,6 +519,7 @@ def test_arena_counts_come_back_from_the_journal(tmp_path):
         db.commit()
     with open(journal, "a") as f:
         f.write('{"table": "arena_cou')  # cut off by a power cut
+    sm.kw["bind"].dispose()
     for gone in (False, True):
         if gone:
             sm.kw["bind"].dispose()
@@ -528,3 +529,4 @@ def test_arena_counts_come_back_from_the_journal(tmp_path):
         with sm() as db:
             assert {p.user_id: p.matches for p in db.scalars(select(ArenaPlayer))} == {u: 1 for u in eight}
             assert len(db.scalars(select(ArenaCounted)).all()) == 8
+        sm.kw["bind"].dispose()  # Windows: the file can only be removed once closed

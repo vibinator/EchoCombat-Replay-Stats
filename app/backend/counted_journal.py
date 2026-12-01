@@ -81,7 +81,7 @@ def sync(engine: Engine, folder: Path) -> int:
     with Session(engine) as db:
         for counted, player in TABLES:
             entries = journal[counted.__tablename__]
-            have = set(db.execute(select(counted.match_id, counted.user_id)).tuples())
+            have = {(m, u) for m, u in db.execute(select(counted.match_id, counted.user_id))}
             for key, entry in entries.items():
                 if key not in have:
                     back += put_back(db, counted, player, entry["row"], entry["player"])
