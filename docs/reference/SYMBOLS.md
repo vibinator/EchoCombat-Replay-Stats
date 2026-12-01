@@ -113,9 +113,9 @@ Replays found in the share (D25). Read-only: files are added by the scanner; rep
 Keys for the public player-stats API (/api/v1, api/public.py; user, 2026-11-27: "open up an API for player stats",
 - `ROW`:22 / `PREFIX`:23 / `NAME_MAX`:24 / `MEMORY_S`:25 / `TOUCH_EVERY_S`:26 / `KEY`:28 / _hash:36 / redact:40 / _load:45 / create:56 / listing:73 / revoke:79 / forget:94 / find:98 / touch:113 / wait_for:131
 
-### `app/backend/arena.py` (298 lines)
+### `app/backend/arena.py` (370 lines)
 Public Echo Arena matches per player, counted from the live Nakama match list (user, 2026-11-04). Completely
-- `URL`:26 / `MIN_PRESENT_S`:27 / `MIN_TEAM`:33 / `COMBAT_MIN_TEAM`:34 / `MIN_SEEN`:35 / `TIMEOUT_S`:36 / `MAX_BYTES`:37 / `MAX_BACKOFF_S`:38 / `DEDUPE_S`:39 / `TRIM_EVERY_S`:40 / `ACCOUNT_REFRESH_S`:41 / `WINDOW_CHECK_S`:42 / `NON_PLAYER_TEAMS`:43 / `STATUS_OK_POLLS`:44 / _stamp:48 / is_public_arena:53 / is_public_combat:58 / **class _Kind**:63 / **class Tracker**:85 [start:101, stop:105, _fetch:109, _run:116, _in_period:128, poll:137, _collect_accounts:146, _link:177, _poll_kind:181, status:232, _audit:254, _save:275]
+- `URL`:32 / `MIN_PRESENT_S`:33 / `MIN_TEAM`:39 / `COMBAT_MIN_TEAM`:40 / `MIN_SEEN`:41 / `TIMEOUT_S`:42 / `MAX_BYTES`:43 / `MAX_BACKOFF_S`:44 / `DEDUPE_S`:45 / `TRIM_EVERY_S`:46 / `ACCOUNT_REFRESH_S`:47 / `WINDOW_CHECK_S`:48 / `NON_PLAYER_TEAMS`:49 / `CHECK_FIRST_S`:50 / `CHECK_EVERY_S`:51 / `CHECK_SETTLE_S`:52 / `TIMERS_FILE`:53 / `TIMER_KEEP_S`:54 / `STATUS_OK_POLLS`:55 / _stamp:59 / is_public_arena:64 / is_public_combat:69 / **class _Kind**:74 / **class Tracker**:96 [start:113, stop:117, _fetch:121, _run:128, check_combat:147, _timers_path:162, _load_timers:165, _save_timers:179, _in_period:189, poll:198, _collect_accounts:211, _link:242, _poll_kind:246, status:297, _audit:319, _save:340]
 
 ### `app/backend/auth.py` (559 lines)
 Discord login, only for previewing achievements before their launch date (D41). Login = OAuth2 "identify" (who
@@ -140,6 +140,10 @@ Combat stats from the recorder's match reports (user, 2026-11-04). Completely se
 ### `app/backend/combat_achievements.py` (355 lines)
 Combat achievements (user, 2026-11-05): built only from the recorder's match reports (combat_matches, combat_players), kept
 - `GROUP`:30 / `MIN_PER_TEAM`:31 / `RARITY_MIN_GAMES`:32 / `RECENT_DAYS`:33 / **class CombatGame**:37 [day:55, start_dt:59] / _total:63 / _awards:72 / `CAPTURE_POINT_MAPS`:77 / _on_the_hill:80 / _rule:85 / `RETIRED_COMBAT_IDS`:205 / `COMBAT_RULES`:206 / `BINARY_COMBAT_IDS`:211 / `COMBAT_RULES`:212 / `COMBAT_RULES`:214 / `COMBAT_RULES`:217 / `COMBAT_RULES`:220 / _card_list:223 / load_games:232 / _player:268 / `_EMPTY`:278 / _everyone:281 / everyone:305 / player_items:311 / player_name:317 / catalogue:323 / recent:337
+
+### `app/backend/combat_check.py` (119 lines)
+Echo Combat games the live match list missed (user, 2026-12-01: every valid game, "matches could be missed from the API
+- `TEAMS`:24 / _big_enough:27 / _valid_games:34 / add_missing:77
 
 ### `app/backend/config.py` (150 lines)
 - `PROJECT_ROOT`:5 / `DEFAULT_SOURCE`:6 / `DISCORD_CLIENT_ID`:8 / `DISCORD_GUILD_ID`:9 / _secret:12 / **class Settings**:18 [from_env:95, processed_dir:136, db_path:140, combat_dir:144]
@@ -246,9 +250,9 @@ Where a player is from (user, 2026-11-28: "let someone pick their region, and pu
 Remote processing (user, 2026-11-02): reading replays is slow on the NAS, so another PC can do it.
 - `KEY`:29 / `MODE_VALUES`:30 / `SEEN_KEY`:31 / `CLAIM_TIMEOUT_S`:32 / `SEEN_WRITE_EVERY_S`:33 / `MAX_BODY_BYTES`:34 / `MAGIC`:35 / mode:44 / set_mode:51 / enabled:56 / server_works:61 / set_enabled:66 / last_seen:70 / mark_seen:75 / describe:87 / claimed:109 / add_claims:114 / forget:121 / requeue:126 / requeue_abandoned:139 / `_ALLOWED`:155 / **class _Unpickler**:164 [find_class:165] / loads:171 / dumps:175 / pack:179 / unpack:185
 
-### `app/backend/restore_counted.py` (101 lines)
+### `app/backend/restore_counted.py` (47 lines)
 Put back counted matches that were wiped (user, 2026-11-30): until then anyone seen as a spectator or moderator lost
-- `FILE`:30 / `TABLES`:31 / _from_reports:35 / restore:82
+- `FILE`:23 / `TABLES`:24 / restore:28
 
 ### `app/backend/scanner.py` (195 lines)
 Finds replays in the read-only share (D25) and queues new or changed files. Never writes to the share.

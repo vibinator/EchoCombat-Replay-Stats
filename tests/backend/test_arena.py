@@ -530,3 +530,63 @@ def test_arena_counts_come_back_from_the_journal(tmp_path):
             assert {p.user_id: p.matches for p in db.scalars(select(ArenaPlayer))} == {u: 1 for u in eight}
             assert len(db.scalars(select(ArenaCounted)).all()) == 8
         sm.kw["bind"].dispose()  # Windows: the file can only be removed once closed
+
+
+def test_a_restart_does_not_start_the_four_minutes_again(tmp_path):
+    """User, 2026-12-01: the time seen in a match is kept across restarts."""
+    eight = list("abcdefgh")
+    t, sm = tracker(tmp_path, [[label("m1", eight)]] * 3)
+    assert [t.poll(now=1000.0 + 60 * i) for i in range(3)] == [0, 0, 0]  # 2 minutes in
+    t2 = Tracker(sm, SimpleNamespace(arena_poll_s=60.0), fetch=lambda: {"labels": [label("m1", eight)]})
+    assert t2.poll(now=1300.0) == 8  # back 3 minutes later: the gap adds at most two intervals
+    stale = Tracker(sm, SimpleNamespace(arena_poll_s=60.0), fetch=lambda: {"labels": [label("m2", eight)]})
+    stale.poll(now=99999.0)
+    assert not [key for key in stale.arena.seen if key[0] == "m1"]
+
+
+def test_missed_combat_games_come_from_replays_and_are_not_counted_twice(tmp_path):
+    """User, 2026-12-01: also games with no report (a replay only), every hour, and never a second time by the live list."""
+    from datetime import datetime
+
+    from backend.models import Match, MatchPlayer, NakamaAccount, NakamaCombatCounted, NakamaCombatPlayer, Player, Replay
+
+    session = "B0000000-0000-0000-0000-000000000001"
+    at, ended = "2026-11-28T20:00:00", "2026-11-28T20:07:00"
+    four = list("abcd")
+    steps = int(MIN_PRESENT_S // 60) + 1
+    on_list = label(session.lower() + ".node", four, mode="echo_combat")
+    for i, p in enumerate(on_list["players"]):
+        p["team"] = "blue" if i < 2 else "orange"
+    listed = [[on_list]] * steps
+    t, sm = tracker(tmp_path, listed)
+    with sm() as db:
+        replay = Replay(source_path="1.echoreplay", size_bytes=1, source_mtime=1.0, discovered_at=at, status="done")
+        db.add(replay)
+        db.flush()
+        match = Match(replay_id=replay.id, session_id=session, map_code="mpl_combat_dyson", map="dyson", mode="capture_point",
+                      private_match=False, tournament_match=False, started_at=at, ended_at=ended, duration_s=420.0, frame_count=1,
+                      frame_rate_hz=30.0, blue_rounds=0, orange_rounds=0, contested_s=0.0, has_tracks=False, blue_capture_s=0.0,
+                      orange_capture_s=0.0)
+        db.add(match)
+        db.flush()
+        for i, u in enumerate(four):
+            player = Player(user_id=str(i), name=u, first_seen_at=at, last_seen_at=at)
+            db.add(player)
+            db.flush()
+            zeros = {c.name: 0 for c in MatchPlayer.__table__.columns if not c.nullable}
+            db.add(MatchPlayer(**{**zeros, "match_id": match.id, "player_id": player.id, "name": u, "left_early": False,
+                                  "team": "blue" if i < 2 else "orange",
+                                  "play_time_s": 400.0 if u != "d" else 230.0}))  # d: under 4 minutes
+            db.add(NakamaAccount(user_id=u, replay_user_id=str(i), username=u, first_seen_at=at, last_seen_at=at))
+        db.commit()
+    assert t.check_combat(now=datetime.fromisoformat(ended).timestamp() + 60) == 0  # just ended: left to the live list
+    assert t.check_combat() == 3
+    assert t.check_combat() == 0
+    for i in range(steps):
+        t.poll(now=1000.0 + 60 * i)
+    with sm() as db:
+        rows = db.scalars(select(NakamaCombatCounted)).all()
+        assert sorted(r.user_id for r in rows) == four  # d only from the live list, a-c not a second time
+        assert {p.user_id: p.matches for p in db.scalars(select(NakamaCombatPlayer))} == {u: 1 for u in four}
+    assert len((tmp_path / "counted-journal.jsonl").read_text().splitlines()) == 4
+

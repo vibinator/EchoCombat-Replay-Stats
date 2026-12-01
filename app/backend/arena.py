@@ -6,11 +6,17 @@ remembers who is in which public Arena match. A player counts once per match aft
 Polling is kept very low (user, 2026-11-04): one small GET per `arena_poll_s` (60 s again since 2026-11-30, user: "every 60 seconds"; 10 s from 2026-11-05), the database is only written
 when a match is counted, a failed request backs off (x2, up to 5 minutes), and the rest of the state is in memory.
 
+Combat games the list missed (a restart, an outage) are added every hour from the match reports and replays
+(combat_check.py; user, 2026-12-01). The time each player has been seen in a match is kept in `counted-timers.json`
+beside the database, so a restart does not start the 4 minutes again (same day).
+
 Every counted (match, player) is kept for good, with its time, inside the Mega Prize period or not (user, 2026-11-27: "count the
 amount of arena games from the start day/time of the Mega Prize Period ... keep the history of arena games"). The period is
 only a filter when the totals are read (api/arena.py arena_totals / combat_totals), so moving its dates recounts at once."""
 
+import json
 import logging
+import os
 import threading
 import time
 from datetime import datetime, timezone
@@ -19,7 +25,7 @@ from pathlib import Path
 import httpx
 from sqlalchemy import select
 
-from . import counted_journal, discord_links, outbound
+from . import combat_check, counted_journal, discord_links, outbound
 from .admin_actions import mega_window, window_active
 from .models import ArenaCounted, ArenaPlayer, NakamaAccount, NakamaCombatCounted, NakamaCombatPlayer
 
@@ -41,6 +47,11 @@ TRIM_EVERY_S = 3600
 ACCOUNT_REFRESH_S = 600  # an account already stored is written again at most this often (last seen)
 WINDOW_CHECK_S = 300  # the Mega Prize period is looked up at most this often (Console status line only)
 NON_PLAYER_TEAMS = {"spectator", "moderator"}  # on the match list's "team" field: watching, not playing, so never counted (user, 2026-11-04)
+CHECK_FIRST_S = 300  # the first look for missed Combat games after a start
+CHECK_EVERY_S = 3600
+CHECK_SETTLE_S = 900  # a game that ended less than this ago is left to the live list
+TIMERS_FILE = "counted-timers.json"
+TIMER_KEEP_S = 900  # a saved time older than this is not taken up again after a restart
 STATUS_OK_POLLS = 3  # the Console says "working" when the list was read within this many polls
 log = logging.getLogger("uvicorn.error")
 
@@ -92,6 +103,7 @@ class Tracker:
         self._accounts: dict[str, tuple] = {}  # Nakama user id -> (discord id, username, display name, written at)
         self.accounts_seen = 0
         self._window: tuple[float, bool] = (0.0, False)  # (checked at, inside the Mega Prize period), for the status line
+        self._timers_loaded = False
         # for the Console's status line; in memory, costs no request. Unix times.
         self._last_ok: float | None = None
         self._last_error: tuple[float, str] | None = None
@@ -115,6 +127,7 @@ class Tracker:
 
     def _run(self) -> None:
         wait = self.interval
+        check_at = time.monotonic() + CHECK_FIRST_S
         while not self._stop.wait(wait):
             try:
                 self.poll()
@@ -124,6 +137,54 @@ class Tracker:
                 # first line only: a database error carries its SQL statement, which the Console must not show (Review SEC-3)
                 self._last_error = (time.time(), f"{type(e).__name__}: {str(e).splitlines()[0] if str(e) else ''}"[:160])
                 log.warning("arena poll failed (%s); next try in %d s", e, wait)
+            if time.monotonic() >= check_at:  # also while the list cannot be read: that is when games get missed
+                check_at = time.monotonic() + CHECK_EVERY_S
+                try:  # in this thread, so only one thread ever writes the counts
+                    self.check_combat()
+                except Exception:  # noqa: BLE001 - tried again next hour
+                    log.exception("check for missed Combat games failed")
+
+    def check_combat(self, now: float | None = None) -> int:
+        """Add the valid Combat games of the Mega Prize period that were not counted (combat_check.py)."""
+        now = time.time() if now is None else now
+        with self.sessionmaker() as db:
+            start, end = mega_window(db)
+            if not start:
+                return 0
+            added = combat_check.add_missing(db, start, end, datetime.fromtimestamp(now - CHECK_SETTLE_S))
+            db.commit()
+            folder = Path(db.get_bind().url.database).parent
+        counted_journal.append(folder, added)
+        if added:
+            log.warning("added %d missed Combat games from the match reports and replays", len(added))
+        return len(added)
+
+    def _timers_path(self) -> Path:
+        return Path(self.sessionmaker.kw["bind"].url.database).parent / TIMERS_FILE
+
+    def _load_timers(self, now: float) -> None:
+        """The time seen per (match, player) from before a restart. The file is only a help: unreadable = start afresh."""
+        self._timers_loaded = True
+        try:
+            data = json.loads(self._timers_path().read_text(encoding="utf-8"))
+            for k in self._kinds:
+                for match_id, user_id, last, secs in data.get(k.name, []):
+                    if 0 <= now - float(last) <= TIMER_KEEP_S:
+                        k.seen[(str(match_id), str(user_id))] = [float(last), float(secs)]
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError, TypeError, AttributeError) as e:
+            log.warning("saved match timers not read (%s)", e)
+
+    def _save_timers(self) -> None:
+        data = {k.name: [[m, u, last, secs] for (m, u), (last, secs) in k.seen.items()] for k in self._kinds}
+        path = self._timers_path()
+        try:
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(data), encoding="utf-8")
+            os.replace(tmp, path)
+        except OSError as e:
+            log.warning("match timers not saved (%s)", e)
 
     def _in_period(self, now: float) -> bool:
         """Is today inside the Mega Prize period? Only for the Console's status line: matches are recorded either way and the
@@ -141,7 +202,11 @@ class Tracker:
         self._collect_accounts(data, now)  # every poll, inside the period or not: who is playing, and their links
         self._last_ok = now
         self._in_period(now)  # the status line; recording never waits for the period (user, 2026-11-27)
-        return sum(self._poll_kind(k, data, now) for k in self._kinds)
+        if not self._timers_loaded:
+            self._load_timers(now)
+        new = sum(self._poll_kind(k, data, now) for k in self._kinds)
+        self._save_timers()
+        return new
 
     def _collect_accounts(self, data: dict, now: float) -> None:
         """Every poll: store each account on the list (any lobby, spectators too: it is only who they are, no count) and link
@@ -221,7 +286,7 @@ class Tracker:
         for key in [key for key, v in k.seen.items() if key not in present and now - v[0] > 2 * self.interval + 1]:
             del k.seen[key]  # gone from the list
         if new:
-            self._save(k, new, now)
+            new = self._save(k, new, now)
         k.matches_now = sum(1 for label in data.get("labels") or [] if k.is_match(label))
         k.players_now = len(present)
         if new:
@@ -272,11 +337,17 @@ class Tracker:
             "region": text(server.get("region")) or text(server.get("default_region")),
         }
 
-    def _save(self, k: _Kind, new, now: float) -> None:
+    def _save(self, k: _Kind, new, now: float) -> list:
+        """Returns the (key, player) pairs that were counted."""
         stamp = datetime.fromtimestamp(now).isoformat(timespec="seconds")
-        saved = []
+        saved, done = [], []
         with self.sessionmaker() as db:
             for (match_id, user_id), p in new:
+                # already added from a report / replay, which name the match by its session alone (combat_check.py)
+                if k is self.combat and db.get(k.counted_model, (match_id.split(".")[0].lower(), user_id)) is not None:
+                    k.counted[(match_id, user_id)] = now
+                    continue
+                done.append(((match_id, user_id), p))
                 audit = {name: value for name, value in self._audit(k, match_id, user_id, p).items() if name in k.audit_columns}
                 counted = k.counted_model(match_id=match_id, user_id=user_id, counted_at=now, **audit)
                 db.add(counted)
@@ -295,3 +366,4 @@ class Tracker:
             db.commit()
             folder = Path(db.get_bind().url.database).parent
         counted_journal.append(folder, saved)  # the copy outside the database (user, 2026-11-30)
+        return done

@@ -18,6 +18,17 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.12.01.3 — 01:08
+
+- **Missed Combat games are added every hour** (user, 1 Dec: "matches could be missed from the API (ie, server
+  restarts)"). The live match list stays the main source. Five minutes after a start, then hourly, the site checks the
+  match reports and the replay files of the Mega Prize period and counts every valid game not counted yet (public, 4+
+  minutes, 2+ per team for half of the match). It only adds, and a game is never counted twice.
+- **A restart no longer starts the 4 minutes again** (Arena and Combat): the time seen in each match is kept in
+  `counted-timers.json` in the database folder. A gap adds at most 2 minutes, as a missed poll already did.
+- Not covered: Arena matches that began and ended while the site was down (no reports or replays for Arena), and Combat
+  games with no report or replay.
+
 ## 2026.12.01.2 — 00:25
 
 - **Counted matches are kept twice, so Arena can always be recovered** (user, 1 Dec: "ensure Arena data is always

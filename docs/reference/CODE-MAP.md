@@ -24,7 +24,8 @@ Line numbers drift; `SYMBOLS.md` (generated) has the current ones. Paths are und
 - `worker.py: claim_queued, analyse (pool), save_result, Worker._run` — newest `source_mtime` first, `priority_replays` first; crash recovery; `remote.py` for the PC worker.
 - `persist.py: save_match / delete_match` — one transaction per replay; `duplicates.py` marks same-session copies (D13).
 - `combat.py: CombatIngest, sync_once, _process` — recorder reports → `combat_*` tables (separate from replay data).
-- `arena.py: Tracker` — polls `https://g.echovrce.com/status/matches` (every 60 s), fills `nakama_accounts`, `arena_*`, `nakama_combat_*`.
+- `arena.py: Tracker` — polls `https://g.echovrce.com/status/matches` (every 60 s), fills `nakama_accounts`, `arena_*`, `nakama_combat_*`. Saves match timers (`counted-timers.json`); hourly `check_combat`.
+- `combat_check.py: add_missing` — valid Combat games from reports + replays that were not counted (also used by `restore_counted.py`); `counted_journal.py` = second copy of counted rows.
 - `outbound.py` — **every request the server makes to another site goes through it** (`get(name, url)` kept connection for pollers,
   `client()` otherwise): a bare `httpx.get` / `httpx.Client()` re-reads the certificate list each time (0.4 s CPU on the PC, 2-5 s on the NAS).
 
