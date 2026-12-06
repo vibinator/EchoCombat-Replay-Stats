@@ -14,12 +14,15 @@ Last updated: 2026-11-01 — Beta 76 caching (stale-while-revalidate answer cach
 ## Data flow
 ```
 Replay share (read-only)  Z:\ECRanked\Replays\<map>\*.echoreplay   (~29k files, ~527 GB)
-  │  Scanner thread: full scan on startup + every 5 min (os.scandir, ~4-8 s for 29k files)
-  │    between full scans: every 15 s stat only the folders (~16 ms); a folder's modified time changed
-  │      (file added / removed / renamed) → full scan now
-  │    new path → insert replays row (queued); size/mtime changed → re-queue
+  │  Scanner thread: full scan on startup + every 5 min (os.scandir; folders that never hold replays are left
+  │      out: ECHOVR_SCAN_SKIP and names starting with . or @)
+  │    between full scans: every 15 s stat only the folders that hold replays (23 on the NAS); a folder's
+  │      modified time changed (file added / removed / renamed) → list that folder again, stat only its new
+  │      names, walk only a new subfolder (2026-12-06; before: any change in the share → full scan)
+  │    new path → insert replays row (queued); size/mtime changed → re-queue (full scan only)
   │    written < 2 min ago (modified, or created / changed: copies keep the old modified time) → skip until
-  │      settled, full scan again as soon as the first one is old enough; share unreachable → change nothing
+  │      settled, its folder is looked at again as soon as the first one is old enough; share unreachable →
+  │      change nothing
   ▼
 Worker thread: claims queued rows, newest file first, up to N at a time (default 8)
   └─ ProcessPoolExecutor: analyse(path) = parser.open_replay + stats.compute (streaming, one pass)

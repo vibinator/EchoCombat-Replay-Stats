@@ -15,8 +15,10 @@ services:
       ECHOVR_DATA_DIR: /data
       ECHOVR_REPLAY_SOURCE: /replays
       ECHOVR_WORKERS: "2"            # parallel import processes: 2 keeps pages quick while a big re-read runs (about half the NAS's cores); 4 = all of them, faster but "Server busy"
-      ECHOVR_SCAN_INTERVAL_S: "300"  # seconds between full scans of the replay folder
-      ECHOVR_QUICK_CHECK_S: "15"     # seconds between checks of the folders for new files (full scan when changed)
+      ECHOVR_SCAN_INTERVAL_S: "300"  # seconds between full scans of the replay folder (the folders in ECHOVR_SCAN_SKIP are left out)
+      ECHOVR_QUICK_CHECK_S: "15"     # seconds between looks at the folders that hold replays (about 15 folders); only a changed folder is listed again
+      # Folders of the share that never hold replays and are never scanned (these names are also the default when the line is missing)
+      ECHOVR_SCAN_SKIP: "actions-runner,_game_extract,htdocs,combat_stats,node_modules,__pycache__"
       ECHOVR_RATE_LIMIT_PER_MIN: "60"  # scraper protection: data requests per visitor per minute (0 = no limit)
       ECHOVR_RATE_LIMIT_PER_HOUR: "1500"  # ... and per hour (0 = no hourly limit)
       ECHOVR_DB_CACHE_MB: "2048"     # RAM for the database (faster pages); shared file cache, given back when needed. 0 = off

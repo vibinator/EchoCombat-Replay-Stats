@@ -4,6 +4,11 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SOURCE = r"Z:\ECRanked\Replays"
+# Folders of the replay share the scanner never walks into, wherever they are (names, any case; hidden folders such as
+# .git and @Recycle are always left out): the share also holds a GitHub actions runner, a game extract, an old website
+# and the recorder's per-match stats, nearly all of its 458,000 files and folders and none of them replays (2026-12-06).
+# ECHOVR_SCAN_SKIP replaces the list (comma-separated)
+DEFAULT_SCAN_SKIP = "actions-runner,_game_extract,htdocs,combat_stats,node_modules,__pycache__"
 # Discord login for achievement previews (D41): the bot's application and the EchoVR Combat server (user, 2026-10-30)
 DISCORD_CLIENT_ID = "1214456381466222683"
 DISCORD_GUILD_ID = "779349159852769310"
@@ -21,7 +26,8 @@ class Settings:
     workers: int = 8  # parallel processes for parsing; 0 = run in a thread (tests)
     scan_interval_s: float = 300.0  # full scan (lists every file)
     arena_poll_s: float = 60.0  # Arena match counting (arena.py): one small request per interval (60 s, user 2026-11-30; was 10); 0 = off
-    quick_check_s: float = 15.0  # between full scans: stat only the folders, full scan when one changed; 0 = off
+    quick_check_s: float = 15.0  # between full scans: stat only the watched folders, list again the ones that changed; 0 = off
+    scan_skip: frozenset[str] = frozenset(DEFAULT_SCAN_SKIP.split(","))  # folder names (lower case) never scanned
     settle_s: float = 120.0  # skip files modified more recently (may still be recording / copying)
     auto_scan: bool = True  # tests turn this off and call scan_once() themselves
     # /api/import and /api/replays: off on the website, import progress is only in the admin console (user,
@@ -103,6 +109,7 @@ class Settings:
             scan_interval_s=float(env("ECHOVR_SCAN_INTERVAL_S", 300)),
             arena_poll_s=float(env("ECHOVR_ARENA_POLL_S", 60)),
             quick_check_s=float(env("ECHOVR_QUICK_CHECK_S", 15)),
+            scan_skip=frozenset(n.strip().lower() for n in env("ECHOVR_SCAN_SKIP", DEFAULT_SCAN_SKIP).split(",") if n.strip()),
             public_url=env("ECHOVR_PUBLIC_URL", "http://127.0.0.1:8000"),
             discord_client_id=env("ECHOVR_DISCORD_CLIENT_ID", DISCORD_CLIENT_ID),
             discord_client_secret=_secret(env("ECHOVR_DISCORD_CLIENT_SECRET")),

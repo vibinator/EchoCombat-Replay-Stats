@@ -25,8 +25,9 @@ npm install
 | `ECHOVR_COMBAT_SOURCE` | the replay folder itself if it contains `matches\`, else the folder above it | Read-only recorder folder that contains `matches\` (combat stats, see CombatStats.MD). On the NAS (QNAP) it is the same share as the replays, `/share/ECRanked/ECRanked`, mounted at `/replays`: set `/replays` |
 | `ECHOVR_COMBAT_SCAN_S` | `60` | Seconds between looks at `matches\` (one stat of the folder; `0` = combat stats off) |
 | `ECHOVR_WORKERS` | `8` | Parallel processes for the import (PC has 24 cores) |
-| `ECHOVR_SCAN_INTERVAL_S` | `300` | Seconds between full scans of the share |
-| `ECHOVR_QUICK_CHECK_S` | `15` | Seconds between quick checks of the share's folders; a new file starts a full scan straight away (0 = off, full scans only) |
+| `ECHOVR_SCAN_INTERVAL_S` | `300` | Seconds between full scans of the share (every folder except the ones in `ECHOVR_SCAN_SKIP`; finds a replay rewritten in place, and one put in a folder that held other files but no replay) |
+| `ECHOVR_QUICK_CHECK_S` | `15` | Seconds between quick checks: one look at each folder that holds replays (about 15 on the NAS); a folder that changed is listed again and only its new files are read (0 = off, full scans only) |
+| `ECHOVR_SCAN_SKIP` | `actions-runner,_game_extract,htdocs,combat_stats,node_modules,__pycache__` | Folder names in the share that are never scanned, wherever they are (comma-separated, any case; replaces the list). Folders starting with `.` or `@` are always left out. Add the name of any big folder in the share that will never hold replays |
 | `ECHOVR_PUBLIC_URL` | `http://127.0.0.1:8000` | Address people use; Discord sends them back to `<it>/api/auth/callback` |
 | `ECHOVR_DISCORD_CLIENT_SECRET` | – | Discord login (D41). Secret: never in GitHub |
 | `ECHOVR_DISCORD_BOT_TOKEN` | – | Bot that checks the preview role (D41). Secret: never in GitHub |

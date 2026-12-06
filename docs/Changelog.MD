@@ -18,6 +18,24 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.12.06.1 — 02:00
+
+- **The NAS's disks are no longer read without a pause** (user, 6 Dec: constant ~6 MB/s of reads from the app, slow
+  pages). The replay share also holds a GitHub actions runner, a game extract, an old website and the recorder's
+  per-match stats: 458,000 files, 31,000 of them replays. The scanner walked all of it.
+  - Before: every 15 s it looked at every folder of the whole share (thousands), and any change anywhere, a build
+    log included, started a new walk of all 458,000 files.
+  - Now: every 15 s it looks at the 23 folders that hold replays. A folder that changed is listed again and
+    only its new files are read. A new replay is still found within 15 s.
+  - The full scan (every 5 minutes) leaves out the folders that never hold replays: 256 folders instead of over
+    9,900 (measured from the development PC over the network: 13.7 s, was 247 s with only the runner and
+    the game extract left out).
+  - New setting `ECHOVR_SCAN_SKIP` (Setup.MD): the folder names left out. Folders starting with `.` or `@` always are.
+  - Only a full scan finds a replay rewritten under the same name, or one put in a folder that held other files but
+    no replay: up to 5 minutes, as before.
+- QNAP: upload, wait for the Actions run, Recreate. The new `ECHOVR_SCAN_SKIP` line in the YAML is optional (the same
+  names are the default). No re-import.
+
 ## 2026.12.01.5 — 01:34
 
 - **Faster start** (user, 1 Dec: "improve startup time too"): the site's code is compiled when the image is built

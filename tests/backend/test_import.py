@@ -8,7 +8,7 @@ from app_helpers import act, add, app_client, make_settings, replay_by_path, syn
 from backend import admin_actions as actions
 
 from backend.models import Replay
-from backend.scanner import Scanner, ScanState, Snapshot, dirs_changed, scan_once
+from backend.scanner import Scanner, ScanState, Snapshot, check_folders, dirs_changed, scan_once
 
 
 @pytest.fixture
@@ -339,5 +339,79 @@ def test_scan_skips_a_folder_that_vanishes(tmp_path, monkeypatch):
             raise FileNotFoundError(2, "No such file or directory", str(path))
         return real_stat(path, *a, **k)
     monkeypatch.setattr(scanner.os, "stat", stat)
-    dirs = {}
-    assert [e.name for e in scanner._walk(tmp_path, dirs)] == ["a.echoreplay"]
+    assert [e.name for f in scanner._walk(tmp_path) for e in f.replays] == ["a.echoreplay"]
+
+
+def test_scan_leaves_out_folders_that_hold_no_replays(client, settings):
+    """Hidden folders and the scan_skip names (the share's actions runner and game extract, 2026-12-06) are never walked."""
+    write(settings, {
+        "dyson/a.echoreplay": rf.plain(rf.lines(3)),
+        "actions-runner/_work/x.echoreplay": rf.plain(rf.lines(3)),
+        "Replays/_Game_Extract/y.echoreplay": rf.plain(rf.lines(3)),
+        ".git/z.echoreplay": rf.plain(rf.lines(3)),
+        "@Recycle/dyson/old.echoreplay": rf.plain(rf.lines(3)),
+    })
+    snapshot = Snapshot()
+    assert scan_once(client.app.state.sessionmaker, settings, ScanState(), snapshot) == 1
+    assert sorted(snapshot.dirs) == sorted([str(settings.source_dir), str(settings.source_dir / "dyson")])
+
+
+def test_quick_look_lists_only_the_changed_folder(client, settings, monkeypatch):
+    """A new replay is queued by listing its own folder again: no full scan, and the replays already seen are not
+    stat-ed again (the NAS share: 458,000 files, 2026-12-06)."""
+    from backend import scanner
+    write(settings, {f"dyson/{n}.echoreplay": rf.plain(rf.lines(3)) for n in "abc"} | {
+        "surge/d.echoreplay": rf.plain(rf.lines(3)), "notes/readme.txt": b"x"})
+    sessions, state, snapshot = client.app.state.sessionmaker, ScanState(), Snapshot()
+    assert scan_once(sessions, settings, state, snapshot) == 4
+    assert str(settings.source_dir / "notes") not in snapshot.dirs  # holds no replay: not watched
+    time.sleep(0.05)  # coarse folder timestamps on some file systems
+    write(settings, {"dyson/new.echoreplay": rf.plain(rf.lines(3)), "Replays/fission/e.echoreplay": rf.plain(rf.lines(3))})
+    changed = scanner.changed_dirs(snapshot.dirs)
+    assert sorted(changed) == sorted([str(settings.source_dir), str(settings.source_dir / "dyson")])
+
+    listed, stated = [], []
+    real_list, real_stat = scanner._list, scanner._Pass.add
+    monkeypatch.setattr(scanner, "_list", lambda folder, skip: listed.append(folder) or real_list(folder, skip))
+    def add(self, f):
+        stated.extend(e.name for e in f.replays if self.rel(e.path) not in self.snapshot.known)
+        real_stat(self, f)
+    monkeypatch.setattr(scanner._Pass, "add", add)
+    assert scanner.check_folders(sessions, settings, state, snapshot, changed) == 2
+    assert sorted(stated) == ["e.echoreplay", "new.echoreplay"]
+    assert str(settings.source_dir / "surge") not in listed  # unchanged folder: not listed again
+    assert str(settings.source_dir / "Replays" / "fission") in snapshot.dirs  # the new folder is watched from now on
+    assert not scanner.changed_dirs(snapshot.dirs)
+    paths = {r["source_path"] for r in client.get("/api/replays", params={"limit": 100}).json()["items"]}
+    assert {"dyson/new.echoreplay", "Replays/fission/e.echoreplay"} <= paths
+
+
+def test_quick_look_picks_up_a_settled_file(tmp_path):
+    settings = make_settings(tmp_path, settle_s=60)
+    write(settings, {"dyson/live.echoreplay": rf.plain(rf.lines(3))})
+    with app_client(settings) as client:
+        sessions, state, snapshot = client.app.state.sessionmaker, ScanState(), Snapshot()
+        assert scan_once(sessions, settings, state, snapshot) == 0 and state.settling == 1
+        folder = str(settings.source_dir / "dyson")
+        assert list(snapshot.settling) == [folder]
+        old = time.time() - 3600
+        os.utime(settings.source_dir / "dyson" / "live.echoreplay", (old, old))
+        ready = make_settings(tmp_path, settle_s=0)
+        assert check_folders(sessions, ready, state, snapshot, [folder]) == 1
+        assert snapshot.settle_due is None and state.settling == 0
+
+
+def test_quick_look_after_a_folder_is_removed(client, settings):
+    import shutil
+    from backend import scanner
+    write(settings, {"dyson/a.echoreplay": rf.plain(rf.lines(3)), "surge/b.echoreplay": rf.plain(rf.lines(3))})
+    snapshot = Snapshot()
+    scan_once(client.app.state.sessionmaker, settings, ScanState(), snapshot)
+    shutil.rmtree(settings.source_dir / "surge")
+    changed = scanner.changed_dirs(snapshot.dirs)
+    assert str(settings.source_dir / "surge") in changed
+    assert scanner.check_folders(client.app.state.sessionmaker, settings, ScanState(), snapshot, changed) == 0
+    assert str(settings.source_dir / "surge") not in snapshot.dirs and not scanner.changed_dirs(snapshot.dirs)
+    shutil.rmtree(settings.source_dir)
+    assert scanner.check_folders(client.app.state.sessionmaker, settings, ScanState(), snapshot,
+                                 scanner.changed_dirs(snapshot.dirs)) is None  # root gone: full scan
