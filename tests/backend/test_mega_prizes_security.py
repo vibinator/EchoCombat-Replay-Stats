@@ -187,3 +187,43 @@ def test_mega_prizes_visible_to(tmp_path, discord):
         r = client.post("/api/admin/console/mega-period", json={"visible": "hidden"}, headers=CONSOLE)
         assert r.status_code == 200 and client.get("/api/arena/progress").status_code == 403  # Preview included
         assert client.get("/api/arena/visible").json()["visible"] is False
+
+
+def test_my_progress_without_a_player_page(tmp_path, discord):
+    """An Arena-only player who has never played Echo Combat has no replay player page (user, 2026-12-09: BagOchips): their
+    own progress comes from their Discord login. Nobody else's, no ids sent back, the Preview rule still applies."""
+    with app_client(settings(tmp_path)) as client:
+        seed(client)  # Zed, Discord 99: someone else
+        with client.app.state.sessionmaker() as db:
+            db.add(ArenaPlayer(user_id="n2", username="chips", display_name="Chips", discord_id=MEMBER, matches=7, last_match_at="x"))
+            db.add_all([ArenaCounted(match_id=f"a{i}", user_id="n2", counted_at=2e9) for i in range(7)])
+            actions.set_mega_window(db, "2000-01-01", None)
+            db.commit()
+        assert client.get("/api/arena/me").status_code == 401  # not logged in
+        login(client, NO_ROLE)
+        assert client.get("/api/arena/me").status_code == 403  # Mega Prizes are Preview-only by default
+        login(client, MEMBER)
+        r = client.get("/api/arena/me")
+        assert r.status_code == 200 and r.headers["cache-control"] == "private, no-store"
+        mine = r.json()
+        assert mine["arena"]["matches"] == 7 and mine["combat"]["matches"] == 0 and mine["linked"] is True
+        assert "n2" not in r.text and MEMBER not in r.text
+        me = client.get("/api/profiles/me").json()
+        assert me["known"] is True and me["user_id"] is None  # logs in, no player page, the progress above still shows
+
+
+def test_logged_out_visitors_can_look_up_an_arena_count_once_public(tmp_path, discord):
+    """"Look up a player" on the Challenges page (user, 2026-12-09): a visitor who is not logged in finds their Arena count by
+    name, once the Mega Prizes are visible to everyone; before that, or hidden, the search refuses them."""
+    with app_client(settings(tmp_path)) as client:
+        seed(client)
+        with client.app.state.sessionmaker() as db:
+            actions.set_mega_window(db, "2000-01-01", None)
+            db.commit()
+        assert client.get("/api/arena/search?q=zed").status_code == 403  # Preview-only (the default)
+        login(client, MEMBER)
+        assert client.post("/api/admin/console/mega-period", json={"visible": "everyone"}, headers=CONSOLE).status_code == 200
+        client.cookies.clear()  # logged out
+        r = client.get("/api/arena/search?q=zed")
+        assert r.status_code == 200 and r.json()["results"] == [{"kind": "arena", "name": "Zed", "user_id": "n1", "matches": 1100}]
+        assert "99" not in r.text  # no Discord id

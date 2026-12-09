@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 
 from .. import aliases, auth
-from ..discord_links import main_id
+from ..discord_links import main_id, player_of
 from ..achievements import FULL_GAME_S, MEGA_COMBAT, icon_file
 from ..arena import COMBAT_MIN_TEAM
 from ..admin_actions import mega_visible, mega_window, window_active
@@ -293,17 +293,41 @@ def player(request: Request, user_id: str):
     if len(user_id) > 64:
         raise ApiError(404, "not_found", "Not found")
     with request.app.state.sessionmaker() as db:
-        start, end = mega_window(db)
         # every id merged into the player (user, 2026-11-27: echofox's page, 341, showed 0: their account on the match list
         # is linked to the Discord-id player merged into it, not to 341 itself)
-        own = aliases.ids_of(db, main_id(db, user_id))
-        accounts = db.scalars(select(NakamaAccount).where(NakamaAccount.replay_user_id.in_(own))).all()
-        ids = {a.user_id for a in accounts}
-        discords = {a.discord_id for a in accounts if a.discord_id} | own
-        combat = sum(w["count"] for w in _cached_totals(request, db, start, end) if w["user_id"] in ids) if ids else 0
-        arena_ids = set(db.scalars(select(ArenaPlayer.user_id).where(ArenaPlayer.user_id.in_(ids) | ArenaPlayer.discord_id.in_(discords))))
-        arena = sum(w["count"] for w in _cached_arena(request, db, start, end) if w["user_id"] in arena_ids) if arena_ids else 0
-        period = _period(db)
+        return _own_progress(request, db, aliases.ids_of(db, main_id(db, user_id)))
+
+
+@router.get("/me")
+def my_progress(request: Request):
+    """The logged-in visitor's own progress, from their Discord login alone (user, 2026-12-09: people who have never played
+    Echo Combat have no replay player page, so /player/{user_id} had nothing to ask for; Arena-only players such as
+    BagOchips saw no progress). Their Echo accounts on the match list carry the Discord id; a replay player linked to it
+    (bot link, or the Discord id as player id) adds its merged ids, the same as the player page."""
+    viewer = auth.viewer(request)
+    if not viewer:
+        raise ApiError(401, "login_required", "Log in with Discord to see your progress")
+    _require_preview(request)
+    discord_id = viewer["id"]
+    with request.app.state.sessionmaker() as db:
+        own = aliases.ids_of(db, main_id(db, player_of(db, discord_id) or discord_id)) | {discord_id}
+        return _own_progress(request, db, own, discord_id)
+
+
+def _own_progress(request: Request, db, own: set[str], discord_id: str | None = None) -> dict:
+    """Progress toward each Mega Prize of the replay player ids `own` (and of the Echo accounts of `discord_id`, the visitor's
+    own login). Combat: every Nakama account linked to them; Arena: those, plus Arena rows carrying their Discord id."""
+    start, end = mega_window(db)
+    linked_to = NakamaAccount.replay_user_id.in_(own)
+    if discord_id:
+        linked_to = linked_to | (NakamaAccount.discord_id == discord_id)
+    accounts = db.scalars(select(NakamaAccount).where(linked_to)).all()
+    ids = {a.user_id for a in accounts}
+    discords = {a.discord_id for a in accounts if a.discord_id} | own
+    combat = sum(w["count"] for w in _cached_totals(request, db, start, end) if w["user_id"] in ids) if ids else 0
+    arena_ids = set(db.scalars(select(ArenaPlayer.user_id).where(ArenaPlayer.user_id.in_(ids) | ArenaPlayer.discord_id.in_(discords))))
+    arena = sum(w["count"] for w in _cached_arena(request, db, start, end) if w["user_id"] in arena_ids) if arena_ids else 0
+    period = _period(db)
     combat_target = int(MEGA_COMBAT.levels[-1])
     return {"period": period, "linked": bool(ids or arena_ids),
             "combat": {"matches": combat, "target": combat_target, "prize": MEGA_COMBAT.prize},

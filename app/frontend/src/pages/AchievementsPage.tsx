@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router";
-import { getAchievements, getAchievers, getChallenges, type Achievement, type PlayerAchievements, getMe, getMyProfile, getRarity, getRecentUnlocks, loginUrl, searchPlayers } from "../api";
-import { AchievementRules, AchievementsView, ChallengeBanner, ComingSoon, GroupedBadges, keepsColours, MegaPrizesSection, ScrollToNew, tierRank, useAchievementsAccess } from "../components/AchievementsView";
+import { getAchievements, getAchievers, getChallenges, type Achievement, type PlayerAchievements, getMe, getMyProfile, getMegaVisible, getRarity, getRecentUnlocks, loginUrl, searchMegaPrizes, searchPlayers } from "../api";
+import { AchievementRules, AchievementsView, ChallengeBanner, ComingSoon, GroupedBadges, keepsColours, MegaPrizesMine, MegaPrizesSection, ScrollToNew, tierRank, useAchievementsAccess } from "../components/AchievementsView";
 import { Avatar, useAvatars } from "../components/Avatar";
 import { ChallengeGuides, ChallengeHub, ChallengesHero } from "../components/ChallengeHub";
 import { Status } from "../components/common";
@@ -33,7 +33,8 @@ function MyChallengesButton({ viewing }: { viewing: string | null }) {
     return (
       <div className="my-challenges">
         <Link className="ach-all-big my-challenges-button" to="/profile">My profile <span aria-hidden="true">→</span></Link>
-        <span className="muted">Your Discord account is not linked to a player yet: play a match, or ask an admin to link it.</span>
+        {/* an Arena player with no Combat matches (user, 2026-12-09): their Arena count shows in their own Mega Prizes row above */}
+        <span className="muted">No Echo Combat matches on your Discord account yet: your challenges start with your first Combat match. Already played under another account? Ask an admin to link it.</span>
       </div>
     );
   }
@@ -129,6 +130,15 @@ function SinceLastVisit({ d }: { d: PlayerAchievements | null }) {
   );
 }
 
+/** A logged-in visitor with no player page (user, 2026-12-09: an Arena player who has never played Echo Combat): their own
+ *  Mega Prize progress under the Mega Prizes, from their Discord login. Players with a page see it on their challenges. */
+function MyMegaProgress() {
+  const me = useApi(getMe, "me");
+  const loggedIn = !!me.data?.user;
+  const mine = useApi(() => (loggedIn ? getMyProfile() : Promise.resolve(null)), `my-profile|${loggedIn}`).data;
+  return mine && !mine.user_id ? <MegaPrizesMine /> : null;
+}
+
 /** Look up challenges, at the foot of the hero (user, 2026-11-30: make the search more obvious, to find your own page or
  *  anyone else's; logged in, it is about other players, as "View my challenges" sits beside it). */
 function PlayerLookup() {
@@ -149,6 +159,12 @@ function PlayerPicker({ placeholder }: { placeholder: string }) {
   const [q, setQ] = useState("");
   const [search, setSearch] = useState("");
   const found = useApi(() => (search ? searchPlayers(search, 10) : Promise.resolve(null)), search);
+  // Arena Mega Prize counts too (user, 2026-12-09: "if they are not logged in, let them search for their arena number"): an
+  // Arena-only player has no replay player, so the list above never has them. Only while the Mega Prizes are visible to
+  // this visitor (the server checks it again)
+  const megaOn = useApi(getMegaVisible, "mega-visible").data?.visible ?? false;
+  const arena = useApi(() => (search && megaOn ? searchMegaPrizes(search) : Promise.resolve(null)), `mega-search|${megaOn}|${search}`);
+  const arenaFound = arena.data?.results.filter((r) => r.kind === "arena") ?? [];
 
   // search as you type, a moment after the last key
   useEffect(() => {
@@ -181,7 +197,7 @@ function PlayerPicker({ placeholder }: { placeholder: string }) {
       <Status loading={found.loading} error={found.error} />
       {found.data &&
         (found.data.items.length === 0 ? (
-          <p className="muted">No players found for "{search}".</p>
+          arenaFound.length === 0 && !arena.loading && <p className="muted">No players found for "{search}".</p>
         ) : (
           <ul className="picker">
             {found.data.items.map((p) => (
@@ -192,6 +208,19 @@ function PlayerPicker({ placeholder }: { placeholder: string }) {
             ))}
           </ul>
         ))}
+      {arenaFound.length > 0 && (
+        <>
+          <p className="ch-find-sub muted">Mega Prize · Public Arena matches</p>
+          <ul className="picker" aria-label="Public Arena matches toward the Mega Prize">
+            {arenaFound.map((r) => (
+              <li key={r.user_id}>
+                {r.name}{" "}
+                <span className="muted">{r.matches >= arena.data!.target ? "Arena prize won!" : `${int(r.matches)} / ${int(arena.data!.target)} Arena matches`}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       <button type="button" className="ch-find-close" aria-label="Close" onClick={() => { setSearch(""); setQ(""); }}>×</button>
       </div>
       )}
@@ -359,6 +388,7 @@ function LaunchedAchievementsPage() {
           {/* kept simple (user, 2026-11-30: "too cluttered now, keep it simple and hyped"): the Mega Prizes stay at the top
               (user, 2026-11-30), then the hero with the search, how it works, the standings and the rules */}
           <MegaPrizesSection />
+          <MyMegaProgress />
           <ChallengeBanner />
           <ChallengesHero><PlayerLookup /></ChallengesHero>
           <ChallengeGuides />

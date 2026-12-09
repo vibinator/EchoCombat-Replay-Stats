@@ -18,6 +18,20 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.12.09.1 — 23:27
+
+- **Arena players who have never played Echo Combat see their own Mega Prize progress** (user, 9 Dec: BagOchips, 251
+  Arena matches, no player page). The progress came from a player page, which only Combat players have.
+  - New `/api/arena/me`: the logged-in visitor's own progress, from their Discord login (their Echo accounts on the match
+    list, plus a linked player page and its merged ids). Same Preview / "Visible to" rule as the rest of the Mega Prizes.
+  - **My profile** shows the Mega Prizes row (Delta-13, Jack Series 11) to everyone logged in.
+  - **Challenges page**, logged in with no player page: their own Mega Prizes row under the Mega Prizes, and the "not
+    linked" line now says their challenges start with their first Combat match. It updates in the background like the
+    player page (the server recounts every 10 minutes).
+- **"Look up a player" finds Arena counts**: under the players, a "Mega Prize · Public Arena matches" list (name and
+  count out of 1,000). Works logged out while the Mega Prizes are visible to everyone.
+- QNAP: upload, wait for the Actions run, Recreate. No re-import.
+
 ## 2026.12.06.1 — 02:00
 
 - **The NAS's disks are no longer read without a pause** (user, 6 Dec: constant ~6 MB/s of reads from the app, slow

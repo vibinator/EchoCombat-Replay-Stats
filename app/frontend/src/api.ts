@@ -1615,6 +1615,8 @@ export interface MegaPlayerProgress {
   arena: { matches: number; target: number; prize: string };
 }
 export const getMegaPlayer = (userId: string) => request<MegaPlayerProgress>(`/api/arena/player/${encodeURIComponent(userId)}`);
+/** The logged-in visitor's own progress, from their Discord login: also for players with no replay player page (Arena only). */
+export const getMyMegaProgress = () => request<MegaPlayerProgress>("/api/arena/me");
 export const searchMegaPrizes = (q: string) => send<MegaPrizeSearch>(`/api/arena/search?q=${encodeURIComponent(q)}`);
 
 // ---- Combat stats (the recorder's match reports; separate from the replay-derived stats above) -----------------------

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
-import { LEVELS, getMegaPlayer, getMegaVisible, getAchievements, getArenaProgress, getChallenges, getMe, getRarity, getPins, loginUrl, savePin, type Achievement, type ChallengePins, type AchievementPeek, type AchievementRarity, type AchievementRule } from "../api";
+import { LEVELS, getMegaPlayer, getMyMegaProgress, getMegaVisible, getAchievements, getArenaProgress, getChallenges, getMe, getRarity, getPins, loginUrl, savePin, type Achievement, type ChallengePins, type AchievementPeek, type AchievementRarity, type AchievementRule, type MegaPlayerProgress } from "../api";
 import { achievementsPath, dateTime, instant, medalRuleText, pct, periodStarted, ruleText } from "../format";
 import { useApi } from "../useApi";
 import { useFullscreen } from "../useFullscreen";
@@ -673,7 +673,14 @@ export function MegaPrizesSection() {
  *  other players. Shown to whoever may see the Mega Prizes (Console "Visible to"); the server checks it too. */
 export function MegaPrizesProfile({ userId }: { userId: string }) {
   const visible = useApi(getMegaVisible, "mega-visible").data?.visible;
-  return visible ? <MegaPrizesProfileBody userId={userId} /> : null;
+  return visible ? <MegaPrizesProfileBody userId={userId} load={() => getMegaPlayer(userId)} /> : null;
+}
+
+/** My profile's Mega Prizes for a logged-in visitor with no replay player page (user, 2026-12-09: players who have never
+ *  played Echo Combat, e.g. Arena only): counted from their Discord login on the server. */
+export function MegaPrizesMine() {
+  const visible = useApi(getMegaVisible, "mega-visible").data?.visible;
+  return visible ? <MegaPrizesProfileBody userId="me" load={getMyMegaProgress} /> : null;
 }
 
 /** What counts for each Mega Prize: shared by the Mega Prizes section and a player's profile row. */
@@ -685,8 +692,8 @@ const MEGA_NOTES = {
   arena: ["Prize period only · public · 4+ min · 4v4 or bigger"],
 };
 
-function MegaPrizesProfileBody({ userId }: { userId: string }) {
-  const d = useApi(() => getMegaPlayer(userId), `mega-player|${userId}`).data;
+function MegaPrizesProfileBody({ userId, load }: { userId: string; load: () => Promise<MegaPlayerProgress> }) {
+  const d = useApi(load, `mega-player|${userId}`).data;
   // the row opens to the prize cards: pictures, the prize and what counts (user, 2026-11-27); open by default
   // (user, 2026-11-27), "Less" still closes it
   const [open, setOpen] = useState(true);

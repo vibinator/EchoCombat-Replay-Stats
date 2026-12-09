@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { getMyProfile, loginUrl, saveMyProfile, type MyProfile } from "../api";
-import { AchievementsStrip } from "../components/AchievementsView";
+import { AchievementsStrip, MegaPrizesMine } from "../components/AchievementsView";
 import { PlayerAvatar, PlayerBio, PlayerPlace } from "../components/PlayerBio";
 import { achievementsPath } from "../format";
 import { useApi } from "../useApi";
 import { usePageTitle } from "../usePageTitle";
 
 /** My profile (user, 2026-11-05): the logged-in Discord account's bio pane. Editable only by that account (the server
- * checks the login, not this page); the Discord id comes from the Echo match list, so anyone who has played has one. */
+ * checks the login, not this page); the Discord id comes from the Echo match list, so anyone who has played has one. Any
+ * Discord account may log in; their Mega Prize progress shows even with no player page (Arena only, user 2026-12-09). */
 export function ProfilePage() {
   usePageTitle("My profile");
   const loaded = useApi(getMyProfile, "my-profile");
@@ -35,6 +36,9 @@ export function ProfilePage() {
         <PlayerAvatar profile={profile} />
         <h1>{profile.name} <PlayerPlace profile={profile} /></h1>
       </div>
+      {/* their own Mega Prize progress from the Discord login (user, 2026-12-09): also for players with no player page, who
+          have never played Echo Combat (Arena only) */}
+      <MegaPrizesMine />
       {profile.known ? (
         <>
           <PlayerBio
