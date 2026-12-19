@@ -17,6 +17,7 @@ CELL_M = 0.25  # playback position snapping
 HEATMAP_CELL_M = 0.1  # heatmaps: super fine only (positions are stored to 0.1 m)
 CELL_SIZES = (HEATMAP_CELL_M,)
 MAX_STEP_M = 12.0  # > 24 m/s between 0.5 s samples = respawn or teleport: do not draw a line
+HEAT_RULES = 1  # another number (here and in app/native/src/lib.rs) when _densify or cells_of works differently: numpy counts until both agree
 NO_GEAR = 255  # tracks.NO_WEAPON
 
 
@@ -137,10 +138,14 @@ def _rasterise_arrays(layout: HeatmapLayout, x: np.ndarray, z: np.ndarray, lengt
     jump (> MAX_STEP_M); same arithmetic as to_cell, so both give the same cells."""
     if len(x) == 0:
         return Counter()
-    xs, zs, _ = _densify(x, z, lengths, cell_m)
-    col, row, _ = cells_of(layout, xs, zs, cell_m)
-    last_col, last_row = _geometry(layout, cell_m)[-2:]
-    counts = np.bincount(col * (last_row + 1) + row, minlength=(last_col + 1) * (last_row + 1))
+    from . import native  # here: it reads tracks and stats, which this module does not need
+    geometry = _geometry(layout, cell_m)
+    last_col, last_row = geometry[-2:]
+    counts = native.heat_cells(x, z, lengths, cell_m, MAX_STEP_M, geometry, HEAT_RULES)
+    if counts is None:
+        xs, zs, _ = _densify(x, z, lengths, cell_m)
+        col, row, _ = cells_of(layout, xs, zs, cell_m)
+        counts = np.bincount(col * (last_row + 1) + row, minlength=(last_col + 1) * (last_row + 1))
     cells = np.flatnonzero(counts)
     cols, rows = np.divmod(cells, last_row + 1)
     return Counter(dict(zip(zip(cols.tolist(), rows.tolist()), counts[cells].tolist())))

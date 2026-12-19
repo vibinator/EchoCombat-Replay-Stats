@@ -6,11 +6,14 @@ on the website (user, 2026-10-30): every condition a rule applies is in its text
 stats on request; nothing is stored. Tiers (user, 2026-10-30): white 25 %, bronze 50 %, silver 75 %, gold 100 %."""
 
 import re
+from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
-from functools import cached_property
+from functools import cached_property, lru_cache, reduce
+from itertools import accumulate
+from operator import attrgetter, or_
 
 from . import gear
 
@@ -123,18 +126,26 @@ class Game:
     @cached_property
     def _shares(self) -> dict[str, dict[str, float]]:
         """slot -> code -> share of loadout time (computed once; rules ask hundreds of times)."""
-        frames: dict[str, dict[str, int]] = {slot: {} for slot in SLOTS}  # plain dicts: built for every game
-        for key, n in self.loadouts.items():
-            for slot, i in SLOTS.items():
-                counts = frames[slot]
-                counts[key[i]] = counts.get(key[i], 0) + n
-        total = sum(self.loadouts.values())
-        return {slot: {c: n / total for c, n in counts.items()} if total else {} for slot, counts in frames.items()}
+        weapons: dict[str, int] = {}  # plain dicts, one pass: built for every game
+        tacmods: dict[str, int] = {}
+        ordnances: dict[str, int] = {}
+        total = 0
+        for (w, t, o), n in self.loadouts.items():
+            weapons[w] = weapons.get(w, 0) + n
+            tacmods[t] = tacmods.get(t, 0) + n
+            ordnances[o] = ordnances.get(o, 0) + n
+            total += n
+        return {slot: {c: n / total for c, n in counts.items()} if total else {}
+                for slot, counts in (("weapon", weapons), ("tacmod", tacmods), ("ordnance", ordnances))}
+
+    def _with_share(self, least: float) -> dict[str, frozenset[str]]:
+        """slot -> codes that are at least `least` of the game's loadout time."""
+        return {slot: frozenset([c for c, v in shares.items() if v >= least and c]) for slot, shares in self._shares.items()}
 
     @cached_property
     def _only(self) -> dict[str, frozenset[str]]:
         """slot -> codes that are at least ONLY_SHARE of the game's loadout time ("use only")."""
-        return {slot: frozenset(c for c, v in shares.items() if c and v >= ONLY_SHARE) for slot, shares in self._shares.items()}
+        return self._with_share(ONLY_SHARE)
 
     def share(self, slot: str, code: str) -> float:
         return self._shares[slot].get(code, 0.0)
@@ -146,14 +157,23 @@ class Game:
 
     @cached_property
     def _used(self) -> dict[str, frozenset[str]]:
-        return {slot: frozenset(c for c, v in shares.items() if c and v >= USED_SHARE) for slot, shares in self._shares.items()}
+        return self._with_share(USED_SHARE)
 
     def used(self, slot: str) -> frozenset[str]:
         return self._used[slot]
 
     @cached_property
     def _main(self) -> dict[str, frozenset[str]]:
-        return {slot: frozenset(c for c, v in shares.items() if c and v >= MAIN_SHARE) for slot, shares in self._shares.items()}
+        return self._with_share(MAIN_SHARE)
+
+    @cached_property
+    def _items(self) -> int:
+        """The known items used, one bit each."""
+        used = 0
+        for codes in self._used.values():
+            for c in codes:
+                used |= GEAR_BITS.get(c, 0)
+        return used
 
     def main_items(self, slot: str) -> frozenset[str]:
         """Items that were at least MAIN_SHARE of the game (cumulative gear counts)."""
@@ -165,6 +185,10 @@ class Game:
         return sum(1 for n in self.loadouts.values() if total and n / total >= USED_SHARE)
 
     def main_loadout(self) -> tuple[str, str, str] | None:
+        return self._main_loadout
+
+    @cached_property
+    def _main_loadout(self) -> tuple[str, str, str] | None:
         total = sum(self.loadouts.values())
         if not total:
             return None
@@ -194,6 +218,20 @@ class Rule:
     binary: bool = False  # won or not (user, 2026-11-26: one-match award cards, Flawless Chassis, Edit your Bio): one tier, the crown
     award: bool = False  # one of the game's end-of-match award cards (combat_achievements.py): the "Award cards" box on the site
 
+    @cached_property
+    def week_key(self) -> str:
+        """_week_key, worked out once per rule."""
+        return _week_key(self)
+
+    @cached_property
+    def card(self) -> dict:
+        """The part of evaluate()'s entry that is the same for every player (copy it before adding to it)."""
+        return {
+            "id": self.id, "name": self.name, "description": self.description, "rules": rule_notes(self), "period": self.period,
+            "icon": icon_file(self), "estimated": self.estimated, "new": self.new, "group": self.group, "counted": self.counted,
+            "binary": self.binary, "award": self.award,
+        }
+
 
 # Tiered rules (user, 2026-10-31): almost every rule is a ladder. Order (user, 2026-10-31): bronze, silver, gold, diamond, platinum (platinum is the top medal).
 LEVELS = ("bronze", "silver", "gold", "crown")  # user, 2026-11-10: bronze > silver > gold > crown (pink) = completed (was bronze, gold, platinum, crown)
@@ -207,14 +245,16 @@ def four_medals(levels: tuple[float, ...]) -> tuple[float, ...]:
 
 def _levelled(count, levels: tuple[float, ...]):
     """Progress spread evenly over the medals: bronze 25 %, silver 50 %, gold 75 %, crown 100 %, partial in between."""
-    def score(games):
-        n, prev = count(games), 0
-        for i, need in enumerate(levels):
-            if n < need:
-                return (i + (n - prev) / (need - prev)) / len(levels)
-            prev = need
-        return 1.0
-    return score
+    return lambda games: _level_progress(count(games), levels)
+
+
+def _level_progress(n: float, levels: tuple[float, ...]) -> float:
+    prev = 0
+    for i, need in enumerate(levels):
+        if n < need:
+            return (i + (n - prev) / (need - prev)) / len(levels)
+        prev = need
+    return 1.0
 
 
 def level_tier(n: float, levels: tuple[float, ...]) -> str | None:
@@ -463,6 +503,164 @@ TUNED_LEVELS: dict[int, tuple[float, ...]] = {
 }
 
 
+# --- quick windows --------------------------------------------------------------------------------
+# A busy player has thousands of overlapping 24-hour / 7-day windows, and adding every one of them up again for every rule
+# was nearly all of the time. `count.limits(windows)` gives, per window, a number the count can never be above, from
+# running totals; only windows that can still beat the best one so far are then counted for real, by the same function as
+# before, so the answers are the same. A count without `limits` is simply asked for every window.
+LIMIT_SLACK = 2e-6  # running totals of floats and the averages' 6 decimals: closer than this is counted for real
+
+
+def _next_days(starts: list[datetime]) -> list[int]:
+    """For each start the position of the first one 24+ hours later (the number of starts when there is none; one more
+    entry for that position itself, so it can be followed again)."""
+    out, k, n = [], 0, len(starts)
+    for start in starts:
+        limit = start + DAY
+        while k < n and starts[k] < limit:
+            k += 1
+        out.append(k)
+    return out + [n]
+
+
+class Columns:
+    """One player's games in time order, with running totals shared by the rules, the periods, and evaluate /
+    unlock_dates / medal_times when they are given the same one."""
+
+    def __init__(self, games):
+        self.games = sorted(games, key=lambda g: g.start_dt)
+        self.starts = [g.start_dt for g in self.games]
+        self._sums: dict = {}
+        self._groups: dict = {}
+
+    def sums(self, value) -> list:
+        """Running total of value(game), from 0: the total of games i..j-1 is sums[j] - sums[i]."""
+        got = self._sums.get(value)
+        if got is None:
+            got = self._sums[value] = list(accumulate(map(value, self.games), initial=0))
+        return got
+
+    def groups(self, period: str):
+        got = self._groups.get(period)
+        if got is None:
+            got = self._groups[period] = _groups(self.games, period, self)
+        return got
+
+    @cached_property
+    def next_day(self) -> list[int]:
+        return _next_days(self.starts)
+
+    @cached_property
+    def last_week(self) -> list:
+        """The 7 days up to the latest game."""
+        return self.games[bisect_right(self.starts, self.starts[-1] - WEEK):] if self.games else []
+
+
+class _Rolling(Sequence):
+    """_rolling_weeks as (first, end) positions: a window's list of games is only made when it is asked for."""
+
+    def __init__(self, columns: Columns, maximal: bool, length: timedelta):
+        self.columns, self.ranges = columns, []
+        self.tops: dict = {}  # _limits, per count
+        starts, end, prev_end = columns.starts, 0, 0
+        for i, start in enumerate(starts):
+            limit = start + length
+            end = max(end, i + 1)
+            while end < len(starts) and starts[end] < limit:
+                end += 1
+            if maximal and i and end == prev_end:
+                continue
+            self.ranges.append((i, end))
+            prev_end = end
+
+    def __len__(self):
+        return len(self.ranges)
+
+    def __getitem__(self, k):
+        i, j = self.ranges[k]
+        return self.columns.games[i:j]
+
+
+def _limits(count, windows) -> list | None:
+    limits = getattr(count, "limits", None)
+    if limits is None or not isinstance(windows, _Rolling) or not windows.ranges:
+        return None
+    if count not in windows.tops:
+        windows.tops[count] = limits(windows)
+    return windows.tops[count]
+
+
+def _adds(count, value):
+    """Marks `count` as adding up value(game) >= 0 over its games."""
+    count.adds, count.limits, count.running = value, _sum_limits(value), lambda columns: columns.sums(value)
+    return count
+
+
+def _least_running(values):
+    """`running` of a count that is the lowest of several totals."""
+    return lambda columns: list(map(min, *(columns.sums(v) for v in values)))
+
+
+def _sum_limits(value):
+    """Limits of a count that adds up value(game) >= 0."""
+    def limits(windows):
+        total = windows.columns.sums(value)
+        return [total[j] - total[i] for i, j in windows.ranges]
+    return limits
+
+
+def _reached_at(rule: "Rule", columns: Columns, need: float, level: float | None) -> int:
+    """How many of the first games it takes until the score is `need` (the score of all of them is). Counts only grow, so
+    a binary search finds it. With `count.running` (the count after 0, 1, 2 ... games) the place is looked up there, and
+    the rule itself is only asked on both sides of it."""
+    ordered = columns.games
+    lo, hi = 1, len(ordered)
+    running = getattr(rule.count, "running", None)
+    if running is not None and level is not None:
+        k = min(max(bisect_left(running(columns), level), 1), hi)
+        if rule.score(ordered[:k]) >= need:
+            hi = k
+            if k == 1 or rule.score(ordered[:k - 1]) < need:
+                return k
+        else:
+            lo = min(k + 1, hi)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if rule.score(ordered[:mid]) >= need:
+            hi = mid
+        else:
+            lo = mid + 1
+    return lo
+
+
+def _contenders(count, windows, tops):
+    """(value, position) of the windows that could be the best, highest limit first."""
+    best = None
+    for k in sorted(range(len(tops)), key=tops.__getitem__, reverse=True):
+        top = tops[k]
+        if best is not None and (top < best - LIMIT_SLACK or top <= 0):
+            break
+        value = count(windows[k])
+        best = value if best is None else max(best, value)
+        yield value, k
+
+
+def _best(count, windows):
+    """max(count(window)) over the windows, 0 without any."""
+    tops = _limits(count, windows)
+    if tops is None:
+        return max((count(g) for g in windows if g), default=0)
+    if max(tops) <= 0:
+        return count(windows[0])
+    best = None
+    for value, k in _contenders(count, windows, tops):
+        if best is None or value > best:
+            best = value
+        if type(best) is int and best >= tops[k]:  # whole numbers: the windows left can only be equal
+            break
+    return best
+
+
 def _ladder(id_: int, name: str, what: str, icon: str | None, count, levels: tuple[float, ...], period: str = "all",
             unit: str = "", raise_all_time: bool = True, **kw) -> "Rule":
     """A medal ladder: `count` is evaluated per period group (game / day / week / all time); the best group counts.
@@ -482,7 +680,9 @@ def _ladder(id_: int, name: str, what: str, icon: str | None, count, levels: tup
 
 def _tiered(id_: int, name: str, what: str, icon: str | None, pred, levels: tuple[float, ...], period: str = "all", **kw) -> "Rule":
     """Ladder over the number of games matching `pred`."""
-    return _ladder(id_, name, what, icon, lambda games: sum(1 for g in games if pred(g)), levels, period, **kw)
+    def matching(games):
+        return sum(1 for g in games if pred(g))
+    return _ladder(id_, name, what, icon, _adds(matching, lambda g: 1 if pred(g) else 0), levels, period, **kw)
 
 
 def clamp(v: float) -> float:
@@ -519,6 +719,13 @@ def rolling_days(games, enough: int | None = None) -> int:
     return n
 
 
+_attr = lru_cache(maxsize=None)(attrgetter)  # one function per name, so its running total is kept once
+
+
+def _seconds_in_bounds(g) -> float:
+    return ratio(g.in_bounds, g.frame_rate)
+
+
 class _AvgValue:
     """100 x sum(attr) / in-bounds frames over the games (percent), or sum(attr) / frames when scale is 1 (speed).
     0 until min_games games (all-time averages ramp: 50+ games), until min_in_bounds_s seconds in bounds in total and
@@ -545,6 +752,22 @@ class _AvgValue:
         return self._value(sum(getattr(g, self.attr) for g in games), sum(g.in_bounds for g in games), len(games),
                            sum(ratio(g.in_bounds, g.frame_rate) for g in games),
                            rolling_days(games, self.min_days) if self.min_days else 0)
+
+    def limits(self, windows) -> list | None:
+        """The average from running totals; 0 for a window that is too short or on too few days."""
+        if self.game_min_s or self.min_games:
+            return None
+        c = windows.columns
+        total, frames, seconds = c.sums(_attr(self.attr)), c.sums(_attr("in_bounds")), c.sums(_seconds_in_bounds)
+        out = []
+        for i, j in windows.ranges:
+            last = i
+            for _ in range(self.min_days - 1):
+                last = c.next_day[last]
+            n = frames[j] - frames[i]
+            out.append(self.scale * (total[j] - total[i]) / n
+                       if n and last < j and seconds[j] - seconds[i] >= self.min_in_bounds_s - LIMIT_SLACK else 0.0)
+        return out
 
     def first_reached(self, ordered: list, need: float) -> int | None:
         """Index of the game at which the running average first reached `need` (it can drop again later, so the
@@ -627,6 +850,23 @@ def _gearhead_run(games):
 _gearhead_run.min_length = _gearhead_run.enough_players = True  # shown as rule notes
 
 
+def _gearhead_limits(windows):
+    """The longest run (over all games) that any game of the window is part of so far, and no more than its games."""
+    runs, run, prev = [], 0, None
+    for g in windows.columns.games:
+        if g.play_time_s < FULL_GAME_S or not g.enough_players or not g.loadouts:
+            runs.append(0)
+            continue
+        key = g.main_loadout()
+        run = run + 1 if key is not None and key == prev else (1 if key else 0)
+        prev = key
+        runs.append(run)
+    return [min(max(runs[i:j]), j - i) for i, j in windows.ranges]
+
+
+_gearhead_run.limits = _gearhead_limits
+
+
 PEW_PEW_MIN_S = FULL_GAME_S  # recordings shorter than this are ignored (4 min = half an average game; revisit, user 2026-11-04)
 PEW_PEW_MAX_DEATHS = 5  # was 3 in the original text; raised by the user (2026-10-30)
 
@@ -651,6 +891,32 @@ def _pew_pew_proof(games):
 _pew_pew_proof.min_length = _pew_pew_proof.enough_players = _pew_pew_proof.all_windows = True
 
 
+def _pew_pew_limits(windows):
+    """What _pew_pew_proof gives, from running totals: n games with fewer than PEW_PEW_MAX_DEATHS * n deaths means the
+    total "deaths - PEW_PEW_MAX_DEATHS" is lower after the last of them than before the first."""
+    games = windows.columns.games
+    at = [i for i, g in enumerate(games) if g.play_time_s >= PEW_PEW_MIN_S and g.enough_players]
+    over = list(accumulate((games[i].deaths - PEW_PEW_MAX_DEATHS for i in at), initial=0))
+    days = _next_days([games[i].start_dt for i in at])
+    out, first, end = [], 0, 0
+    for i, j in windows.ranges:  # both only move forward
+        while first < len(at) and at[first] < i:
+            first += 1
+        while end < len(at) and at[end] < j:
+            end += 1
+        least = first  # the game that starts the last day needed: it must be among the n
+        for _ in range(WEEK_MIN_DAYS - 1):
+            least = days[least]
+        n = end
+        while n > least and over[n] >= over[first]:
+            n -= 1
+        out.append(n - first if n > least else 0)
+    return out
+
+
+_pew_pew_proof.limits = _pew_pew_limits
+
+
 # The Test Drives ("use <item> for 3 minutes in one game", ids 179-197, 268, 272, 276) were retired on 2026-11-26 (user, D63):
 # 22 near-identical rules filled the one-game page; Veteran and the "only <item>" ladders cover the same gear.
 
@@ -662,19 +928,48 @@ def _released_gear() -> tuple[list[str], list[str], list[str]]:
             ["det", "burst", "stun", "arc", "loc", "dot"])
 
 
+_RELEASED_SETS = [frozenset(x) for x in _released_gear()]
+
+
+def _is_released(key: tuple[str, str, str]) -> bool:
+    weapons, tacmods, ordnances = _RELEASED_SETS
+    return key[0] in weapons and key[1] in tacmods and key[2] in ordnances
+
+
 def _loadouts_tried(games) -> set[tuple[str, str, str]]:
     """Released loadouts (weapon, tac mod, ordnance) played at least LOADOUT_USED_S in total."""
-    seconds = Counter()
+    seconds: dict[tuple[str, str, str], float] = {}
     for g in games:
+        rate = g.frame_rate or 20
         for key, frames in g.loadouts.items():
-            seconds[key] += frames / (g.frame_rate or 20)
-    gear = [set(x) for x in _released_gear()]
-    return {k for k, s in seconds.items() if s >= LOADOUT_USED_S and all(k[i] in gear[i] for i in range(3))}
+            seconds[key] = seconds.get(key, 0) + frames / rate
+    return {k for k, s in seconds.items() if s >= LOADOUT_USED_S and _is_released(k)}
+
+
+def _loadouts_running(columns) -> list[int]:
+    seconds: dict[tuple[str, str, str], float] = {}
+    out, n = [0], 0
+    for g in columns.games:
+        rate = g.frame_rate or 20
+        for key, frames in g.loadouts.items():
+            before = seconds.get(key, 0)
+            seconds[key] = now = before + frames / rate
+            n += before < LOADOUT_USED_S <= now and _is_released(key)
+        out.append(n)
+    return out
 
 
 def _loadouts_used(games):
     """Different released loadouts (of 240: 8 weapons x 5 tac mods x 6 ordnances) played at least 1 minute in total."""
     return len(_loadouts_tried(games))
+
+
+_loadouts_used.running = _loadouts_running
+
+
+@lru_cache(maxsize=None)
+def _gear_name(slot: str, code: str) -> str:
+    return gear.lookup({"weapon": gear.WEAPONS, "tacmod": gear.TACMODS, "ordnance": gear.ORDNANCES}[slot], code).display_name
 
 
 def loadout_hints(games, n: int = 3) -> dict:
@@ -683,13 +978,12 @@ def loadout_hints(games, n: int = 3) -> dict:
     ordnance pair that has any left, the tac mods not used with it, by display name, in the most played order."""
     tried = _loadouts_tried(games)
     weapons, tacmods, ordnances = _released_gear()
-    name = lambda table, code: gear.lookup(table, code).display_name  # noqa: E731
     untried = []
     for w in weapons:
         for o in ordnances:
-            left = [name(gear.TACMODS, t) for t in tacmods if (w, t, o) not in tried]
+            left = [_gear_name("tacmod", t) for t in tacmods if (w, t, o) not in tried]
             if left:
-                untried.append({"weapon": name(gear.WEAPONS, w), "ordnance": name(gear.ORDNANCES, o), "tacmods": left})
+                untried.append({"weapon": _gear_name("weapon", w), "ordnance": _gear_name("ordnance", o), "tacmods": left})
     return {"try_next": loadouts_to_try(games, n, tried), "untried": untried}
 
 
@@ -717,26 +1011,30 @@ def _equipables_used(games):
 
 
 ALL_GEAR = set(gear.WEAPONS) | set(gear.ORDNANCES) | set(gear.TACMODS)  # the 22 items in the game, experimental ones too
+GEAR_BITS = {code: 1 << i for i, code in enumerate(sorted(ALL_GEAR))}
 VERSATILE_ITEMS = 12
 
 
 def _days_all_equipables(games):
     """Days (recorder-local calendar days) on which VERSATILE_ITEMS different items were used: any 12 of the 22 (user,
     2026-11-28: "this should be any 12 items"; was all 12 standard ones). Unknown codes (the medigun) do not count."""
-    def items(day):
-        used = set()
-        for g in day:
-            for slot in SLOTS:
-                used |= g.used(slot)
-        return len(used & ALL_GEAR)
-    return sum(1 for day in _groups(games, "day") if items(day) >= VERSATILE_ITEMS)
+    masks = []
+    days = _groups(games, "day")
+    for g in days.columns.games:
+        masks.append(g._items)
+    return sum(1 for i, j in days.ranges if reduce(or_, masks[i:j]).bit_count() >= VERSATILE_ITEMS)
 
 
 def _games_using(slot: str, code: str):
     def games_using(games):
         return sum(1 for g in games if code in g._main[slot])
     games_using.main_item = True  # shown as a rule note
-    return games_using
+    return _adds(games_using, _is_main(slot, code))
+
+
+@lru_cache(maxsize=None)
+def _is_only(slot: str, code: str):
+    return lambda g: 1 if code in g._only[slot] else 0
 
 
 def _only_games(slot: str, code: str, min_days: int = 0):
@@ -750,6 +1048,7 @@ def _only_games(slot: str, code: str, min_days: int = 0):
         return len(hits) if rolling_days(hits, min_days) >= min_days else WEEK_GEAR_FREE
     only_games.use_only = True  # shown as a rule note
     only_games.min_days = min_days
+    only_games.limits = _sum_limits(_is_only(slot, code))
     if min_days:  # "held" in evaluate: the games the 3-day rule does not count yet
         only_games.uncapped = lambda games: sum(1 for g in games if code in g._only[slot])
         only_games.cap = WEEK_GEAR_FREE
@@ -787,10 +1086,19 @@ def _fewest_wins(games):
     return min(sum(1 for g in games if g.map == m and g.won) for m in MAPS)
 
 
+_map_wins = [lambda g, m=m: 1 if g.map == m and g.won else 0 for m in MAPS]
+
+
+@lru_cache(maxsize=None)
+def _is_main(slot: str, code: str):
+    return lambda g: 1 if code in g._main[slot] else 0
+
+
 def _least_used(slot: str, items):
     def least_used(games):
         return min(sum(1 for g in games if code in g.main_items(slot)) for code, *_ in items)
     least_used.main_item = True
+    least_used.running = _least_running([_is_main(slot, code) for code, *_ in items])
     return least_used
 
 
@@ -799,6 +1107,8 @@ def _least_used_equipable(games):
 
 
 _least_used_equipable.main_item = True
+_least_used_equipable.running = _least_running([_is_main(slot, code) for slot, items in (("weapon", WEAPONS), ("ordnance", ORDNANCES), ("tacmod", TACMODS))
+                                                for code, *_ in items])
 
 
 def _v4(count):
@@ -810,7 +1120,16 @@ def _v4(count):
     only_enough.enough_players = True  # shown as a rule note
     only_enough.min_length = getattr(count, "min_length", False)
     only_enough.min_s = getattr(count, "min_s", FULL_GAME_S)
+    if hasattr(count, "limits"):  # leaving games out never raises these
+        only_enough.limits = count.limits
+    if hasattr(count, "adds"):
+        only_enough.adds = lambda g: count.adds(g) if g.enough_players else 0
+        only_enough.running = lambda columns: columns.sums(only_enough.adds)
     return only_enough
+
+
+_fewest_wins_enough = _v4(_fewest_wins)
+_fewest_wins_enough.running = _least_running([lambda g, won=won: won(g) if g.enough_players else 0 for won in _map_wins])
 
 
 def _on_the_map(g) -> bool:
@@ -855,6 +1174,10 @@ def _switch_hitter(games):
     return min(sum(1 for g in games if _arm_game(g, side)) for side in ("left", "right"))
 
 
+_left_game, _right_game = (lambda g: 1 if _arm_game(g, "left") else 0), (lambda g: 1 if _arm_game(g, "right") else 0)
+_switch_hitter.limits = lambda windows: list(map(min, _sum_limits(_left_game)(windows), _sum_limits(_right_game)(windows)))
+
+
 def _capture(g):
     return g.mode == "capture_point"
 
@@ -871,6 +1194,17 @@ def _contested_minutes(games):
     (user, 2026-11-29; until then the match's contested time, wherever the player was). A game whose replay has not been
     read again yet (point_contested_s None) adds nothing."""
     return sum(g.point_contested_s or 0.0 for g in games if _capture(g)) / 60
+
+
+_adds(_capture_minutes, lambda g: (g.point_s or 0.0) / 60 if _capture(g) else 0.0)
+_adds(_contested_minutes, lambda g: (g.point_contested_s or 0.0) / 60 if _capture(g) else 0.0)
+
+
+def _minutes_of(attr: str):
+    """Minutes of `attr` (seconds per game) added up."""
+    def minutes(games):
+        return sum(getattr(g, attr) for g in games) / 60
+    return _adds(minutes, lambda g: getattr(g, attr) / 60)
 
 
 def _payload(g):
@@ -1008,18 +1342,18 @@ def _build_rules() -> list[Rule]:
         _ladder(97, "Payload Roadblock (Payload)", "Longest time you block the payload in one game, in seconds", "payload",
                 _v4(lambda gs: gs[0].block_s), (15, 30, 45, 48, 62), "game", " s", estimated=True, new=True, group="Payload"),  # seconds, eased 2026-11-04 (user): 15/30/45/62/81 s; was 0.5-3.9 min
         _ladder(98, "Payload Freight Train (Payload)", "Total time spent pushing the payload, in minutes", "payload",
-                _v4(lambda gs: sum(g.push_s for g in gs) / 60), (5, 12, 25, 35, 54), "all", " min", raise_all_time=False, estimated=True, new=True, group="Payload"),  # eased 2026-11-04 (user): 5/12/25/46/70 min; was 12/36/72/234/468, platinum 0.3 % of players
+                _v4(_minutes_of("push_s")), (5, 12, 25, 35, 54), "all", " min", raise_all_time=False, estimated=True, new=True, group="Payload"),  # eased 2026-11-04 (user): 5/12/25/46/70 min; was 12/36/72/234/468, platinum 0.3 % of players
         # Push and block time in any 24 hours / any 7 days (user, 2026-11-28: the periods between the one-game 96 / 97 and the
         # all-time 98 / 125). Crown for about 7.5 % of the 95 regulars (25+ games since 1 Aug, 2v2 rule), gold ~20 %,
         # silver ~40 %, bronze ~70 %; measured on the local copy to 27 Nov. Ids 288-291 (280-287 are taken).
         _ladder(288, "Payload Rush Hour (Payload)", "Time you push the payload yourself in any 24 hours, in minutes", "payload",
-                _v4(lambda gs: sum(g.push_s for g in gs) / 60), (4, 5, 7, 10, 15), "day", " min", estimated=True, new=True, group="Payload"),  # targets: TUNED_LEVELS
+                _v4(_minutes_of("push_s")), (4, 5, 7, 10, 15), "day", " min", estimated=True, new=True, group="Payload"),  # targets: TUNED_LEVELS
         _ladder(289, "Payload Long Haul (Payload)", "Time you push the payload yourself in any 7 days, in minutes", "payload",
-                _v4(lambda gs: sum(g.push_s for g in gs) / 60), (6, 9, 12, 20, 35), "week", " min", estimated=True, new=True, group="Payload"),  # best 41.4 min
+                _v4(_minutes_of("push_s")), (6, 9, 12, 20, 35), "week", " min", estimated=True, new=True, group="Payload"),  # best 41.4 min
         _ladder(290, "Payload Gridlock (Payload)", "Time you block the payload in any 24 hours, in minutes", "payload",
-                _v4(lambda gs: sum(g.block_s for g in gs) / 60), (0.5, 0.75, 1, 2, 3.5), "day", " min", estimated=True, new=True, group="Payload"),  # best 5.0 min
+                _v4(_minutes_of("block_s")), (0.5, 0.75, 1, 2, 3.5), "day", " min", estimated=True, new=True, group="Payload"),  # best 5.0 min
         _ladder(291, "Payload Blockade (Payload)", "Time you block the payload in any 7 days, in minutes", "payload",
-                _v4(lambda gs: sum(g.block_s for g in gs) / 60), (1, 1.5, 2, 3.5, 6), "week", " min", estimated=True, new=True, group="Payload"),  # best 11.2 min
+                _v4(_minutes_of("block_s")), (1, 1.5, 2, 3.5, 6), "week", " min", estimated=True, new=True, group="Payload"),  # best 11.2 min
         # id 99 (the first Showboat, emotes in any game) was removed on 2026-11-05: id 151, emotes in a won game, took its name (user)
         _ladder(100, "Lobby Dance Floor Legend (Emotes)", "Use emotes (total across all games)", None, lambda gs: sum(g.emotes for g in gs), (40, 200, 800, 2000, 8000),  # x4 (user, 2026-11-03)
                 new=True, group="Emotes"),
@@ -1063,7 +1397,7 @@ def _build_rules() -> list[Rule]:
         _tiered(292, "Conquest of Kronos II (Wins)", "Win games in any 7 days", None, lambda g: g.enough_players and g.won, (10, 15, 20, 30, 50), "week", new=True, group="Wins"),
         _tiered(120, "Point Taker (Capture Point)", "Win Capture Point games", "capture_point", lambda g: g.enough_players and _capture(g) and g.won, (5, 10, 30, 80, 150), new=True, group="Capture Point"),
         _tiered(121, "Payload Hauler (Payload)", "Win Payload games", "payload", lambda g: g.enough_players and _payload(g) and g.won, (5, 10, 30, 80, 150), new=True, group="Payload"),
-        _ladder(122, "Four-Map Tour (Map)", "Win games on all 4 maps (your weakest map sets the count)", None, _v4(_fewest_wins), (1, 3, 6, 12, 20),
+        _ladder(122, "Four-Map Tour (Map)", "Win games on all 4 maps (your weakest map sets the count)", None, _fewest_wins_enough, (1, 3, 6, 12, 20),
                 raise_all_time=False, new=True, group="Wins"),  # eased 2026-11-04 (user): 1/3/6/16/26; was 1/4/10/39/117, platinum reached by ~10 players
         _ladder(123, "No Gun Left Behind (Weapon)", "Use every weapon: Pulsar, Nova, Comet and Meteor. The target is games with each one", "loadout", _least_used("weapon", WEAPONS),
                 (1, 5, 15, 50, 100), new=True, group="Gear mastery"),
@@ -1318,6 +1652,8 @@ def spread_week(rule: Rule) -> Rule:
     for attr in ("min_length", "min_s", "enough_players", "min_per_team", "use_only"):
         if hasattr(count, attr):
             setattr(spread, attr, getattr(count, attr))
+    if hasattr(count, "limits"):  # the cap only lowers
+        spread.limits = count.limits
     spread.min_days = WEEK_MIN_DAYS  # rule note "Gold+: 3+ different days"
     what, _, targets = rule.description.rpartition(" (")
     text = f"{what}, gold and up on at least {WEEK_MIN_DAYS} different days ({targets}" if what else rule.description
@@ -1393,17 +1729,17 @@ def _used_periods(rules: list["Rule"]) -> set[str]:
     return {_week_key(r) for r in rules if not r.meta}
 
 
-def _groups(games: list[Game], period: str) -> list[list[Game]]:
+def _groups(games: list[Game], period: str, columns: Columns | None = None) -> Sequence[list[Game]]:
     if period == "all":
         return [games]
     if period == "game":
         return [[g] for g in games]
     if period in ("week", "week_all"):
-        return _rolling_weeks(games, maximal=period == "week")
+        return _Rolling(columns or Columns(games), period == "week", WEEK)
     if period in ("month", "month_all"):
-        return _rolling_weeks(games, maximal=period == "month", length=MONTH)
+        return _Rolling(columns or Columns(games), period == "month", MONTH)
     if period in ("day", "day_all"):
-        return _rolling_weeks(games, maximal=period == "day", length=DAY)
+        return _Rolling(columns or Columns(games), period == "day", DAY)
     key = lambda g: g.day
     groups = defaultdict(list)
     for g in games:
@@ -1433,7 +1769,7 @@ def per_item(rule_id: int, games: list) -> list[dict]:
     return sorted(rows, key=lambda r: r["games"])
 
 
-def requirements(rule: Rule, games: list) -> list[dict]:
+def requirements(rule: Rule, columns: Columns) -> list[dict]:
     """What a challenge needs besides its target and how much of it the player has (user, 2026-11-28: the challenge popup
     says how many games / days / minutes are left). All-time averages: games that count; 7-day rules with a day or time
     rule: the player's latest 7 days of play (to their latest game). [] when the rule has no such need."""
@@ -1442,13 +1778,12 @@ def requirements(rule: Rule, games: list) -> list[dict]:
         what = f"games with {count.game_min_s / 60:g}+ min in bounds" if count.game_min_s else "games"
         if isinstance(count, _BestRunAvg):
             what += " (in a row)"
-        return [{"what": what, "have": sum(1 for g in games if count.counts(g)), "need": count.min_games}]
-    if rule.period != "week" or not games or not (getattr(count, "min_days", 0) or getattr(count, "min_in_bounds_s", 0)):
+        return [{"what": what, "have": sum(1 for g in columns.games if count.counts(g)), "need": count.min_games}]
+    if rule.period != "week" or not columns.games or not (getattr(count, "min_days", 0) or getattr(count, "min_in_bounds_s", 0)):
         return []
-    latest = max(g.start_dt for g in games)
-    window = [g for g in games if g.start_dt > latest - WEEK]
+    window = columns.last_week
     out = []
-    to = latest.date().isoformat()
+    to = columns.starts[-1].date().isoformat()
     if isinstance(count, _AvgValue):
         if count.min_days:
             out.append({"what": "different days", "have": rolling_days(window), "need": count.min_days, "window": to})
@@ -1471,7 +1806,10 @@ def _held(rule: Rule, groups: list[list], n: float) -> dict | None:
     if not hasattr(count, "uncapped") or n != count.cap:  # held back = stopped exactly at the cap
         return None
     # of equally good windows the latest: it is the one still open
-    best, window = max(((count.uncapped(g), g) for g in groups if g), key=lambda x: (x[0], x[1][-1].start_dt), default=(0, None))
+    tops = _limits(count, groups)
+    held = (((count.uncapped(g), g) for g in groups if g) if tops is None else
+            ((value, groups[k]) for value, k in sorted(_contenders(count.uncapped, groups, tops), key=lambda x: x[1])))
+    best, window = max(held, key=lambda x: (x[0], x[1][-1].start_dt), default=(0, None))
     if best <= n:
         return None
     days, last = _adding_anchors(count, window)
@@ -1480,43 +1818,61 @@ def _held(rule: Rule, groups: list[list], n: float) -> dict | None:
             "from": stamp(last + DAY), "until": stamp(min(g.start_dt for g in window) + WEEK)}
 
 
-def evaluate(games: list, rules: list[Rule] = RULES) -> list[dict]:
-    """Progress per rule: best period, capped at 1. Ladders also report the best count per period group."""
-    groups = {p: _groups(games, p) for p in _used_periods(rules) | {"all"}}
+def _progress(rule: Rule, columns: Columns) -> tuple[float, float | None]:
+    """(progress 0..1, the ladder's best count or None) of one rule that is not `meta`."""
+    groups = columns.groups(rule.week_key)
+    if not rule.levels:
+        return round(clamp(max((rule.score(g) for g in groups if g), default=0.0)), 4), None
+    n = _best(rule.count, groups)  # the best count over the period groups (once: progress follows from it)
+    return round(clamp(_level_progress(n, rule.levels)), 4), n
+
+
+def _medals_held(rules: list[Rule], scores: dict[int, tuple[float, float | None]]) -> int:
+    """Medal Collector's count: the rules that _reached_gold."""
+    def entry(r):
+        progress, n = scores[r.id]
+        return {"progress": progress, "count": None if n is None else round(n, 2)}
+    return sum(1 for r in rules if not r.meta and _reached_gold(entry(r), r))
+
+
+def progress_list(games: list, rules: list[Rule] = RULES) -> list[float]:
+    """evaluate()'s `progress` per rule, without the texts and hints around it: what the everyone-ranking needs."""
+    columns = Columns(games)
+    scores = {rule.id: _progress(rule, columns) for rule in rules if not rule.meta}
+    return [round(clamp(_level_progress(_medals_held(rules, scores), rule.levels)), 4) if rule.meta else scores[rule.id][0]
+            for rule in rules]
+
+
+def evaluate(games: list, rules: list[Rule] = RULES, columns: Columns | None = None) -> list[dict]:
+    """Progress per rule: best period, capped at 1. Ladders also report the best count per period group. `columns`:
+    Columns(games), when the caller asks unlock_dates / medal_times about the same games too."""
+    columns = columns or Columns(games)
+    scores = {rule.id: _progress(rule, columns) for rule in rules if not rule.meta}
     entries: dict[int, dict] = {}
     for rule in rules:
         if rule.meta:
             continue
-        n = None
-        if rule.levels:  # ladder: the best count over the period groups (once: progress follows from it)
-            n = max((rule.count(g) for g in groups[_week_key(rule)] if g), default=0)
-            best = _levelled(lambda _, n=n: n, rule.levels)([])
-        else:
-            best = max((rule.score(g) for g in groups[_week_key(rule)] if g), default=0.0)
-        progress = round(clamp(best), 4)
-        entry = {
-            "id": rule.id, "name": rule.name, "description": rule.description, "rules": rule_notes(rule), "period": rule.period,
-            "icon": icon_file(rule), "estimated": rule.estimated, "new": rule.new, "group": rule.group, "counted": rule.counted, "binary": rule.binary, "award": rule.award, "progress": progress,
-            "tier": ("crown" if progress >= 1 else None) if rule.binary else tier(progress),
-        }
+        progress, n = scores[rule.id]
+        entry = rule.card | {"rules": list(rule.card["rules"]), "progress": progress,
+                             "tier": ("crown" if progress >= 1 else None) if rule.binary else tier(progress)}
         if n is not None:  # the website shows "12 / 25 for diamond"
             entry |= {"tier": level_tier(n, rule.levels), "count": round(n, 2), "levels": list(rule.levels), "unit": rule.unit}
-            held = _held(rule, groups[_week_key(rule)], n)
+            held = _held(rule, columns.groups(rule.week_key), n)
             if held:
                 entry["held"] = held
-        needs = requirements(rule, games)
+        needs = requirements(rule, columns)
         if needs:
             entry["needs"] = needs
         if rule.id in LEAST_USED_ITEMS:
-            entry["per_item"] = per_item(rule.id, games)
+            entry["per_item"] = per_item(rule.id, columns.games)
         if rule.id == LOADOUT_RULE_ID:
             # "try these next" (the website links each to its leaderboard) and every loadout not used yet (user, 2026-11-27)
-            entry |= loadout_hints(games)
+            entry |= loadout_hints(columns.games)
         entries[rule.id] = entry
     for rule in rules:
         if rule.meta:
-            n = sum(1 for r in rules if not r.meta and _reached_gold(entries[r.id], r))
-            progress = round(clamp(_levelled(lambda _: n, rule.levels)([])), 4)
+            n = _medals_held(rules, scores)
+            progress = round(clamp(_level_progress(n, rule.levels)), 4)
             entries[rule.id] = {
                 "id": rule.id, "name": rule.name, "description": rule.description, "rules": rule_notes(rule), "period": rule.period, "icon": icon_file(rule),
                 "estimated": False, "new": rule.new, "group": rule.group, "counted": rule.counted, "progress": progress, "tier": level_tier(n, rule.levels),
@@ -1557,8 +1913,12 @@ def achiever_facts(progress: list[float], rules: list[Rule] = RULES) -> dict:
             "best_section": best[1] if best[0] > 0 else None, "best_section_share": round(best[0], 4)}
 
 
+def overall_of(progress: list[float]) -> float:
+    return round(sum(progress) / len(progress), 4) if progress else 0.0
+
+
 def overall(results: list[dict]) -> float:
-    return round(sum(r["progress"] for r in results) / len(results), 4) if results else 0.0
+    return overall_of([r["progress"] for r in results])
 
 
 def mega_combat_games(games: list[Game], start: str | None, end: str | None) -> int:
@@ -1584,7 +1944,8 @@ def _first_reached_in_window(rule: Rule, groups: list[list], need: float, level:
     eps = 1e-9
     best = None
     monotone = _monotone(rule)
-    for group in groups:
+    tops = _limits(rule.count, groups) if level is not None else None
+    for k, group in enumerate(groups) if tops is None else ((k, groups[k]) for k, top in enumerate(tops) if top >= level * (1 - 1e-6) - LIMIT_SLACK):
         if not group:
             continue
         if best is not None and group[0].started_at >= best:
@@ -1611,12 +1972,12 @@ def _first_reached_in_window(rule: Rule, groups: list[list], need: float, level:
     return best
 
 
-def unlock_dates(games: list, rules: list[Rule] = RULES) -> dict[int, str]:
+def unlock_dates(games: list, rules: list[Rule] = RULES, columns: Columns | None = None) -> dict[int, str]:
     """Date each rule first reached 100 % (ISO date). Game / day / week rules: the earliest group that
     reached it; all-time rules: the first game at which the running total reached it (averages: scanned in
     order, they can go down again; counts only grow, so a binary search finds it)."""
-    ordered = sorted(games, key=lambda g: g.started_at)
-    groups = {p: _groups(ordered, p) for p in _used_periods(rules) - {"all"}}
+    columns = columns or Columns(games)
+    ordered = columns.games
     out: dict[int, str] = {}
     for rule in rules:
         if rule.meta:
@@ -1627,32 +1988,25 @@ def unlock_dates(games: list, rules: list[Rule] = RULES) -> dict[int, str]:
             if isinstance(rule.count, _AvgValue):
                 out[rule.id] = ordered[rule.count.first_reached(ordered, rule.levels[-1])].started_at[:10]
                 continue
-            lo, hi = 1, len(ordered)
-            while lo < hi:
-                mid = (lo + hi) // 2
-                if rule.score(ordered[:mid]) >= 1:
-                    hi = mid
-                else:
-                    lo = mid + 1
-            out[rule.id] = ordered[lo - 1].started_at[:10]
+            out[rule.id] = ordered[_reached_at(rule, columns, 1, rule.levels[-1] if rule.levels else None) - 1].started_at[:10]
         elif rule.period in ROLLING:  # at the game that reached it, not the window's last game (2026-11-29)
-            when = _first_reached_in_window(rule, groups[_week_key(rule)], 1.0, rule.levels[-1] if rule.levels else None)
+            when = _first_reached_in_window(rule, columns.groups(rule.week_key), 1.0, rule.levels[-1] if rule.levels else None)
             if when:
                 out[rule.id] = when[:10]
         else:
-            done = [min(g.started_at for g in group) for group in groups[_week_key(rule)] if group and rule.score(group) >= 1]
+            done = [min(g.started_at for g in group) for group in columns.groups(rule.week_key) if group and rule.score(group) >= 1]
             if done:
                 out[rule.id] = min(done)[:10]
     return out
 
 
-def medal_times(games: list, rules: list[Rule] = RULES) -> dict[int, dict[str | None, str]]:
+def medal_times(games: list, rules: list[Rule] = RULES, columns: Columns | None = None) -> dict[int, dict[str | None, str]]:
     """When each medal of each rule was first earned: {rule id: {medal: started_at of the game that completed it}}.
     A ladder has one entry per medal (bronze ... platinum); a single-step rule one entry under the key None (completed).
     Same rules as unlock_dates (a rolling window is complete at the game that reached the medal, a game at itself), but for
     every medal and with the full time, not just the date."""
-    ordered = sorted(games, key=lambda g: g.started_at)
-    groups = {p: _groups(ordered, p) for p in _used_periods(rules) - {"all"}}
+    columns = columns or Columns(games)
+    ordered = columns.games
     out: dict[int, dict[str | None, str]] = {}
     eps = 1e-9
     for rule in rules:
@@ -1662,10 +2016,9 @@ def medal_times(games: list, rules: list[Rule] = RULES) -> dict[int, dict[str | 
         steps = [((k + 1) / n, LEVELS[k] if n == len(LEVELS) else None) for k in range(n)] if n else [(1.0, None)]
         found: dict[str | None, str] = {}
         if rule.period == "all":
-            if rule.score(ordered) < steps[0][0] - eps:
-                continue
+            reached = rule.score(ordered)
             for k, (thr, medal) in enumerate(steps):
-                if rule.score(ordered) < thr - eps:
+                if reached < thr - eps:
                     break
                 if isinstance(rule.count, _AvgValue):
                     i = rule.count.first_reached(ordered, rule.levels[k])
@@ -1673,22 +2026,15 @@ def medal_times(games: list, rules: list[Rule] = RULES) -> dict[int, dict[str | 
                         break
                     found[medal] = ordered[i].started_at
                     continue
-                lo, hi = 1, len(ordered)
-                while lo < hi:
-                    mid = (lo + hi) // 2
-                    if rule.score(ordered[:mid]) >= thr - eps:
-                        hi = mid
-                    else:
-                        lo = mid + 1
-                found[medal] = ordered[lo - 1].started_at
+                found[medal] = ordered[_reached_at(rule, columns, thr - eps, rule.levels[k] if n else None) - 1].started_at
         elif rule.period in ROLLING:  # at the game that reached each medal (2026-11-29, as unlock_dates)
             for k, (thr, medal) in enumerate(steps):
-                when = _first_reached_in_window(rule, groups[_week_key(rule)], thr, rule.levels[k] if rule.levels else None)
+                when = _first_reached_in_window(rule, columns.groups(rule.week_key), thr, rule.levels[k] if rule.levels else None)
                 if when is None:
                     break
                 found[medal] = when
         else:
-            for group in groups[_week_key(rule)]:
+            for group in columns.groups(rule.week_key):
                 if not group:
                     continue
                 score = rule.score(group)

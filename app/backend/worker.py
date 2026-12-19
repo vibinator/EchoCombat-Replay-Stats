@@ -24,9 +24,9 @@ from .cache import bump_generation
 from .config import Settings
 from .db import utcnow
 from .models import AggressiveRepair, Match, MatchPlayerLoadout, PriorityReplay, RepairRequest, Replay
-from . import duplicates, heatmaps3d, remote, tracks, tracks3d
+from . import duplicates, heatmaps3d, native, remote, totals, tracks, tracks3d
 from .persist import delete_match, save_match
-from .stats import STATS_VERSION, compute
+from .stats import STATS_VERSION, compute, finish
 from .stats.maps import load_in_spot
 from .tracks import TrackRecorder, tracks_path
 from .tracks3d import Recorders, Track3DRecorder
@@ -34,6 +34,7 @@ from .tracks3d import Recorders, Track3DRecorder
 log = logging.getLogger(__name__)
 
 LOOP_RETRY_MAX_S = 60  # longest wait between tries after errors in a row in the worker loop
+TOTALS_EVERY_S = 60  # while replays keep coming in, the sums of the months they belong to are brought up to date this often
 MAX_CRASHES = 2  # a file in flight during this many pool crashes is marked failed ("crashed")
 SIDE_WORKERS = 2  # processes for one-off jobs (3D tracks on first view, a busy player's achievements), apart from the replay pool
 # Side pools by name. "ranking": the everyone-ranking of the achievements has a process to itself, so a long build never
@@ -90,22 +91,28 @@ def clock_warning(stats) -> str | None:
 def analyse(path: str, tracks_file: str | None = None, repair: bool | str = False) -> tuple:
     """Runs in a pool process. Returns ("ok", meta, stats, warnings, tracks_saved) or ("failed", code, message).
     Also writes the 2 Hz position tracks (for heatmaps / timeline) to `tracks_file`, and the 5 Hz 3D tracks (3D playback)
-    next to it (tracks3d.bin)."""
+    next to it (tracks3d.bin). A clean file is read by the compiled reader (native.py), any other by the Python one."""
     try:
         parsed = open_replay(Path(path), repair=repair)
         recorder = recorder3d = None
-        if tracks_file:
-            load_in = load_in_spot(parsed.meta.map_code)
-            recorder = TrackRecorder(parsed.meta.started_at, load_in)
-            recorder3d = Track3DRecorder(parsed.meta.started_at, load_in)
-        stats = compute(parsed.meta, parsed.frames(), Recorders(recorder, recorder3d) if recorder else None)
+        if (done := native.read(parsed)) is not None:
+            stats = finish(parsed.meta, done.seen)
+            if tracks_file:
+                recorder, recorder3d = done.tracks, done.tracks3d
+        else:
+            if tracks_file:
+                load_in = load_in_spot(parsed.meta.map_code)
+                recorder = TrackRecorder(parsed.meta.started_at, load_in)
+                recorder3d = Track3DRecorder(parsed.meta.started_at, load_in)
+            stats = compute(parsed.meta, parsed.frames(), Recorders(recorder, recorder3d) if recorder else None)
+            recorder = recorder.result() if recorder else None
         warnings = list(parsed.warnings)
         if (note := clock_warning(stats)) is not None:
             warnings.append(note)
         saved = False
         if recorder is not None:
             try:
-                tracks.write(Path(tracks_file), recorder.result())
+                tracks.write(Path(tracks_file), recorder)
                 saved = True
             except OSError as e:
                 warnings.append(f"Position tracks not saved: {e}")
@@ -277,6 +284,7 @@ class Worker:
         self._pool: Executor | None = None
         self._sides: dict[str, Executor] = {}  # lane -> pool for one-off jobs: a crash there never touches replay processing
         self._side_lock = threading.Lock()
+        self._totals_at = -TOTALS_EVERY_S  # time.monotonic() of the last totals.refresh
         self._thread = threading.Thread(target=self._run, name="replay-worker", daemon=True)
 
     def start(self) -> None:
@@ -443,6 +451,8 @@ class Worker:
                 self._requeue([rid for rid, _, _ in claimed if rid not in self._in_flight.values()])
                 self._recover_from_crash()
                 return
+        if not self._in_flight or time.monotonic() - self._totals_at >= TOTALS_EVERY_S:
+            self._refresh_totals()
         if not self._in_flight:
             self._wake.wait(5)
             self._wake.clear()
@@ -465,6 +475,15 @@ class Worker:
             self._started.pop(replay_id, None)  # after the save: a failed save leaves it for _after_error
         if broken:
             self._recover_from_crash()
+
+    def _refresh_totals(self) -> None:
+        """The sums of the months in which something changed (totals.py): as soon as there is nothing to process, and now and
+        then during a long import. An error only makes pages slower, never wrong: the next round tries again."""
+        self._totals_at = time.monotonic()
+        try:
+            totals.refresh(self.sessions, self._stop.is_set)
+        except OperationalError as e:
+            log.warning("Player totals not brought up to date, the database was busy: %s", str(e).splitlines()[0][:160])
 
     def _after_error(self) -> None:
         """After an error in _step: replays this worker claimed but no longer has in flight go back into the queue

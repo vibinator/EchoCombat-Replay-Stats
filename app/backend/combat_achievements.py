@@ -23,7 +23,7 @@ from itertools import groupby
 
 from sqlalchemy import func, select
 
-from .achievements import FULL_GAME_S, Rule, _ladder, _tuned, evaluate, plain_name, icon_file, in_window, medal_times, rule_notes, spread_week, unlock_dates, unlock_threshold
+from .achievements import FULL_GAME_S, Columns, Rule, _ladder, _tuned, evaluate, plain_name, icon_file, in_window, medal_times, rule_notes, spread_week, unlock_dates, unlock_threshold
 from .aliases import alias_map
 from .models import CombatFile, CombatMatch, CombatPlayer
 
@@ -266,11 +266,12 @@ def load_games(db, aliases: dict[str, str]) -> tuple[dict[str, list[CombatGame]]
 
 
 def _player(games: list[CombatGame]) -> dict:
-    results = evaluate(games, COMBAT_RULES)
-    unlocked = unlock_dates(games, COMBAT_RULES)
+    columns = Columns(games)  # shared: all three need the same running totals
+    results = evaluate(games, COMBAT_RULES, columns)
+    unlocked = unlock_dates(games, COMBAT_RULES, columns)
     for r in results:
         r["unlocked_at"] = unlocked.get(r["id"])
-    return {"games": games, "results": results, "medals": medal_times(games, COMBAT_RULES)}
+    return {"games": games, "results": results, "medals": medal_times(games, COMBAT_RULES, columns)}
 
 
 _lock = threading.Lock()

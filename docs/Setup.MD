@@ -5,6 +5,7 @@ Last updated: 2026-10-30 — Phase 6 (full website, `run.bat`).
 ## Prerequisites
 - Python 3.12+
 - Node.js 20+ and npm (tested with Node 24, npm 11)
+- Optional: Rust (https://rustup.rs). `run.bat` then builds the compiled replay reader: replays are read 4-5 times faster, with the same results. The Docker image has it already
 
 ## Quick start (Windows)
 Double-click `run.bat` in `EchoVR-Replay-Stats\` (or run it from a terminal). First run creates `.venv` and installs packages (needs internet); every run rebuilds the website, starts the server and opens http://127.0.0.1:8000. Close the window (or Ctrl+C) to stop. The app reads replays from `Z:\ECRanked\Replays` by itself (no uploads): the first full import of ~29k files takes about 3 hours, newest first, so recent matches appear within minutes. Watch progress with `admin.bat status` (the website has no Import page). Stopping and restarting is safe and quick: finished replays are kept and never re-read (D27); it continues with whatever is still queued. Only an app update that changes how stats are calculated reprocesses replays, in the background, with the old results visible meanwhile.
@@ -25,6 +26,7 @@ npm install
 | `ECHOVR_COMBAT_SOURCE` | the replay folder itself if it contains `matches\`, else the folder above it | Read-only recorder folder that contains `matches\` (combat stats, see CombatStats.MD). On the NAS (QNAP) it is the same share as the replays, `/share/ECRanked/ECRanked`, mounted at `/replays`: set `/replays` |
 | `ECHOVR_COMBAT_SCAN_S` | `60` | Seconds between looks at `matches\` (one stat of the folder; `0` = combat stats off) |
 | `ECHOVR_WORKERS` | `8` | Parallel processes for the import (PC has 24 cores) |
+| `ECHOVR_NATIVE_READER` | `1` | `0` = read replays and count heatmaps in Python even when the compiled reader is there (D70) |
 | `ECHOVR_SCAN_INTERVAL_S` | `300` | Seconds between full scans of the share (every folder except the ones in `ECHOVR_SCAN_SKIP`; finds a replay rewritten in place, and one put in a folder that held other files but no replay) |
 | `ECHOVR_QUICK_CHECK_S` | `15` | Seconds between quick checks: one look at each folder that holds replays (about 15 on the NAS); a folder that changed is listed again and only its new files are read (0 = off, full scans only) |
 | `ECHOVR_SCAN_SKIP` | `actions-runner,_game_extract,htdocs,combat_stats,node_modules,__pycache__` | Folder names in the share that are never scanned, wherever they are (comma-separated, any case; replaces the list). Folders starting with `.` or `@` are always left out. Add the name of any big folder in the share that will never hold replays |

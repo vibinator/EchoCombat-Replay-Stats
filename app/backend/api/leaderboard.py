@@ -1,11 +1,12 @@
 """Leaderboard (D15): the profile aggregates grouped by player, ranked by one stat."""
 
+import heapq
 from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Query, Request
 from sqlalchemy import and_, case, func, select
 
-from .. import visibility
+from .. import totals, visibility
 from ..cache import cached, cached_response
 from ..stats import quality
 from ..duplicates import counted
@@ -106,23 +107,54 @@ def _aggregate(where, strict: bool = True):
     )
 
 
-def _where(period, map, private, shift_days: int = 0, mode: str | None = None):
-    """Match filter; shift_days moves the window back (for rank changes): period windows move back one period,
-    all-time stops `shift_days` ago."""
-    conditions = [counted(Match.id)]  # duplicate recordings left out (D13)
+def _aggregate_totals(since, until, map, private, mode):
+    """_aggregate (strict) from the sums kept per player and month (totals.py): the same columns and answers."""
+    t = totals.player_rows(since, until)
+    s = func.sum
+    payload = t.c.mode == "payload"
+    conditions = [column == value for column, value in ((t.c.map, map), (t.c.mode, mode)) if value]
+    if private is not None:
+        conditions.append(t.c.private_match == int(private))
+    return (
+        select(
+            t.c.player_id, s(t.c.games).label("games"), s(t.c.games_c).label("counted"), s(t.c.wins_c).label("wins"),
+            s(t.c.losses_c).label("losses"), s(t.c.deaths_c).label("deaths"), s(t.c.play_time).label("play_time"),
+            s(t.c.speed_sum_c).label("speed_sum"), s(t.c.in_bounds_c).label("in_bounds"), func.max(t.c.top_speed_c).label("top_speed"),
+            s(t.c.ping_sum_c).label("ping_sum"), s(t.c.ping_frames_c).label("ping_frames"),
+            s(t.c.stopped_c).label("stopped"), s(t.c.upside_c).label("upside"),
+            s(t.c.mate_c).label("mate"), s(t.c.enemy_c).label("enemy"),
+            s(t.c.push).label("push"), s(t.c.block).label("block"), s(t.c.emotes).label("emotes"),
+            s(t.c.distance).label("distance"), s(t.c.distance_c).label("distance_c"),
+            s(t.c.push_c).label("push_c"), s(t.c.block_c).label("block_c"), s(t.c.emotes_c).label("emotes_c"),
+            s(case((payload, t.c.games), else_=0)).label("payload_games"),
+            s(case((payload, t.c.games_c), else_=0)).label("payload_counted"),
+        )
+        .where(*conditions).group_by(t.c.player_id).order_by(t.c.player_id)  # players with equal values keep the order of _aggregate
+    )
+
+
+def _window(period, shift_days: int = 0) -> tuple[str | None, str | None]:
+    """(since, until) of started_at; None: no limit. shift_days moves the window back (for rank changes): period windows
+    move back one period, all-time stops `shift_days` ago."""
     start = period_start(period)
-    if shift_days:
-        today = datetime.now().date()
-        if period == "all":
-            conditions.append(Match.started_at < (today - timedelta(days=shift_days)).isoformat())
-        else:
-            prev_end = datetime.fromisoformat(start) if period == "day" else date.fromisoformat(start)  # day: rolling 24 h
-            prev_start = {"day": prev_end - timedelta(days=1), "week": prev_end - timedelta(days=7),
-                          "month": (prev_end - timedelta(days=1)).replace(day=1)}[period]
-            conditions += [Match.started_at >= prev_start.isoformat(), Match.started_at < prev_end.isoformat()]
-            start = None
-    if start:
-        conditions.append(Match.started_at >= start)
+    if not shift_days:
+        return start, None
+    if period == "all":
+        return None, (datetime.now().date() - timedelta(days=shift_days)).isoformat()
+    prev_end = datetime.fromisoformat(start) if period == "day" else date.fromisoformat(start)  # day: rolling 24 h
+    prev_start = {"day": prev_end - timedelta(days=1), "week": prev_end - timedelta(days=7),
+                  "month": (prev_end - timedelta(days=1)).replace(day=1)}[period]
+    return prev_start.isoformat(), prev_end.isoformat()
+
+
+def _where(period, map, private, shift_days: int = 0, mode: str | None = None):
+    """Match filter; shift_days as in _window."""
+    conditions = [counted(Match.id)]  # duplicate recordings left out (D13)
+    since, until = _window(period, shift_days)
+    if since:
+        conditions.append(Match.started_at >= since)
+    if until:
+        conditions.append(Match.started_at < until)
     if map:
         conditions.append(Match.map == map)
     if mode:
@@ -135,9 +167,11 @@ def _where(period, map, private, shift_days: int = 0, mode: str | None = None):
 def _aggregate_rows(db, request, period, map, private, shift_days: int = 0, mode: str | None = None):
     # one scan computes every stat: keep the rows per filter set so switching the stat (or asking for the rank
     # change arrows, or the per-player summary columns) does not scan the archive again
-    strict = request.app.state.settings.counted_stats
-    return cached(request, "leaderboard-aggregate", (period, map, private, shift_days, mode),
-                  lambda: db.execute(_aggregate(_where(period, map, private, shift_days, mode), strict)).all())
+    if request.app.state.settings.counted_stats:
+        query = _aggregate_totals(*_window(period, shift_days), map, private, mode)
+    else:  # the sums are kept for the counted games only
+        query = _aggregate(_where(period, map, private, shift_days, mode), strict=False)
+    return cached(request, "leaderboard-aggregate", (period, map, private, shift_days, mode), lambda: db.execute(query).all())
 
 
 def _summary(r, wl: bool = True, player_shown: bool = True) -> dict:
@@ -178,8 +212,13 @@ def _values(db, request, stat, period, map, private, weapon, tacmod, ordnance, s
 
 def _rank(values, higher: bool, min_games: int) -> list[tuple[int, int, float]]:
     eligible = [v for v in values if v[1] >= min_games and v[2] is not None]
-    eligible.sort(key=lambda v: (-v[2] if higher else v[2], -v[1]))
+    eligible.sort(key=_order(higher))
     return eligible
+
+
+def _order(higher: bool):
+    """Best value first, then most games."""
+    return lambda v: (-v[2] if higher else v[2], -v[1])
 
 
 SORTS = ("games", "wins", "losses", "win_rate", "hours_played")  # summary columns the # column can be re-ranked by
@@ -374,10 +413,10 @@ def _overview(request, period, map, mode, min_games, v: visibility.View):
             if key in WIN_LOSS_STATS and not wl:
                 continue
             games_of = GAMES_OF.get(key, lambda r: r.games)
-            values = [(r.player_id, games_of(r), value_of(r)) for r in rows
-                      if not (key in WIN_LOSS_STATS and r.player_id in hidden)]
-            ranking = _rank(values, higher, min_games)
-            boards.append((key, label, higher, ranking[:OVERVIEW_TOP], len(ranking)))
+            enough = ((r.player_id, games, value_of(r)) for r in rows if (games := games_of(r)) >= min_games
+                      and not (key in WIN_LOSS_STATS and r.player_id in hidden))
+            values = [v for v in enough if v[2] is not None]
+            boards.append((key, label, higher, heapq.nsmallest(OVERVIEW_TOP, values, key=_order(higher)), len(values)))
         ids = {pid for _, _, _, top, _ in boards for pid, _, _ in top}
         people = {pid: (name, user_id) for pid, name, user_id in
                   db.execute(select(Player.id, Player.name, Player.user_id).where(Player.id.in_(ids)))} if ids else {}

@@ -1,0 +1,22 @@
+[package]
+name = "echostats_native"
+version = "1.0.0"
+edition = "2021"
+description = "The per-frame part of reading a replay (app/parser + app/backend/stats), in Rust. Optional: see README.md"
+publish = false
+
+[lib]
+name = "echostats_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = { version = "0.27", features = ["extension-module", "abi3-py312"] }
+serde = { version = "1", features = ["derive"] }
+# float_roundtrip: numbers must come out exactly as Python reads them, to the last bit
+serde_json = { version = "1", features = ["float_roundtrip"] }
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

@@ -123,8 +123,8 @@ def test_saved_results_survive_a_new_version_and_keep_medal_times(tmp_path, monk
         assert api._signature() == signature
         api._evaluated.clear()  # as after a restart
         evaluated = []
-        real = api.evaluate
-        monkeypatch.setattr(api, "evaluate", lambda games: evaluated.append(len(games)) or real(games))
+        real = api.progress_list
+        monkeypatch.setattr(api, "progress_list", lambda games: evaluated.append(len(games)) or real(games))
         timed = []
         real_times = api.medal_times
         monkeypatch.setattr(api, "medal_times", lambda games: timed.append(len(games)) or real_times(games))

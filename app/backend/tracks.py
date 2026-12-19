@@ -121,12 +121,6 @@ def _indexes(values: list[str], codes: list[str]) -> bytes:
 
 def encode(tracks: Tracks) -> bytes:
     weapons, tacmods, ordnances = _codes(tracks, "weapon"), _codes(tracks, "tacmod"), _codes(tracks, "ordnance")
-    header = {
-        "version": FORMAT_VERSION, "hz": tracks.hz, "samples": tracks.samples,
-        "weapons": weapons, "tacmods": tacmods, "ordnances": ordnances,
-        "players": [p.user_id for p in tracks.players],
-        "series": {k: [None if v is None else round(v, 2) for v in vals] for k, vals in tracks.series.items()},
-    }
     body = bytearray()
     for p in tracks.players:
         body += array("h", (_dm(v) for v in p.x)).tobytes()
@@ -136,6 +130,18 @@ def encode(tracks: Tracks) -> bytes:
         body += _indexes(p.tacmod, tacmods)
         body += _indexes(p.ordnance, ordnances)
         body += bytes(p.flags) if p.flags is not None else bytes(len(p.x))
+    return pack(tracks.samples, weapons, tacmods, ordnances, [p.user_id for p in tracks.players], tracks.series, body, tracks.hz)
+
+
+def pack(samples: int, weapons: list[str], tacmods: list[str], ordnances: list[str], players: list[str], series: dict,
+         body: bytes | bytearray, hz: int = HZ) -> bytes:
+    """The file's bytes: the header and the players' arrays, compressed (backend/native.py has the arrays ready-made)."""
+    header = {
+        "version": FORMAT_VERSION, "hz": hz, "samples": samples,
+        "weapons": weapons, "tacmods": tacmods, "ordnances": ordnances,
+        "players": players,
+        "series": {k: [None if v is None else round(v, 2) for v in vals] for k, vals in series.items()},
+    }
     head = json.dumps(header, separators=(",", ":")).encode()
     return zlib.compress(struct.pack("<I", len(head)) + head + bytes(body), 6)
 
@@ -174,10 +180,11 @@ def tracks_path(processed_dir: Path, replay_id: int) -> Path:
     return processed_dir / str(replay_id) / "tracks.bin"
 
 
-def write(path: Path, tracks: Tracks) -> None:
+def write(path: Path, tracks: Tracks | bytes) -> None:
+    """`tracks`: what the recorder collected, or the file's bytes when they are there already (backend/native.py)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
-    tmp.write_bytes(encode(tracks))
+    tmp.write_bytes(tracks if isinstance(tracks, bytes) else encode(tracks))
     os.replace(tmp, path)
 
 

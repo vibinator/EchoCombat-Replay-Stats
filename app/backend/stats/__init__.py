@@ -1,7 +1,12 @@
-"""Frames -> MatchStats in a single pass. No database imports."""
+"""Frames -> MatchStats in a single pass. No database imports.
+
+The pass over the frames (read_frames) exists twice: here, and compiled in app/native for clean replay files
+(backend/native.py). finish() is shared. A rule changed in the pass is changed in both, with a new STATS_VERSION in both;
+until app/native has the new number, every replay is read by this one."""
 
 from collections import Counter, defaultdict
 from collections.abc import Iterable
+from dataclasses import dataclass, field
 
 from parser import Frame, ReplayMeta
 
@@ -151,36 +156,59 @@ def _capture_point_winner(last: Frame) -> str | None:
     return "blue" if last.blue_round_score > last.orange_round_score else "orange"
 
 
-def compute(meta: ReplayMeta, frames: Iterable[Frame], recorder=None, use_kills: bool = True) -> MatchStats:
-    """`recorder` (backend.tracks.TrackRecorder) optionally collects 2 Hz position tracks. `use_kills=False`: deaths
-    by the estimate even when the recording has the game's kill records (app/tools/check_deaths.py compares the two)."""
-    name = map_name(meta.map_code)
-    bounds = BOUNDS.get(name)
-    load_in = LOAD_IN_SPOTS.get(name)
-    spawns = SPAWN_CIRCLES.get(name)
-    events: list[EventRecord] = []
-    match_events = _MatchEvents(meta, events)
-    payload = PayloadAccumulator()
-    players: dict[str, PlayerAccumulator] = {}
-    prev: Frame | None = None
-    count = 0
-    contested_s = 0.0
-    capture_s = {"blue": 0.0, "orange": 0.0}  # time each team's capture progress was rising
-    zone = CAPTURE_ZONES.get(name)
-    point_s: dict[str, float] = defaultdict(float)  # user id -> own time on the point while a round is played
-    point_contested_s: dict[str, float] = defaultdict(float)  # the contested part of it
-    points_moved_s = None  # when the capture progress last changed, seconds into the match
-    has_payload = False
-    capture_end = payload_end = None  # first frame after which nothing counts as play: players are moved out (fake deaths)
-    end_s = None  # when that was, seconds into the match
+@dataclass
+class FramePass:
+    """What the pass over the frames leaves for finish()."""
+
+    last: Frame | None = None  # the last frame (backend/native.py: without its players)
+    count: int = 0
+    events: list[EventRecord] = field(default_factory=list)
+    players: dict[str, PlayerAccumulator] = field(default_factory=dict)  # in the order they were first seen
+    payload: PayloadAccumulator = field(default_factory=PayloadAccumulator)
+    contested_s: float = 0.0
+    capture_s: dict[str, float] = field(default_factory=lambda: {"blue": 0.0, "orange": 0.0})  # time each team's capture progress was rising
+    point_s: dict[str, float] = field(default_factory=lambda: defaultdict(float))  # user id -> own time on the point while a round is played
+    point_contested_s: dict[str, float] = field(default_factory=lambda: defaultdict(float))  # the contested part of it
+    has_payload: bool = False
+    # first frame after which nothing counts as play: players are moved out (fake deaths)
+    capture_end: int | None = None
+    payload_end: int | None = None
+    end_s: float | None = None  # when that was, seconds into the match
     # A payload run is over at its last checkpoint, or when the attackers fail: the last frame a timer was running in.
     # Not the first time the game timer reaches zero (the rule until 2026-11-11): overtime follows while the
     # attackers hold on, and a checkpoint reached in it sets the timer to 120 s again and the run goes on. That rule
     # threw away every death after that moment: about a fifth of the kills in the API data of 50 recent matches.
-    live_frame = live_s = None
-    kills: list[tuple[int, float, str | None, str | None, str, tuple[float, float] | None]] = []  # _kill, in order
+    live_frame: int | None = None
+    live_s: float | None = None
+    kills: list[tuple[int, float, str | None, str | None, str, tuple[float, float] | None]] = field(default_factory=list)  # _kill, in order
+    has_kills: bool = False  # the recording carries last_kill
+
+
+def compute(meta: ReplayMeta, frames: Iterable[Frame], recorder=None, use_kills: bool = True) -> MatchStats:
+    """`recorder` (backend.tracks.TrackRecorder) optionally collects 2 Hz position tracks. `use_kills=False`: deaths
+    by the estimate even when the recording has the game's kill records (app/tools/check_deaths.py compares the two)."""
+    return finish(meta, read_frames(meta, frames, recorder), use_kills)
+
+
+def read_frames(meta: ReplayMeta, frames: Iterable[Frame], recorder=None) -> FramePass:
+    name = map_name(meta.map_code)
+    bounds = BOUNDS.get(name)
+    load_in = LOAD_IN_SPOTS.get(name)
+    spawns = SPAWN_CIRCLES.get(name)
+    seen = FramePass()
+    events, players, payload, kills = seen.events, seen.players, seen.payload, seen.kills
+    match_events = _MatchEvents(meta, events)
+    prev: Frame | None = None
+    count = 0
+    contested_s = 0.0
+    capture_s = seen.capture_s
+    zone = CAPTURE_ZONES.get(name)
+    point_s, point_contested_s = seen.point_s, seen.point_contested_s
+    points_moved_s = None  # when the capture progress last changed, seconds into the match
+    has_payload = False
+    capture_end = payload_end = end_s = live_frame = live_s = None
     standing: tuple[str, str, str] | None = None  # last_kill of the previous frame
-    has_kills = False  # the recording carries last_kill
+    has_kills = False
 
     for frame in frames:
         dt = 0.0 if prev is None else min(max((frame.timestamp - prev.timestamp).total_seconds(), 0.0), MAX_FRAME_GAP_S)
@@ -234,7 +262,17 @@ def compute(meta: ReplayMeta, frames: Iterable[Frame], recorder=None, use_kills:
         prev = frame
         count += 1
 
-    last = prev
+    seen.last, seen.count, seen.contested_s, seen.has_payload, seen.has_kills = prev, count, contested_s, has_payload, has_kills
+    seen.capture_end, seen.payload_end, seen.end_s, seen.live_frame, seen.live_s = capture_end, payload_end, end_s, live_frame, live_s
+    return seen
+
+
+def finish(meta: ReplayMeta, seen: FramePass, use_kills: bool = True) -> MatchStats:
+    """The stats of the match from what the pass over its frames left."""
+    name = map_name(meta.map_code)
+    last, events, players, payload, has_payload = seen.last, seen.events, seen.players, seen.payload, seen.has_payload
+    capture_end, payload_end, end_s = seen.capture_end, seen.payload_end, seen.end_s
+    live_frame, live_s, capture_s = seen.live_frame, seen.live_s, seen.capture_s
     if has_payload and payload_end is None and live_frame is not None and live_frame < last.index:
         payload_end, end_s = live_frame, live_s  # the timers stopped and the recording went on: the attackers failed
     for acc in players.values():
@@ -259,15 +297,15 @@ def compute(meta: ReplayMeta, frames: Iterable[Frame], recorder=None, use_kills:
         # respawns after the match is over are the players being moved on, as before
         events[:] = [e for e in events if not ((e.type == "death_est" and not_killed(e))
                                                 or (e.type == "respawn" and end_frame is not None and e.frame > end_frame))]
-    if has_kills and use_kills:
-        _deaths_from_kills(events, kills, players)
+    if seen.has_kills and use_kills:
+        _deaths_from_kills(events, seen.kills, players)
 
     duration_s = (last.timestamp - meta.started_at).total_seconds()
     mode = MAP_MODES.get(name) or ("payload" if has_payload else "capture_point")
     player_stats = [acc.result(last.timestamp) for acc in players.values()]
     for p in player_stats:
         p.payload_push_s, p.payload_block_s = payload.push_block(p.user_id)
-        p.point_s, p.point_contested_s = round(point_s.get(p.user_id, 0.0), 3), round(point_contested_s.get(p.user_id, 0.0), 3)
+        p.point_s, p.point_contested_s = round(seen.point_s.get(p.user_id, 0.0), 3), round(seen.point_contested_s.get(p.user_id, 0.0), 3)
         if (meta.session_id.upper(), p.user_id) in HIDDEN_TOP_SPEEDS:
             p.top_speed = 0.0
     return MatchStats(
@@ -276,15 +314,15 @@ def compute(meta: ReplayMeta, frames: Iterable[Frame], recorder=None, use_kills:
         started_at=meta.started_at,
         ended_at=last.timestamp,
         duration_s=round(duration_s, 3),
-        frame_count=count,
-        frame_rate_hz=round(count / duration_s, 3) if duration_s > 0 else 0.0,
+        frame_count=seen.count,
+        frame_rate_hz=round(seen.count / duration_s, 3) if duration_s > 0 else 0.0,
         blue_rounds=last.blue_round_score,
         orange_rounds=last.orange_round_score,
         final_blue_points=last.blue_points,
         final_orange_points=last.orange_points,
         final_payload_checkpoint=last.payload.checkpoint if last.payload else None,
         final_payload_distance=last.payload.distance if last.payload else None,
-        contested_s=round(contested_s, 3),
+        contested_s=round(seen.contested_s, 3),
         blue_capture_s=round(capture_s["blue"], 3),
         orange_capture_s=round(capture_s["orange"], 3),
         winner=payload.winner(last) if mode == "payload" else _capture_point_winner(last),
@@ -295,4 +333,4 @@ def compute(meta: ReplayMeta, frames: Iterable[Frame], recorder=None, use_kills:
     )
 
 
-__all__ = ["STATS_VERSION", "EventRecord", "MatchStats", "PlayerStats", "compute"]
+__all__ = ["STATS_VERSION", "EventRecord", "FramePass", "MatchStats", "PlayerStats", "compute", "finish", "read_frames"]

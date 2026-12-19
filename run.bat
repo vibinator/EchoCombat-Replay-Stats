@@ -13,6 +13,8 @@ if not exist ".venv\Scripts\python.exe" (
 rem New packages after an update (quick when nothing is missing)
 ".venv\Scripts\python" -m pip install -q --disable-pip-version-check -r app\backend\requirements.txt
 if errorlevel 1 goto :error
+rem The compiled replay reader: replays are read 4-5 times faster. Only when Rust is on this PC; see app\native\README.md
+call app\native\build.bat
 
 cd app\frontend
 if not exist "node_modules" (

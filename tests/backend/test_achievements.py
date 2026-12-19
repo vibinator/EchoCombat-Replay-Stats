@@ -381,8 +381,8 @@ def test_ranking_only_re_evaluates_changed_players(tmp_path, monkeypatch):
         add(client, {"dyson/0.echoreplay": rf.plain(rf.lines(20, teams=rf.two_v_two()))})
         first = api._compute(sessions, (None, None))
         evaluated = []
-        real = api.evaluate
-        monkeypatch.setattr(api, "evaluate", lambda games: evaluated.append(len(games)) or real(games))
+        real = api.progress_list
+        monkeypatch.setattr(api, "progress_list", lambda games: evaluated.append(len(games)) or real(games))
         assert api._compute(sessions, (None, None)) == first and evaluated == []  # nothing changed
         assert api._compute(sessions, ("2030-01-01", None))["rows"] == [] and evaluated == []  # no games in window
         add(client, {"dyson/1.echoreplay": rf.plain(rf.lines(20, teams=rf.two_v_two()))})
@@ -710,3 +710,36 @@ def test_cumulative_gear_needs_half_the_game():
     assert r[55]["count"] == 3 and r[56]["count"] == 0  # Pulsar Veteran, Nova Veteran
     assert {"name": "Nova", "games": 0} in r[123]["per_item"]
     assert "Item = 50%+ of the game" in rule_notes(next(x for x in RULES if x.id == 56))
+
+
+def test_the_quick_windows_give_what_counting_every_window_gives(monkeypatch):
+    """Rolling 24 h / 7-day windows are ruled out by running totals before they are counted (achievements.Columns): the
+    answers must be the ones of counting them all, for every rule."""
+    import random
+    from datetime import datetime, timedelta
+
+    from backend import achievements as A
+
+    gear = [(w, t, o) for w in ("scout", "assault", "rifle") for t in ("heal", "sensor") for o in ("det", "stun", "arc")]
+
+    def career(seed: int) -> list[Game]:
+        rng = random.Random(seed)
+        at, games = datetime(2026, 10, 1, 18), []
+        for _ in range(rng.choice((3, 25, 90))):
+            at += timedelta(minutes=rng.choice((12, 12, 12, 15, 600, 1440, 4000)), seconds=rng.randrange(50))
+            map_ = rng.choice(("dyson", "combustion", "fission", "surge"))
+            g = game(map_=map_, mode="payload" if map_ in ("fission", "surge") else "capture_point", deaths=rng.randrange(9),
+                     play=rng.choice((90.0, 400.0, 700.0)), top=rng.uniform(8, 30), upside=rng.choice((0, 40, 500)), mate=rng.randrange(900))
+            loadouts = {rng.choice(gear): rng.randrange(1, 900) for _ in range(rng.choice((1, 1, 2, 5)))}
+            games.append(Game(**{**g.__dict__, "started_at": at.isoformat(timespec="milliseconds"), "loadouts": loadouts,
+                                 "team": "blue", "winner": rng.choice(("blue", "orange", None)), "near_enemy": rng.randrange(700)}))
+        return games
+
+    def answers(games):
+        return [f(games, RULES) for f in (evaluate, A.unlock_dates, medal_times, A.progress_list)]
+
+    careers = [career(seed) for seed in range(12)]
+    quick = [answers(games) for games in careers]
+    monkeypatch.setattr(A, "_limits", lambda count, windows: None)  # no window is ruled out
+    for seed, games in enumerate(careers):
+        assert answers([Game(**{k: v for k, v in g.__dict__.items() if k in Game.__dataclass_fields__}) for g in games]) == quick[seed], seed

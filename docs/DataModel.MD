@@ -141,6 +141,13 @@ Derived like the tables above: recomputed for a session whenever one of its matc
 the whole archive at startup (`duplicates.refresh_all`, ~0.05 s). Stat queries leave these rows out with
 `duplicates.counted(<match id column>)`.
 
+### player_totals, gear_totals — sums per month (D71)
+Not in `models.py`: made by `backend/totals.py` at startup, rebuilt from the tables above whenever the way they are added up
+changes. `player_totals`: one row per player, month (`YYYY-MM` of `started_at`), map, mode and private / public, duplicates
+left out; a column ending in `_c` adds up the counted games only (`counted_for_stats = 1`). `gear_totals`: seconds per month
+and loadout. `totals_dirty`: the months in which a match was added, changed or removed (written by triggers `totals_*`),
+until the worker has added them up again. `totals_made_by`: which code made the sums.
+
 ## Derived (computed in API, not stored)
 | Stat | Formula |
 |---|---|

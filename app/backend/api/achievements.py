@@ -21,7 +21,8 @@ from fastapi import APIRouter, Query, Request
 from sqlalchemy import func, select
 
 from .. import auth, combat_achievements, icons, profile_achievements
-from ..achievements import FULL_GAME_S, MIN_PER_TEAM, RULES, Game, evaluate, icon_file, in_window, medal_times, overall, rule_notes, unlock_dates, unlock_threshold
+from ..achievements import (FULL_GAME_S, MIN_PER_TEAM, RULES, Columns, Game, evaluate, icon_file, in_window, medal_times,
+                            overall, overall_of, progress_list, rule_notes, unlock_dates, unlock_threshold)
 from ..admin_actions import (WINDOW_KEYS, achievements_counting, achievements_launched, achievements_visibility,
                              challenge_window, mega_visible, previews_can_see, window_active)
 from .. import achievements as engine, gear as gear_tables
@@ -137,11 +138,22 @@ def _stable_hash(row: tuple) -> int:
     return zlib.crc32(marshal.dumps(row))
 
 
-def _games(db, player_ids: list[int] | None = None, fingerprints: dict[int, int] | None = None) -> dict[int, list[Game]]:
-    """player_id -> Game list (all matches). None = every player. Plain column rows, not ORM objects
-    (the full archive is 200k+ appearances). `fingerprints` is filled with player_id -> a hash of every row the
-    player's games are built from: equal fingerprints = equal games."""
+BATCH = 10_000  # rows fetched at a time: one by one took twice as long over the whole archive
+
+
+def _batches(result):
+    return (row for part in result.partitions(BATCH) for row in part)
+
+
+def _games(db, player_ids: list[int] | None = None, fingerprints: dict[int, int] | None = None,
+           window: tuple[str | None, str | None] = (None, None)) -> dict[int, list[Game]]:
+    """player_id -> Game list (the matches inside `window`, the challenge period). None = every player. Plain column rows,
+    not ORM objects (the full archive is 200k+ appearances). `fingerprints` is filled with player_id -> a hash of every row
+    the player's games are built from: equal fingerprints = equal games. The period is applied by SQLite: until 2026-12-19
+    the ranking read every match ever played after each new replay, to keep the few of the period."""
     fp = fingerprints if fingerprints is not None else {}
+    start, end = window
+    inside = [*([Match.started_at >= start] if start else []), *([Match.started_at < end + "~"] if end else [])]  # as in_window
     query = select(
         MatchPlayer.player_id, MatchPlayer.match_id, Match.started_at, Match.map, Match.mode, Match.private_match,
         MatchPlayer.play_time_s, MatchPlayer.deaths_est, MatchPlayer.frames_in_bounds, MatchPlayer.frames_near_mate,
@@ -155,13 +167,16 @@ def _games(db, player_ids: list[int] | None = None, fingerprints: dict[int, int]
     lo_query = select(MatchPlayerLoadout.match_id, MatchPlayerLoadout.player_id, MatchPlayerLoadout.weapon,
                       MatchPlayerLoadout.tacmod, MatchPlayerLoadout.ordnance, MatchPlayerLoadout.frames
                       ).where(counted(MatchPlayerLoadout.match_id))
+    if inside:
+        query = query.where(*inside)
+        lo_query = lo_query.where(MatchPlayerLoadout.match_id.in_(select(Match.id).where(*inside)))
     if player_ids is not None:
         query = query.where(MatchPlayer.player_id.in_(player_ids))
         lo_query = lo_query.where(MatchPlayerLoadout.player_id.in_(player_ids))
     # players per team who were there for at least half of the match: MIN_PER_TEAM (2) or more each = enough (2v2, 3v3, 5v4 ...)
     size_query = (select(MatchPlayer.match_id, MatchPlayer.team, func.count())
                   .join(Match, Match.id == MatchPlayer.match_id)
-                  .where(counted(MatchPlayer.match_id), MatchPlayer.play_time_s >= 0.5 * Match.duration_s)
+                  .where(counted(MatchPlayer.match_id), MatchPlayer.play_time_s >= 0.5 * Match.duration_s, *inside)
                   .group_by(MatchPlayer.match_id, MatchPlayer.team))
     if player_ids is not None:
         size_query = size_query.where(MatchPlayer.match_id.in_(
@@ -169,12 +184,12 @@ def _games(db, player_ids: list[int] | None = None, fingerprints: dict[int, int]
     rows = db.connection()  # plain rows, without the ORM's per-row handling (a quarter of the time over the whole archive)
     sizes = {(m, t): n for m, t, n in rows.execute(size_query)}
     loadouts: dict[tuple[int, int], dict] = defaultdict(dict)
-    for row in rows.execute(lo_query):
+    for row in _batches(rows.execute(lo_query)):
         match_id, player_id, weapon, tacmod, ordnance, frames = row = tuple(row)
         loadouts[(match_id, player_id)][(weapon, tacmod, ordnance)] = frames
         fp[player_id] = (fp.get(player_id, 0) + _stable_hash(row)) & FINGERPRINT_MASK
     games: dict[int, list[Game]] = defaultdict(list)
-    for row in rows.execute(query):
+    for row in _batches(rows.execute(query)):
         (pid, mid, started, map_, mode, private, play, deaths, bounds, mate, enemy, upside, speed, top, hz,
          team, winner, attacking, blue_rounds, orange_rounds, push, block, emotes, stopped, left, right, contested,
          blue_cap, orange_cap, lone_wolf_near, point_s, point_contested_s) = row = tuple(row)
@@ -300,9 +315,10 @@ def _player_result(sessions, user_id: str) -> dict | None:
         name = player.name if player else combat_achievements.player_name(sessions, (start, end), user_id)
         if name is None:
             return None
-        games = in_window(_games(db, [player.id]).get(player.id, []), start, end) if player else []
-    results = evaluate(games)
-    unlocked = unlock_dates(games)
+        games = in_window(_games(db, [player.id], window=(start, end)).get(player.id, []), start, end) if player else []
+    columns = Columns(games)  # shared: both need the same running totals
+    results = evaluate(games, columns=columns)
+    unlocked = unlock_dates(games, columns=columns)
     for r in results:
         r["unlocked_at"] = unlocked.get(r["id"])
     return {
@@ -457,7 +473,7 @@ def _elsewhere(sessions, lane: str, job, inline, *args):
 def _compute_ranking(sessions, window: tuple) -> dict:
     fingerprints: dict[int, int] = {}
     with sessions() as db:
-        games = {pid: in_window(gs, *window) for pid, gs in _games(db, fingerprints=fingerprints).items()}
+        games = {pid: in_window(gs, *window) for pid, gs in _games(db, fingerprints=fingerprints, window=window).items()}
         latest = db.scalar(select(func.max(Match.started_at)))
         people = {pid: (uid, name) for pid, uid, name in db.execute(select(Player.id, Player.user_id, Player.name))}
     previous = _evaluated.get(id(sessions))
@@ -474,8 +490,8 @@ def _compute_ranking(sessions, window: tuple) -> dict:
         key = (fingerprints[pid], window)
         entry = previous.get(pid)
         if entry is None or entry[0] != key:
-            results = evaluate(gs)
-            entry = [key, [r["progress"] for r in results], overall(results), None]
+            scores = progress_list(gs)
+            entry = [key, scores, overall_of(scores), None]
             changed = True
         evaluated[pid] = entry
         progress[pid] = entry[1]
@@ -496,7 +512,7 @@ def _recent(games: dict[int, list[Game]], latest: str | None, people: dict, eval
     cutoff = (date.fromisoformat(latest[:10]) - timedelta(days=RECENT_DAYS)).isoformat()
     rules = {r.id: r for r in RULES}
     events = []
-    for pid, gs in games.items():
+    for pid, gs in sorted(games.items()):  # in a fixed order: several people earn something in the same match
         if not gs or max(g.started_at for g in gs)[:10] < cutoff:
             continue
         entry = evaluated[pid]

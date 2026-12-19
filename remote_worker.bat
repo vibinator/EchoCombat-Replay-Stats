@@ -13,6 +13,7 @@ if not exist ".venv\Scripts\python.exe" (
   exit /b 1
 )
 if exist "settings.local.bat" call "settings.local.bat"
-rem This PC must run the same version as the website: update first (git pull), then run.bat once.
+rem This PC must run the same version as the website: update first (git pull), then run.bat once (it also builds the
+rem faster replay reader when Rust is installed, https://rustup.rs).
 ".venv\Scripts\python" app\remote_worker.py %*
 pause

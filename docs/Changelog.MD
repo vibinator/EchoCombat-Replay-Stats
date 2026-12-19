@@ -18,6 +18,24 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.12.19.1 — 08:17
+
+- **Faster, with the same answers** (user, 19 Dec: "what would the performance gains be" in Rust; then "do this"). Measured
+  on the dev PC with a copy of the archive (34,446 matches); the NAS is several times slower, so it gains more seconds.
+  - **Challenges** (stay in Python, D72): the ranking after each new replay 5.5 s -> 0.4 s (it read every match ever played,
+    now only the challenge period's); from nothing 10.7 s -> 3.5 s. A regular's Challenges page with every match counted
+    5.8 s -> 0.9 s.
+  - **Reading replays** (Rust, D70): 4.7x faster. Damaged and odd files are still read by the Python code.
+  - **Pages opened for the first time** (sums per player and month, D71): home 0.57 s -> 0.28 s, leaderboard
+    0.50 s -> 0.23 s, all its boards at once 0.59 s -> 0.23 s.
+  - **Player heatmap** of 1,000 matches 2.9 s -> 1.4 s (Rust).
+- "Recent unlocks": medals won in the very same match are always listed in the same order.
+- The start-up line in the log says how replays are read: `compiled`, or Python and why.
+- QNAP: upload, wait for the Actions run (a few minutes longer the first time: it also builds the Rust part), Recreate. No
+  re-import. The first challenge ranking after the update works everyone out again, in the background.
+- This PC: `run.bat` as usual. A PC that reads replays for the NAS (`remote_worker.bat`): update, then `run.bat` once; with
+  Rust installed (https://rustup.rs) it reads them the faster way too.
+
 ## 2026.12.09.1 — 23:27
 
 - **Arena players who have never played Echo Combat see their own Mega Prize progress** (user, 9 Dec: BagOchips, 251

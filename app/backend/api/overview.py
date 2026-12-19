@@ -11,7 +11,8 @@ from ..cache import cached_response
 from ..duplicates import counted
 from ..errors import ApiError
 from ..gear import ORDNANCES, TACMODS, WEAPONS
-from ..models import Match, MatchPlayer, MatchPlayerLoadout, Player, PlayerAlias, Replay
+from ..models import Match, MatchPlayer, Player, PlayerAlias, Replay
+from ..totals import gear_rows, player_rows
 from .derived import gear, match_summary, period_start, ratio, window_key
 from .matches import CLOSENESS, match_cards
 from .players import games_of
@@ -31,7 +32,7 @@ def _overview(request: Request, v: visibility.View = visibility.ALL_SHOWN) -> di
     wl = not v.everything
     today, week = period_start("day"), period_start("week")
     rolling_week = period_start("7d")  # "This week, most active": the last 7 x 24 hours (user, 2026-11-30), not from Monday
-    m, mp = counted(Match.id), counted(MatchPlayer.match_id)  # duplicate recordings left out (D13)
+    m = counted(Match.id)  # duplicate recordings left out (D13)
     with request.app.state.sessionmaker() as db:
         matches, hours = db.execute(select(func.count(), func.sum(Match.duration_s)).where(m)).one()
         players = db.scalar(select(func.count()).select_from(Player))
@@ -319,13 +320,10 @@ def _search(request: Request, q: str, limit: int) -> dict:
 
 def _top_gear(db, limit: int = 3) -> dict[str, list[dict]]:
     """Most-used weapons / ordnances / tac mods by time in use (frames / frame rate), empty code excluded.
-    One pass over the loadout table, split per slot here."""
-    rows = db.execute(
-        select(MatchPlayerLoadout.weapon, MatchPlayerLoadout.ordnance, MatchPlayerLoadout.tacmod,
-               func.sum(MatchPlayerLoadout.frames / Match.frame_rate_hz))
-        .join(Match, Match.id == MatchPlayerLoadout.match_id).where(counted(Match.id))
-        .group_by(MatchPlayerLoadout.weapon, MatchPlayerLoadout.ordnance, MatchPlayerLoadout.tacmod)
-    ).all()
+    From the sums kept per month (totals.py), split per slot here."""
+    used = gear_rows(db).c
+    rows = db.execute(select(used.weapon, used.ordnance, used.tacmod, func.sum(used.seconds))
+                      .group_by(used.weapon, used.ordnance, used.tacmod)).all()
     out = {}
     # the most used full set (weapon + ordnance + tac mod together), from the same rows
     full = [r for r in rows if r[0] and r[1] and r[2]]
@@ -350,15 +348,13 @@ TEAM_WIN_KEYS = ("payload_attack_win_rate", "payload_decided", "capture_wins")
 
 
 def _player_totals(db):
-    """Everything the home page adds up over every player of every match, in one pass over match_players (until
-    2026-11-16 four separate passes: play time, players per match, deaths, and the fun facts; 126 ms -> 50 ms)."""
-    s = func.sum
+    """Everything the home page adds up over every player of every match, from the sums kept per player and month
+    (totals.py)."""
+    t, s = player_rows().c, func.sum
     return db.execute(
-        select(func.count().label("slots"), s(MatchPlayer.play_time_s).label("play_time"), s(MatchPlayer.deaths_est).label("deaths"),
-               s(MatchPlayer.emote_count).label("emotes"), s(MatchPlayer.frames_upside_down).label("upside"),
-               s(MatchPlayer.frames_present).label("present"), s(MatchPlayer.frames_left_arm).label("left_arm"),
-               s(MatchPlayer.frames_right_arm).label("right_arm"), s(case((MatchPlayer.left_early, 1), else_=0)).label("left_early"))
-        .where(counted(MatchPlayer.match_id))
+        select(func.coalesce(s(t.games), 0).label("slots"), s(t.play_time).label("play_time"), s(t.deaths).label("deaths"),
+               s(t.emotes).label("emotes"), s(t.upside).label("upside"), s(t.present).label("present"),
+               s(t.left_arm).label("left_arm"), s(t.right_arm).label("right_arm"), s(t.left_early).label("left_early"))
     ).one()
 
 
@@ -390,17 +386,17 @@ def _global_stats(db, totals=None, strict: bool = False) -> dict:
     if totals is None:
         totals = _player_totals(db)
     avg_len, longest_id, longest_s = None, None, None
-    m, mp = counted(Match.id), counted(MatchPlayer.match_id)  # duplicate recordings left out (D13)
+    m = counted(Match.id)  # duplicate recordings left out (D13)
     n, total_s = db.execute(select(func.count(), func.sum(Match.duration_s)).where(m)).one()
     if n:
         avg_len = total_s / n
         longest_id, longest_s = db.execute(
             select(Match.id, Match.duration_s).where(m).order_by(Match.duration_s.desc()).limit(1)).one()
     slots, deaths = totals.slots, totals.deaths
-    most_active = db.execute(
-        select(Player.user_id, Player.name, func.count()).select_from(MatchPlayer).join(Player)
-        .where(mp).group_by(Player.id).order_by(func.count().desc()).limit(1)
-    ).first()
+    played = player_rows()
+    most = (select(played.c.player_id, func.sum(played.c.games).label("games")).group_by(played.c.player_id)
+            .order_by(func.sum(played.c.games).desc(), played.c.player_id).limit(1).subquery())
+    most_active = db.execute(select(Player.user_id, Player.name, most.c.games).join(most, most.c.player_id == Player.id)).first()
     busiest = db.execute(
         select(func.substr(Match.started_at, 1, 10).label("day"), func.count()).where(m).group_by("day")
         .order_by(func.count().desc()).limit(1)

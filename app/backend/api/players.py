@@ -18,6 +18,7 @@ from ..gear import lookup as gear_lookup
 from ..models import Event, Match, MatchPlayer, MatchPlayerLoadout, Player, PlayerAlias, Replay
 from ..stats import quality
 from ..stats.maps import HEATMAP_LAYOUTS
+from ..totals import player_rows
 from .matches import MAPS_3D
 from .derived import MAP_PATTERN, PERIODS, TEXT_MAX, dominant_arm, loadout, match_summary, period_start, ratio, window_key
 
@@ -159,31 +160,36 @@ def _top_speed_match(db, where, strict: bool) -> dict | None:
 
 
 def _site_averages(request: Request, period: str, map_: str | None) -> dict:
-    """Every player's shares over the same period / map, for the "site average" tick on the profile cards. One scan
-    of match_players, so it is kept per filter like the leaderboard aggregate."""
+    """Every player's shares over the same period / map, for the "site average" tick on the profile cards. From the sums
+    kept per player and month (totals.py) while the counted-games rule is on; kept per filter like the leaderboard aggregate."""
     def build():
+        s = func.sum
+        with request.app.state.sessionmaker() as db:
+            if request.app.state.settings.counted_stats:
+                t = player_rows(period_start(period)).c
+                query = select(s(t.games_c).label("games"), s(t.in_bounds_c).label("in_bounds"), s(t.stopped_c).label("stopped"),
+                               s(t.upside_c).label("upside"), s(t.mate_c).label("mate"), s(t.enemy_c).label("enemy"),
+                               s(t.left_early_c).label("left_early")).where(*([t.map == map_] if map_ else []))
+            else:
+                query = every_match(s)
+            row = db.execute(query).one()
+        return {"pct_stopped": ratio(row.stopped, row.in_bounds), "pct_upside_down": ratio(row.upside, row.in_bounds),
+                "pct_near_mate": ratio(row.mate, row.in_bounds), "pct_near_enemy": ratio(row.enemy, row.in_bounds),
+                "pct_left_early": ratio(row.left_early, row.games)}
+
+    def every_match(s):
         conditions = [counted(MatchPlayer.match_id)]
         if start := period_start(period):
             conditions.append(Match.started_at >= start)
         if map_:
             conditions.append(Match.map == map_)
-        s = func.sum
-        strict = request.app.state.settings.counted_stats
+        return (
+            select(s(1).label("games"), s(MatchPlayer.frames_in_bounds).label("in_bounds"),
+                   s(MatchPlayer.frames_stopped).label("stopped"), s(MatchPlayer.frames_upside_down).label("upside"),
+                   s(MatchPlayer.frames_near_mate).label("mate"), s(MatchPlayer.frames_near_enemy).label("enemy"),
+                   s(case((MatchPlayer.left_early, 1), else_=0)).label("left_early"))
+            .select_from(MatchPlayer).join(Match, Match.id == MatchPlayer.match_id).where(and_(*conditions)))
 
-        def c(expr):  # the same counted-game rule as the player's own averages (stats/quality.py)
-            return quality.only_counted(Match, expr, strict)
-
-        with request.app.state.sessionmaker() as db:
-            row = db.execute(
-                select(s(c(1)).label("games"), s(c(MatchPlayer.frames_in_bounds)).label("in_bounds"),
-                       s(c(MatchPlayer.frames_stopped)).label("stopped"), s(c(MatchPlayer.frames_upside_down)).label("upside"),
-                       s(c(MatchPlayer.frames_near_mate)).label("mate"), s(c(MatchPlayer.frames_near_enemy)).label("enemy"),
-                       s(c(case((MatchPlayer.left_early, 1), else_=0))).label("left_early"))
-                .select_from(MatchPlayer).join(Match, Match.id == MatchPlayer.match_id).where(and_(*conditions))
-            ).one()
-        return {"pct_stopped": ratio(row.stopped, row.in_bounds), "pct_upside_down": ratio(row.upside, row.in_bounds),
-                "pct_near_mate": ratio(row.mate, row.in_bounds), "pct_near_enemy": ratio(row.enemy, row.in_bounds),
-                "pct_left_early": ratio(row.left_early, row.games)}
     return cached(request, "site-averages", (period, map_), build)
 
 

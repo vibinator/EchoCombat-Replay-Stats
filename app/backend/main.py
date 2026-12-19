@@ -20,7 +20,7 @@ from starlette.exceptions import HTTPException
 
 from parser import PARSER_VERSION
 
-from . import antivirus, arena, auth, cloud, combat, guard, heights_warm, icons, league, popular, tracks
+from . import antivirus, arena, auth, cloud, combat, guard, heights_warm, icons, league, native, popular, tracks
 from .api import achievements, admin, avatars, arena as arena_api, auth as auth_api, cloud as cloud_api, combat as combat_api, console, imports, profiles, leaderboard, matches, overview, permissions, players, public, remote_worker, replays, pins as pins_api
 from .config import PROJECT_ROOT, Settings
 from .db import open_db, warm
@@ -143,8 +143,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         tracks.set_cache_limit(settings.track_cache_mb)
         db_warm = warm(settings.db_path, settings.db_cache_mb) if settings.db_cache_mb > 0 else None
         try:  # for whoever reads the log when something is slow: which SQLite, how big the database is
-            log.warning("Started %s: SQLite %s, database %.0f MB (up to %d MB of it kept in memory)", VERSION,
-                        sqlite3.sqlite_version, settings.db_path.stat().st_size / 1e6, settings.db_cache_mb)
+            log.warning("Started %s: SQLite %s, database %.0f MB (up to %d MB of it kept in memory); replays are read by: %s",
+                        VERSION, sqlite3.sqlite_version, settings.db_path.stat().st_size / 1e6, settings.db_cache_mb, native.status())
         except OSError:
             pass
         app.state.warm_stop = threading.Event()

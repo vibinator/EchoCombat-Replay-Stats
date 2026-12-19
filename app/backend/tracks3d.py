@@ -124,9 +124,6 @@ class Track3DRecorder:
                 track["team"][index] = TEAM_CODES[team]
 
     def encode(self) -> bytes:
-        header = {"version": FORMAT_VERSION, "hz": HZ, "samples": self.samples, "players": list(self.players)}
-        if any(v is not None for v in self.payload):
-            header["payload"] = self.payload
         body = bytearray()
         for t in self.players.values():
             for key in ("x", "y", "z"):
@@ -137,8 +134,16 @@ class Track3DRecorder:
             for key in HAND_KEYS:
                 body += array("b", t[key]).tobytes()
             body += bytes(t["roll"])
-        head = json.dumps(header, separators=(",", ":")).encode()
-        return zlib.compress(struct.pack("<I", len(head)) + head + bytes(body), 6)
+        return pack(self.samples, list(self.players), self.payload, body)
+
+
+def pack(samples: int, players: list[str], payload: list, body: bytes | bytearray) -> bytes:
+    """The file's bytes: the header and the players' arrays, compressed (backend/native.py has the arrays ready-made)."""
+    header = {"version": FORMAT_VERSION, "hz": HZ, "samples": samples, "players": players}
+    if any(v is not None for v in payload):
+        header["payload"] = payload
+    head = json.dumps(header, separators=(",", ":")).encode()
+    return zlib.compress(struct.pack("<I", len(head)) + head + bytes(body), 6)
 
 
 class Recorders:
@@ -199,12 +204,13 @@ def tracks3d_path(processed_dir: Path, replay_id: int) -> Path:
     return processed_dir / str(replay_id) / "tracks3d.bin"
 
 
-def write(path: Path, recorder: Track3DRecorder) -> None:
+def write(path: Path, recorder: Track3DRecorder | bytes) -> None:
+    """`recorder`: what it collected, or the file's bytes when they are there already (backend/native.py)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     # one temp file per writer: the worker (processing the replay) and a first-view build can write the same match
     tmp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp3d")
     try:
-        tmp.write_bytes(recorder.encode())
+        tmp.write_bytes(recorder if isinstance(recorder, bytes) else recorder.encode())
         os.replace(tmp, path)
     finally:
         tmp.unlink(missing_ok=True)  # only left behind when writing or replacing failed
@@ -215,8 +221,13 @@ def build(replay_path: str, out_path: str, repair: bool | str = False) -> bool:
     (any error: a damaged replay can fail in many ways, and the caller must not see them as a crash of the website)."""
     from parser import open_replay  # here: the web process only needs it when this runs in-process (tests)
 
+    from . import native
+
     try:
         parsed = open_replay(Path(replay_path), repair=repair)
+        if (data := native.read_tracks3d(parsed)) is not None:
+            write(Path(out_path), data)
+            return True
         recorder = Track3DRecorder(parsed.meta.started_at, load_in_spot(parsed.meta.map_code))
         for frame in parsed.frames():
             recorder.add(frame)

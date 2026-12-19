@@ -24,6 +24,7 @@ tracks3d.bin
 /.venv/
 node_modules/
 /app/frontend/dist/
+/app/native/target/
 *.tsbuildinfo
 __pycache__/
 *.pyc
