@@ -154,7 +154,7 @@ def save_heights(tracks_file: Path, tracks3d_file: Path, two: tuple | None = Non
 
 def layer_paths3d(players: dict, heights: Heights, user_ids: set[str] | None, mode: str, hz: int):
     """layer_paths with the height too: (user_id, key, x, y, z, lengths), players without a height skipped."""
-    usable = {uid: t for uid, t in players.items() if uid in heights and (user_ids is None or uid in user_ids)}
+    usable = {uid: players[uid] for uid in players if uid in heights and (user_ids is None or uid in user_ids)}
     for uid, key, idx, lengths in heatmaps.layer_runs(usable, user_ids, mode, hz):
         t = usable[uid]
         yield (uid, key, np.frombuffer(t["x"], dtype=np.int16)[idx] / 10, heights[uid][idx] / 10,

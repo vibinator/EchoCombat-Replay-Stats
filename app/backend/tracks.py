@@ -10,13 +10,14 @@ File = zlib( uint32 header length | header JSON | player arrays, in header order
 """
 
 import json
+import math
 import os
 import struct
 import threading
 import zlib
 from array import array
 from collections import OrderedDict
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime
@@ -146,34 +147,84 @@ def pack(samples: int, weapons: list[str], tacmods: list[str], ordnances: list[s
     return zlib.compress(struct.pack("<I", len(head)) + head + bytes(body), 6)
 
 
+class Players(Mapping):
+    """user_id -> {"x", "z": array('h'), "weapon", "team", "tacmod", "ordnance", "flags": bytes} of one match, kept as the
+    one block of bytes it is in the file. A player is cut out of it when asked for (a few microseconds): every player of
+    every match as objects of their own only costs memory."""
+
+    __slots__ = ("ids", "samples", "version", "block")
+
+    def __init__(self, ids: list[str], samples: int, version: int, block: bytes):
+        self.ids, self.samples, self.version, self.block = ids, samples, version, block
+
+    def __len__(self) -> int:
+        return len(self.ids)
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self.ids)
+
+    def __contains__(self, user_id) -> bool:
+        return user_id in self.ids
+
+    def __getitem__(self, user_id: str) -> dict[str, array | bytes]:
+        try:
+            place = self.ids.index(user_id)
+        except ValueError:
+            raise KeyError(user_id) from None
+        n, block = self.samples, self.block
+        columns = 2 if self.version < 2 else 4 if self.version < 3 else 5  # one byte a sample each, after x and z
+        at = place * n * (4 + columns)
+        x, z = array("h"), array("h")
+        x.frombytes(block[at : at + 2 * n])
+        z.frombytes(block[at + 2 * n : at + 4 * n])
+        at += 4 * n
+        weapon, team, *rest = (block[at + i * n : at + (i + 1) * n] for i in range(columns))
+        tacmod, ordnance = rest[:2] or [bytes([NO_WEAPON]) * n] * 2
+        return {"x": x, "z": z, "weapon": weapon, "team": team, "tacmod": tacmod, "ordnance": ordnance,
+                "flags": rest[2] if len(rest) > 2 else b""}
+
+
+class Series(Mapping):
+    """name -> the numbers (None: not known at that moment), as the header has them. Kept packed, 8 bytes a number: a list
+    of Python numbers takes 40, and these lists were more than half of the memory for position data (2026-12-20)."""
+
+    __slots__ = ("packed",)
+
+    def __init__(self, series: dict[str, list]):
+        # whole numbers stay a list: packed, 12 would come back as 12.0
+        self.packed = {name: array("d", [math.nan if v is None else v for v in values])
+                       if all(v is None or type(v) is float for v in values) else values for name, values in series.items()}
+
+    def __len__(self) -> int:
+        return len(self.packed)
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self.packed)
+
+    def __getitem__(self, name: str) -> list[float | None]:
+        return [None if v != v else v for v in self.packed[name]]  # only "not a number" differs from itself
+
+
+def _open(data: bytes) -> tuple[dict, Players]:
+    """decode() in the compact form that is kept in RAM: the players and the series are made when asked for."""
+    raw = zlib.decompress(data)
+    (length,) = struct.unpack_from("<I", raw)
+    header = json.loads(raw[4 : 4 + length])
+    header.setdefault("tacmods", [])
+    header.setdefault("ordnances", [])
+    if "series" in header:
+        header["series"] = Series(header["series"])
+    return header, Players(header["players"], header["samples"], header.get("version", 1), raw[4 + length :])
+
+
 def decode(data: bytes) -> tuple[dict, dict[str, dict[str, array | bytes]]]:
     """Returns (header, {user_id: {"x", "z": array('h'), "weapon", "team", "tacmod", "ordnance", "flags": bytes}}).
     Version-1 files have no tacmod / ordnance: those come back as 'none' (255). Files before version 3 have no
     flags: b"" (not known, which is not the same as none set)."""
-    raw = zlib.decompress(data)
-    (length,) = struct.unpack_from("<I", raw)
-    header = json.loads(raw[4 : 4 + length])
-    n = header["samples"]
-    offset = 4 + length
-    players = {}
-    for user_id in header["players"]:
-        x = array("h"); x.frombytes(raw[offset : offset + 2 * n]); offset += 2 * n
-        z = array("h"); z.frombytes(raw[offset : offset + 2 * n]); offset += 2 * n
-        weapon = raw[offset : offset + n]; offset += n
-        team = raw[offset : offset + n]; offset += n
-        if header.get("version", 1) >= 2:
-            tacmod = raw[offset : offset + n]; offset += n
-            ordnance = raw[offset : offset + n]; offset += n
-        else:
-            tacmod = ordnance = bytes([NO_WEAPON]) * n
-        flags = b""
-        if header.get("version", 1) >= 3:
-            flags = raw[offset : offset + n]; offset += n
-        players[user_id] = {"x": x, "z": z, "weapon": weapon, "team": team, "tacmod": tacmod, "ordnance": ordnance,
-                            "flags": flags}
-    header.setdefault("tacmods", [])
-    header.setdefault("ordnances", [])
-    return header, players
+    header, players = _open(data)
+    if "series" in header:
+        header["series"] = dict(header["series"])
+    return header, dict(players)
 
 
 def tracks_path(processed_dir: Path, replay_id: int) -> Path:
@@ -206,17 +257,18 @@ def set_cache_limit(mb: int) -> None:
         _cache_used = 0
 
 
-def _cost(header: dict, players: dict) -> int:
-    """Bytes in RAM, roughly: the arrays plus a flat allowance for the header JSON."""
-    return 4096 + sum(len(t["x"]) * 4 + sum(len(t[k]) for k in ("weapon", "team", "tacmod", "ordnance", "flags"))
-                      for t in players.values())
+def _cost(header: dict, players: Players) -> int:
+    """Bytes in RAM: the positions, the objective series and about 4 KB for the rest. Measured on 4,000 matches: see
+    Changelog 2026.12.20.3 (until then it left the series out: twice the limit was really used)."""
+    series = header["series"].packed.values() if "series" in header else ()
+    return 4096 + len(players.block) + sum(8 * len(s) if isinstance(s, array) else 40 * len(s) for s in series)
 
 
-def read(path: Path) -> tuple[dict, dict] | None:
+def read(path: Path) -> tuple[dict, Mapping] | None:
     global _cache_used
     if not _cache_limit:
         try:
-            return decode(path.read_bytes())
+            return _open(path.read_bytes())
         except FileNotFoundError:
             return None
     key = str(path)
@@ -233,7 +285,7 @@ def read(path: Path) -> tuple[dict, dict] | None:
             _cache.move_to_end(key)
             return hit[3]
     try:
-        decoded = decode(path.read_bytes())
+        decoded = _open(path.read_bytes())
     except FileNotFoundError:
         return None
     cost = _cost(*decoded)
@@ -254,7 +306,7 @@ READ_AHEAD = 64  # files decoded ahead of the consumer at most: memory stays bou
 _readers = ThreadPoolExecutor(max_workers=READ_THREADS, thread_name_prefix="tracks-read")
 
 
-def read_many(paths: Iterable[Path]) -> Iterator[tuple[dict, dict]]:
+def read_many(paths: Iterable[Path]) -> Iterator[tuple[dict, Mapping]]:
     """read() for each path, in order, a few files at a time in parallel; missing / unreadable files are skipped."""
     pending = []
     for path in paths:

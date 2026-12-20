@@ -398,7 +398,7 @@ def _timeline(request: Request, match_id: int) -> dict:
     events = get_events(request, match_id)
     data = tracks.read(tracks.tracks_path(request.app.state.settings.processed_dir, match.replay_id))
     header = data[0] if data else {"hz": tracks.HZ, "series": {}}
-    return {"hz": header["hz"], "duration_s": match.duration_s, "series": header["series"], "events": events}
+    return {"hz": header["hz"], "duration_s": match.duration_s, "series": dict(header["series"]), "events": events}
 
 
 MATCH_HEATMAP_MODES = heatmaps.TRACK_MODES + ("player",)
@@ -545,7 +545,7 @@ def _playback(request: Request, match_id: int) -> dict:
             cell = cell_of(e["data"]["x"], e["data"]["z"])
             e["data"] |= {"u": None, "v": None} if cell is None else {"u": round((cell[0] + 0.5) / cols, 4), "v": round((cell[1] + 0.5) / rows, 4)}
     return {"map": match.map, "image": minimap_url(match.map), "hz": header["hz"], "samples": header["samples"],
-            "mode": match.mode, "attacking_team": match.attacking_team, "duration_s": match.duration_s, "series": header.get("series", {}),
+            "mode": match.mode, "attacking_team": match.attacking_team, "duration_s": match.duration_s, "series": dict(header.get("series", {})),
             "gear": {"weapon": _gear_names(header["weapons"], WEAPONS), "ordnance": _gear_names(header["ordnances"], ORDNANCES),
                      "tacmod": _gear_names(header["tacmods"], TACMODS)},
             "events": events, "objects": _map_objects(match.map, cell_of, cols, rows), "players": out}

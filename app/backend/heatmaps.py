@@ -210,10 +210,10 @@ def layer_paths(players: dict, user_ids: set[str] | None = None, mode: str = "te
 
 def layer_runs(players: dict, user_ids: set[str] | None = None, mode: str = "team", hz: int = 2):
     """Yield (user_id, key, idx, lengths): the paths of layer_paths as sample indexes into the player's track."""
-    for uid, t in players.items():
+    for uid in players:
         if user_ids is not None and uid not in user_ids:
             continue
-        keys = _sample_keys(t, mode, hz)
+        keys = _sample_keys(players[uid], mode, hz)  # only who is asked for is cut out (tracks.Players)
         n = len(keys)
         if n == 0:
             continue

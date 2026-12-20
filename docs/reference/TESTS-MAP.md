@@ -125,8 +125,8 @@ The compiled replay reader (app/native) gives what the Python reader gives, and 
 The server's own requests to other sites share one TLS setup and, for the pollers, one kept connection (outbound.py).
 - test_the_tls_setup_is_built_once_and_a_poller_keeps_its_client, test_a_closed_kept_connection_is_tried_once_more
 
-### `tests/backend/test_phase7.py` (16 tests)
-- test_tracks_round_trip, test_tracks_ram_cache, test_recorder_pads_gaps_and_absence, test_cells_follow_verified_orientation, test_rasterise_draws_lines_but_not_jumps, test_rasterise_matches_to_cell_on_every_map, test_build_layers_matches_per_sample_reference, test_match_heatmap, test_match_heatmap_per_player, test_timeline, test_capture_time_packet_loss_and_emotes, test_player_heatmap, test_player_heatmap_validation, test_player_heatmap_cache_refreshes_after_import, test_leaderboard, test_match_export
+### `tests/backend/test_phase7.py` (17 tests)
+- test_tracks_round_trip, test_tracks_ram_cache, test_players_are_cut_out_of_the_block_as_they_were_written, test_recorder_pads_gaps_and_absence, test_cells_follow_verified_orientation, test_rasterise_draws_lines_but_not_jumps, test_rasterise_matches_to_cell_on_every_map, test_build_layers_matches_per_sample_reference, test_match_heatmap, test_match_heatmap_per_player, test_timeline, test_capture_time_packet_loss_and_emotes, test_player_heatmap, test_player_heatmap_validation, test_player_heatmap_cache_refreshes_after_import, test_leaderboard, test_match_export
 
 ### `tests/backend/test_pins.py` (3 tests)
 Pinned challenges (user, 2026-11-27): up to 3, set by the player's own Discord account, seen by everyone, removed by

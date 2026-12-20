@@ -297,9 +297,9 @@ Output of stats.compute(); persisted by backend/persist.py. Counters default to 
 Sums per player and month, kept ready in the database (docs/Decisions.MD D71), so the leaderboard and the home page add up
 - `_METRES`:26 / `_WON`:27 / `_LOST`:28 / _counted:31 / `SUMS`:37 / `TOP_SPEED`:70 / `KEYS`:71 / `GEAR_KEYS`:72 / `GEAR_SECONDS`:73 / `NOT_A_COPY`:74 / `TABLES`:76 / _triggers:86 / `TRIGGERS`:101 / `MANY_WAITING`:102 / `SIGNATURE`:103 / setup:106 / refresh:125 / _next_month:157 / split:161 / _union:179 / player_rows:194 / gear_rows:206
 
-### `app/backend/tracks.py` (268 lines)
+### `app/backend/tracks.py` (320 lines)
 Per-replay position tracks (D11, D18): `data/processed/<replay_id>/tracks.bin`.
-- `FORMAT_VERSION`:27 / `UPSIDE_DOWN`:28 / `HZ`:29 / `TEAM_CODES`:31 / `NO_WEAPON`:32 / **class PlayerTrack**:36 / **class Tracks**:48 / **class TrackRecorder**:55 [add:65, result:100] / _dm:107 / _codes:113 / _indexes:117 / encode:122 / pack:136 / decode:149 / tracks_path:179 / write:183 / set_cache_limit:200 / _cost:209 / read:215 / `READ_THREADS`:252 / `READ_AHEAD`:253 / read_many:257
+- `FORMAT_VERSION`:28 / `UPSIDE_DOWN`:29 / `HZ`:30 / `TEAM_CODES`:32 / `NO_WEAPON`:33 / **class PlayerTrack**:37 / **class Tracks**:49 / **class TrackRecorder**:56 [add:66, result:101] / _dm:108 / _codes:114 / _indexes:118 / encode:123 / pack:137 / **class Players**:150 / **class Series**:187 / _open:208 / decode:220 / tracks_path:230 / write:234 / set_cache_limit:251 / _cost:260 / read:267 / `READ_THREADS`:304 / `READ_AHEAD`:305 / read_many:309
 
 ### `app/backend/tracks3d.py` (250 lines)
 Per-replay 3D tracks for 3D playback (docs/WebReplayer-Review.MD, Phase 2): `data/processed/<replay_id>/tracks3d.bin`.

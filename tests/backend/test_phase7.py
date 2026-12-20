@@ -80,6 +80,29 @@ def test_tracks_ram_cache(client, tmp_path):
         tracks.set_cache_limit(0)
 
 
+def test_players_are_cut_out_of_the_block_as_they_were_written():
+    """tracks.Players: one block of bytes per match; every file version, and what the RAM limit counts."""
+    import json, struct, zlib
+    from array import array
+
+    n, ids = 3, ["1", "2"]
+    for version, fields in ((1, ("weapon", "team")), (2, ("weapon", "team", "tacmod", "ordnance")),
+                            (3, ("weapon", "team", "tacmod", "ordnance", "flags"))):
+        body, expected = b"", {}
+        for k, uid in enumerate(ids):
+            x, z = array("h", [k - 100, 0, 300]), array("h", [7, k, -5])
+            rest = {f: bytes([10 * k + i, 1, i]) for i, f in enumerate(fields)}
+            body += x.tobytes() + z.tobytes() + b"".join(rest.values())
+            expected[uid] = {"x": x, "z": z, "tacmod": b"\xff" * n, "ordnance": b"\xff" * n, "flags": b""} | rest
+        head = json.dumps({"version": version, "hz": 2, "samples": n, "players": ids, "weapons": [], "series": {"s": [0.0, None, 1.5], "whole": [1, None, 3]}}).encode()
+        header, players = tracks._open(zlib.compress(struct.pack("<I", len(head)) + head + body))
+        assert dict(players) == expected and list(players) == ids and len(players) == 2 and header["tacmods"] == []
+        assert "3" not in players and players.get("3") is None
+        assert dict(header["series"]) == {"s": [0.0, None, 1.5], "whole": [1, None, 3]}  # as in the file, packed or not
+        assert json.dumps(dict(header["series"])["whole"]) == "[1, null, 3]" and header["series"].get("other") is None
+        assert tracks._cost(header, players) == 4096 + len(body) + 3 * 8 + 3 * 40
+
+
 def test_recorder_pads_gaps_and_absence():
     from parser import Frame
 

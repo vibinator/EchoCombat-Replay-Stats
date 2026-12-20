@@ -18,6 +18,16 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.12.20.3 — 00:50
+
+- **Position data (heatmaps, playback) takes 44 % less memory** (user, 20 Dec: where can memory use be improved). 3,987 matches:
+  657 -> 367 MB on the dev PC. The positions of a match are kept as the one block they are in the file, and the objective
+  progress as packed numbers instead of Python lists, which were more than half of it (`tracks.Players`, `tracks.Series`).
+  Every test match reads back exactly as before.
+- **`ECHOVR_TRACK_CACHE_MB` now means what it says:** the app counted less than half of what it used, so 3 GB could become more
+  than 6 GB. Rust was looked at for this: not needed (only reading replays and counting heatmaps are in Rust, D70).
+- **To do:** upload, wait for the build, Recreate.
+
 ## 2026.12.20.2 — 00:16
 
 - **"The standings are being counted" goes away in time** (seen on the live site after the update): after a restart, Cloudflare
