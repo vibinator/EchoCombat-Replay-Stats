@@ -590,6 +590,24 @@ def test_achiever_facts_and_endpoint(tmp_path):
         assert isinstance(h["recent"], list) and len(h["recent"]) <= 5
 
 
+def test_answers_without_the_ranking_are_not_kept(tmp_path, monkeypatch):
+    """Right after a restart: Cloudflare kept "being counted" for 5 minutes, long after it was counted (2026-12-20)."""
+    from backend.api import achievements as api
+
+    urls = ("/api/challenges/highlights", "/api/achievements", "/api/achievements/recent")
+    with app_client(make_settings(tmp_path, edge_cache_s=60)) as client:
+        add(client, {"dyson/1.echoreplay": rf.plain(rf.lines(20, teams=rf.two_v_two()))})
+        act(client, actions.set_challenge_window, "2026-01-01", None)
+        client.get("/api/leaderboard/achievers")  # the ranking is there
+        for url in urls:
+            r = client.get(url)
+            assert r.status_code == 200 and "max-age" in r.headers["cloudflare-cdn-cache-control"], url
+        monkeypatch.setattr(api, "_ready_or_start", lambda request: None)
+        for url in urls:
+            r = client.get(url)
+            assert r.status_code == 200 and r.headers["cache-control"] == r.headers["cloudflare-cdn-cache-control"] == "no-store", url
+
+
 def test_day_challenges_count_any_24_hours():
     """One Day became any 24 hours (user, 2026-11-28): a session across midnight counts together, two sessions a day apart do not."""
     late = [Game(**{**game().__dict__, "started_at": f"2026-10-28T{h}:00:00.000", "mode": "payload"}) for h in (22, 23)]

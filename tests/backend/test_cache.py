@@ -97,6 +97,7 @@ def test_answers_that_depend_on_the_visitor_are_never_shared(tmp_path):
             assert r.headers["cache-control"] == "no-cache" and "max-age=60" in r.headers["cloudflare-cdn-cache-control"], url
         assert client.get("/api/achievements").headers["cache-control"] == "private, no-store"  # 403 coming soon
         act(client, actions.set_challenge_window, "2026-01-01", None)
+        client.get("/api/leaderboard/achievers")  # the ranking is counted: before that the list is not kept
         for url in ("/api/challenges", "/api/leaderboard/stats", "/api/achievements"):
             r = client.get(url)
             assert r.status_code == 200 and r.headers["cache-control"] == "no-cache", url

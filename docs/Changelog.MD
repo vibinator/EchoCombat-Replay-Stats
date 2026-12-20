@@ -18,6 +18,13 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.12.20.2 — 00:16
+
+- **"The standings are being counted" goes away in time** (seen on the live site after the update): after a restart, Cloudflare
+  kept that answer for 5 minutes and more, and so visitors saw it long after the counting was done. Answers given before
+  the ranking is ready (home page banner, list of challenges, recent tiers) are no longer kept anywhere.
+- **To do:** upload, wait for the build, Recreate.
+
 ## 2026.12.20.1 — 00:05
 
 - **Pages load faster and no longer jump** (user, 19 Dec: "go through the entire site now, looking for performance fixes").

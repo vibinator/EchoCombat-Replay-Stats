@@ -671,7 +671,7 @@ def list_achievements(request: Request):
         profile = profile_achievements.catalogue(db)
         if data is not None:
             profile = _profile_shares(request, data, profile)
-        return json_reply(request, icons.apply(db, out + combat_achievements.catalogue(sessions, window) + profile))
+        return json_reply(request, icons.apply(db, out + combat_achievements.catalogue(sessions, window) + profile), keep=data is not None)
 
 
 _rarity_memo: dict[int, tuple[dict, list[dict]]] = {}  # id(sessions) -> (the ranking it was counted from, the catalogue)
@@ -735,7 +735,8 @@ def recent_unlocks(request: Request, limit: int = Query(20, ge=1, le=100)):
     """Latest 100 % completions by players active in the last 30 days of the archive."""
     require_launched(request)
     with request.app.state.sessionmaker() as db:
-        return json_reply(request, icons.apply(db, _latest_unlocks(request, db, limit)))
+        ready = _ready_or_start(request) is not None  # asked first: without the ranking the list lacks most of it
+        return json_reply(request, icons.apply(db, _latest_unlocks(request, db, limit)), keep=ready)
 
 
 def _latest_unlocks(request: Request, db, limit: int) -> list[dict]:
@@ -755,7 +756,7 @@ def challenge_highlights(request: Request):
     (Cloudflare may keep it). The page picks and rotates the facts itself, so the answer stays cacheable."""
     require_launched(request)
     if _ready_or_start(request) is None:  # the first ranking after a restart is still being built: nothing to show yet
-        return json_reply(request, {"calculating": True, "top": [], "facts": {}, "recent": []})
+        return json_reply(request, {"calculating": True, "top": [], "facts": {}, "recent": []}, keep=False)
     from .leaderboard import achievers  # leaderboard imports this module
     top = achievers(request, limit=3, min_games=1)
     data = _counted(request)

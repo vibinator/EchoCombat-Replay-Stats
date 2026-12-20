@@ -40,7 +40,7 @@ path is in middleware.WRITES / BOT. Console routes need auth.has_console; profil
 | POST | `/api/bot/lookup` | bot_lookup | app/backend/api/profiles.py:435 | Which player a Discord account is linked to (or which account a player is linked to). POST so the secret |
 | POST | `/api/bot/unlink` | bot_unlink | app/backend/api/profiles.py:419 | Remove a link (by Discord account or by player); the bio goes with the Discord account. |
 | GET | `/api/challenges` | get_challenges | app/backend/api/achievements.py:73 | The Flamingo Challenge period: only matches inside it count. No start date = not launched yet. |
-| GET | `/api/challenges/highlights` | challenge_highlights | app/backend/api/achievements.py:751 | The home page Challenges banner (user, 2026-11-30: "the current top winners and other interesting facts (that  |
+| GET | `/api/challenges/highlights` | challenge_highlights | app/backend/api/achievements.py:752 | The home page Challenges banner (user, 2026-11-30: "the current top winners and other interesting facts (that  |
 | GET | `/api/cloud/access` | whole_cloud_access | app/backend/api/cloud.py:546 |  |
 | POST | `/api/cloud/access` | change_whole_cloud_access | app/backend/api/cloud.py:552 | One role or person added to / removed from Cloud view, Cloud edit or Cloud admin. |
 | POST | `/api/cloud/delete` | delete | app/backend/api/cloud.py:253 |  |

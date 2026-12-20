@@ -483,15 +483,20 @@ def prebuild(app, name: str, params: tuple, compute: Callable[[], object], stamp
     return True
 
 
-def json_reply(request: Request, value) -> Response:
+NOT_KEPT = {"Cache-Control": "no-store", "Cloudflare-CDN-Cache-Control": "no-store"}
+
+
+def json_reply(request: Request, value, keep: bool = True) -> Response:
     """An answer that is not kept here (it depends on the visitor, or is cheap to work out), sent the quick way: FastAPI's
     own encoding of a returned dict walks every value in Python (measured 2026-11-16: 19 ms for the 80 KB achievement
-    list, more than working it out). With an ETag, so a browser that has it gets 304 Not Modified."""
+    list, more than working it out). With an ETag, so a browser that has it gets 304 Not Modified.
+    keep=False: only until something is counted; no browser and no Cloudflare keeps it (they showed "being counted" for
+    5 minutes and more after it was done, 2026-12-20)."""
     body = orjson.dumps(value, option=orjson.OPT_NON_STR_KEYS)
     etag = f'W/"{hashlib.blake2b(body, digest_size=12).hexdigest()}"'
     if etag_matches(request.headers.get("if-none-match"), etag):
         return Response(status_code=304, headers={"ETag": etag})
-    return Response(body, media_type="application/json", headers={"ETag": etag})
+    return Response(body, media_type="application/json", headers={"ETag": etag} | ({} if keep else NOT_KEPT))
 
 
 def etag_matches(header: str | None, etag: str) -> bool:
