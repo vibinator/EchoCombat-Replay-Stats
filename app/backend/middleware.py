@@ -7,7 +7,7 @@ guard.py).
 
 Answers get the security headers, and say who may keep a copy (D53, user 2026-11-01):
 - API answers that depend on who is logged in (auth.viewer was asked, and everything under /api/auth and /api/admin):
-  private, no-store.
+  private, no-store. The prize pictures alone ask for OWN_COPY: kept by the visitor's own browser, which asks every time.
 - Errors (anything but 200 / 304): no-store, so a refusal is never shown to someone else.
 - Other API answers: browsers keep them but ask again every time (no-cache; the ETag makes that a 304). Cloudflare may
   keep them ECHOVR_EDGE_CACHE_S seconds (Cloudflare-CDN-Cache-Control: browsers never see it), then send the kept one
@@ -15,7 +15,9 @@ Answers get the security headers, and say who may keep a copy (D53, user 2026-11
   10 minutes longer while the NAS answers 5xx; not a STALE answer (a fresher one is being built).
 - Every API answer carries X-EchoVR-Build (the version that built it): the pages use it to notice an update of the site.
 - Built JS / CSS (/assets): a year (the file name changes with the content). Page addresses (index.html): always
-  checked, so a new version shows at once. Images and other files: 4 hours (what Cloudflare gave them before)."""
+  checked, so a new version shows at once. A year too: early.js and the 3D map models, asked for with their version
+  (?v=). Images and other files: 4 hours (what Cloudflare gave them before). Pictures
+  after that: shown from the browser's copy at once for another week, while it asks whether they changed."""
 
 from fastapi.responses import JSONResponse
 from starlette.datastructures import MutableHeaders
@@ -29,9 +31,12 @@ from .version import VERSION
 PER_VISITOR = ("/api/auth", "/api/admin", "/api/arena", "/api/profiles", "/api/bot", "/api/worker", "/api/cloud",
                "/api/v1")  # the public API: answered per key, never kept by Cloudflare (a revoked key stops at once)
 WRITES = ("/api/admin/achievements/", "/api/admin/console/", "/api/admin/permissions", "/api/profiles/", "/api/cloud/")
+OWN_COPY = "private, no-cache"  # an endpoint's own Cache-Control that a per-visitor answer may keep (api/arena.py, image)
 UPLOAD = "/api/cloud/upload"
 BOT = ("/api/bot/", "/api/worker/")  # the Discord bot and the remote processing PC: POST with their shared secret (checked by the endpoint), no X-EchoVR header
 STATIC_MAX_AGE_S = 4 * 3600
+PICTURES = (".png", ".webp", ".jpg")  # by name, not by content type: a 304 has none
+PICTURE_STALE_S = 7 * 86400  # a picture replaced in an update: a returning visitor sees the old one at most once more
 EDGE_STALE_IF_ERROR_S = 600
 # Once Cloudflare's copy is older than ECHOVR_EDGE_CACHE_S it may still send it at once for this long and fetch the new
 # answer from the NAS in the background (stale-while-revalidate; cf-cache-status: UPDATING). Until 2026-11-30 the first
@@ -59,7 +64,8 @@ def _refusal(request: Request, settings, limiter, hourly):
 
 def _api_cache(headers: MutableHeaders, status: int, per_visitor: bool, edge_s: int) -> None:
     if per_visitor or status not in (200, 304):
-        headers["Cache-Control"] = "private, no-store" if per_visitor else "no-store"
+        if not (per_visitor and status in (200, 304) and headers.get("Cache-Control") == OWN_COPY):
+            headers["Cache-Control"] = "private, no-store" if per_visitor else "no-store"
         headers["Cloudflare-CDN-Cache-Control"] = "no-store"
         return
     headers.setdefault("Cache-Control", "no-cache" if edge_s else "private, no-cache")
@@ -80,12 +86,13 @@ def _static_cache(headers: MutableHeaders, path: str, status: int, query: bytes 
     name = path.rsplit("/", 1)[-1]
     if "." not in name or name.endswith(".html") or headers.get("content-type", "").startswith("text/html"):
         headers["Cache-Control"] = "no-cache"  # index.html for every page address (SinglePageApp)
-    elif path.startswith("/assets/") or (path.startswith("/maps3d/") and _versioned(query)):
-        # hashed names / ?v=<release> URLs: kept for good. A map model asked for without ?v= is not: a re-exported model
+    elif path.startswith("/assets/") or (path.startswith(("/maps3d/", "/early.js")) and _versioned(query)):
+        # hashed names / ?v=<version> URLs: kept for good. A map model asked for without ?v= is not: a re-exported model
         # would never reach the browsers and Cloudflare that kept the unversioned address.
         headers["Cache-Control"] = "public, max-age=31536000, immutable"
     else:
-        headers.setdefault("Cache-Control", f"public, max-age={STATIC_MAX_AGE_S}")
+        stale = f", stale-while-revalidate={PICTURE_STALE_S}" if name.endswith(PICTURES) else ""
+        headers.setdefault("Cache-Control", f"public, max-age={STATIC_MAX_AGE_S}{stale}")
 
 
 class SiteMiddleware:

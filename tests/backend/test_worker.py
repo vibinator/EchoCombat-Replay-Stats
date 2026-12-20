@@ -156,6 +156,50 @@ def test_worker_loop_survives_an_error_and_carries_on(settings, monkeypatch):
     assert status["worker_running"] is True and "database is locked" in status["worker_error"]
 
 
+def test_idle_worker_looks_at_the_queue_again_after_a_commit_a_notify_or_a_minute(settings, monkeypatch):
+    import sqlite3
+
+    from backend import worker as worker_module
+
+    class Wake:  # every 5 s wait ends at once; `events`: what happens during the n-th one
+        def __init__(self, events):
+            self.events, self.waits = events, 0
+
+        def wait(self, _seconds):
+            self.waits += 1
+            return bool(self.events.get(self.waits, lambda: False)())
+
+        def clear(self):
+            pass
+
+    def queue_a_replay():  # as the Console does: another connection, no notify()
+        other = sqlite3.connect(settings.db_path)
+        other.execute("INSERT INTO replays (source_path, size_bytes, source_mtime, discovered_at, status) "
+                      "VALUES ('dyson/a.echoreplay', 1, 1.0, 'x', 'queued')")
+        other.commit()
+        other.close()
+
+    engine, sessions = open_db(settings.db_path)
+    worker = worker_module.Worker(sessions, settings)
+    worker._pool = worker._new_pool()
+
+    def waits(events) -> int:
+        """5 s waits until the next round, after a round with nothing to do."""
+        worker._wake = Wake(events)
+        worker._step()
+        return worker._wake.waits
+
+    assert waits({}) == 1  # just started: nothing to compare with yet
+    assert waits({4: queue_a_replay}) == 4
+    assert [path.rsplit("\\", 1)[-1].rsplit("/", 1)[-1] for _, path, _ in worker._claim(1)] == ["a.echoreplay"]
+    assert waits({}) == 1  # the claim was a commit too
+    assert waits({3: lambda: True}) == 3  # notify()
+    monkeypatch.setattr(worker_module, "IDLE_LOOK_S", 0)  # the minute is over
+    assert waits({}) == 1
+    worker._pool.shutdown()
+    engine.dispose()
+
+
 def test_failed_save_puts_the_replay_back_in_the_queue(settings, monkeypatch):
     from concurrent.futures import Future
 

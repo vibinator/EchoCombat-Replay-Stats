@@ -7,30 +7,30 @@ path is in middleware.WRITES / BOT. Console routes need auth.has_console; profil
 
 | Method | Path | Handler | Where | Purpose |
 |---|---|---|---|---|
-| GET | `/achievements/custom/{name}` | custom_icon | app/backend/main.py:253 | Icons uploaded on the Console page (D43). Before the site mount, which serves the built-in ones. |
+| GET | `/achievements/custom/{name}` | custom_icon | app/backend/main.py:261 | Icons uploaded on the Console page (D43). Before the site mount, which serves the built-in ones. |
 | GET | `/api/achievements` | list_achievements | app/backend/api/achievements.py:661 | The rule catalogue with rarity: share of the players taking part (10+ counted games in the challenge period, |
 | GET | `/api/achievements/recent` | recent_unlocks | app/backend/api/achievements.py:733 | Latest 100 % completions by players active in the last 30 days of the archive. |
 | POST | `/api/admin/achievements/{rule_id}/icon` | upload_icon | app/backend/api/admin.py:53 | Body = the PNG file itself (Content-Type: image/png). Stored, then used for this achievement. |
 | PUT | `/api/admin/achievements/{rule_id}/icon` | set_icon | app/backend/api/admin.py:42 |  |
 | GET | `/api/admin/console/achievements` | achievements | app/backend/api/console.py:136 | Every achievement and challenge: name, the rule to win it (same text as on the website) and its icon. |
-| GET | `/api/admin/console/achievements.csv` | achievements_csv | app/backend/api/console.py:239 |  |
-| GET | `/api/admin/console/log` | command_log | app/backend/api/console.py:230 |  |
-| GET | `/api/admin/console/mega-prizes` | mega_prize_winners | app/backend/api/console.py:246 | Who has reached each Mega Prize target inside the Mega Prize period (the prizes are given out by hand). |
-| GET | `/api/admin/console/mega-prizes.csv` | mega_prize_winners_csv | app/backend/api/console.py:254 |  |
+| GET | `/api/admin/console/achievements.csv` | achievements_csv | app/backend/api/console.py:251 |  |
+| GET | `/api/admin/console/log` | command_log | app/backend/api/console.py:242 |  |
+| GET | `/api/admin/console/mega-prizes` | mega_prize_winners | app/backend/api/console.py:258 | Who has reached each Mega Prize target inside the Mega Prize period (the prizes are given out by hand). |
+| GET | `/api/admin/console/mega-prizes.csv` | mega_prize_winners_csv | app/backend/api/console.py:266 |  |
 | GET | `/api/admin/console/merge-suggestions` | merge_suggestions | app/backend/api/console.py:146 | Player records that used the same name: candidates for "Merge player records" (only suggestions). |
 | GET | `/api/admin/console/overview` | overview | app/backend/api/console.py:159 | Dashboard facts the Status page does not have: players, merges, failures, hidden stats, the challenge period |
-| GET | `/api/admin/console/players` | players | app/backend/api/console.py:198 | Player tools: players matching a name or id (a Discord id finds the player linked to it), with their merges, t |
-| POST | `/api/admin/console/{command}` | run | app/backend/api/console.py:263 |  |
+| GET | `/api/admin/console/players` | players | app/backend/api/console.py:194 | Player tools: players matching a name or id (a Discord id finds the player linked to it), with their merges, t |
+| POST | `/api/admin/console/{command}` | run | app/backend/api/console.py:275 |  |
 | GET | `/api/admin/icons` | icon_choices | app/backend/api/admin.py:31 | Icons an admin can pick: built-in badge art and earlier uploads (served under /achievements/). |
 | GET | `/api/admin/permissions` | permissions | app/backend/api/permissions.py:58 |  |
 | POST | `/api/admin/permissions` | change | app/backend/api/permissions.py:97 |  |
 | GET | `/api/admin/status` | status | app/backend/api/admin.py:22 | Status page (admins and console users): live progress of replay processing and everything built from it |
-| GET | `/api/arena/image/{name}` | image | app/backend/api/arena.py:49 | The prize pictures. Not in the public folder: only the Preview role can load them. |
-| GET | `/api/arena/me` | my_progress | app/backend/api/arena.py:301 | The logged-in visitor's own progress, from their Discord login alone (user, 2026-12-09: people who have never  |
-| GET | `/api/arena/player/{user_id}` | player | app/backend/api/arena.py:286 | One player's own progress toward each Mega Prize, for their profile (user, 2026-11-26: personal progress only, |
-| GET | `/api/arena/progress` | progress | app/backend/api/arena.py:137 |  |
-| GET | `/api/arena/search` | search | app/backend/api/arena.py:337 | Players by name with their progress toward a prize, from the set challenge period on (no start date set = 0). |
-| GET | `/api/arena/visible` | visible | app/backend/api/arena.py:41 | May this visitor see the Mega Prizes? (Console "Visible to".) Its own small answer under /api/arena, which is  |
+| GET | `/api/arena/image/{name}` | image | app/backend/api/arena.py:63 | The prize pictures. Not in the public folder: only who may see the Mega Prizes can load them, checked on every |
+| GET | `/api/arena/me` | my_progress | app/backend/api/arena.py:321 | The logged-in visitor's own progress, from their Discord login alone (user, 2026-12-09: people who have never  |
+| GET | `/api/arena/player/{user_id}` | player | app/backend/api/arena.py:306 | One player's own progress toward each Mega Prize, for their profile (user, 2026-11-26: personal progress only, |
+| GET | `/api/arena/progress` | progress | app/backend/api/arena.py:157 |  |
+| GET | `/api/arena/search` | search | app/backend/api/arena.py:357 | Players by name with their progress toward a prize, from the set challenge period on (no start date set = 0). |
+| GET | `/api/arena/visible` | visible | app/backend/api/arena.py:48 | May this visitor see the Mega Prizes? (Console "Visible to".) Its own small answer under /api/arena, which is  |
 | GET | `/api/auth/callback` | callback | app/backend/api/auth.py:87 |  |
 | GET | `/api/auth/login` | login | app/backend/api/auth.py:55 |  |
 | GET | `/api/auth/logout` | logout | app/backend/api/auth.py:115 |  |
@@ -71,7 +71,7 @@ path is in middleware.WRITES / BOT. Console routes need auth.has_console; profil
 | GET | `/api/combat/players/{user_id}` | player | app/backend/api/combat.py:182 |  |
 | GET | `/api/combat/stats` | stat_options | app/backend/api/combat.py:171 |  |
 | GET | `/api/combat/summary` | summary | app/backend/api/combat.py:158 |  |
-| GET | `/api/health` | health | app/backend/main.py:249 |  |
+| GET | `/api/health` | health | app/backend/main.py:257 |  |
 | GET | `/api/import` | import_status | app/backend/api/imports.py:24 | Import progress, broken down by what each replay produces. |
 | GET | `/api/leaderboard` | leaderboard | app/backend/api/leaderboard.py:261 |  |
 | GET | `/api/leaderboard/achievers` | achievers | app/backend/api/leaderboard.py:362 | The top of the achievements ranking with facts about each player: challenges completed, medals, gold or better |
@@ -79,34 +79,34 @@ path is in middleware.WRITES / BOT. Console routes need auth.has_console; profil
 | GET | `/api/leaderboard/overview` | overview | app/backend/api/leaderboard.py:390 |  |
 | GET | `/api/leaderboard/records` | records | app/backend/api/leaderboard.py:450 |  |
 | GET | `/api/leaderboard/stats` | list_stats | app/backend/api/leaderboard.py:243 | The stats the board can rank by. The same for every visitor unless an admin asks with ?view=admin |
-| GET | `/api/matches` | list_matches | app/backend/api/matches.py:41 |  |
-| GET | `/api/matches/summary` | matches_summary | app/backend/api/matches.py:150 |  |
-| GET | `/api/matches/thumbnails` | get_thumbnails | app/backend/api/matches.py:192 | Team heat over the minimap for a page of match cards, as PNG data URLs keyed by match id (matches without |
-| GET | `/api/matches/{match_id}` | get_match | app/backend/api/matches.py:260 |  |
-| GET | `/api/matches/{match_id}/events` | get_events | app/backend/api/matches.py:345 |  |
-| GET | `/api/matches/{match_id}/export` | export_match | app/backend/api/matches.py:499 |  |
-| GET | `/api/matches/{match_id}/heatmap` | get_match_heatmap | app/backend/api/matches.py:405 |  |
-| GET | `/api/matches/{match_id}/heatmap3d` | get_match_heatmap3d | app/backend/api/matches.py:442 |  |
-| GET | `/api/matches/{match_id}/playback` | get_playback | app/backend/api/matches.py:509 | Player positions at 2 Hz in minimap image space (u, v in 0..1; null = absent / off the image), |
-| GET | `/api/matches/{match_id}/playback3d` | get_playback3d | app/backend/api/matches.py:640 | Head positions (decimetres), facing (yaw 0-255, pitch degrees), team and hands (relative to the head, 2 cm ste |
-| GET | `/api/matches/{match_id}/timeline` | get_timeline | app/backend/api/matches.py:387 | Objective progress (2 Hz) + events, for the match timeline. |
+| GET | `/api/matches` | list_matches | app/backend/api/matches.py:43 |  |
+| GET | `/api/matches/summary` | matches_summary | app/backend/api/matches.py:152 |  |
+| GET | `/api/matches/thumbnails` | get_thumbnails | app/backend/api/matches.py:194 | Team heat over the minimap for a page of match cards, as PNG data URLs keyed by match id (matches without |
+| GET | `/api/matches/{match_id}` | get_match | app/backend/api/matches.py:262 |  |
+| GET | `/api/matches/{match_id}/events` | get_events | app/backend/api/matches.py:347 |  |
+| GET | `/api/matches/{match_id}/export` | export_match | app/backend/api/matches.py:501 |  |
+| GET | `/api/matches/{match_id}/heatmap` | get_match_heatmap | app/backend/api/matches.py:407 |  |
+| GET | `/api/matches/{match_id}/heatmap3d` | get_match_heatmap3d | app/backend/api/matches.py:444 |  |
+| GET | `/api/matches/{match_id}/playback` | get_playback | app/backend/api/matches.py:511 | Player positions at 2 Hz in minimap image space (u, v in 0..1; null = absent / off the image), |
+| GET | `/api/matches/{match_id}/playback3d` | get_playback3d | app/backend/api/matches.py:643 | Head positions (decimetres), facing (yaw 0-255, pitch degrees), team and hands (relative to the head, 2 cm ste |
+| GET | `/api/matches/{match_id}/timeline` | get_timeline | app/backend/api/matches.py:389 | Objective progress (2 Hz) + events, for the match timeline. |
 | GET | `/api/overview` | overview | app/backend/api/overview.py:24 | Archive totals, today / this week, most-played map, top players this week, latest matches. |
-| GET | `/api/overview/activity` | activity | app/backend/api/overview.py:251 | Matches per period over the whole archive (recorder-local dates), split by map for the stacked chart. |
+| GET | `/api/overview/activity` | activity | app/backend/api/overview.py:253 | Matches per period over the whole archive (recorder-local dates), split by map for the stacked chart. |
 | GET | `/api/overview/last-match` | last_match | app/backend/api/overview.py:176 | When the newest match ended, for the home page's "Last match" card: the overview is rebuilt at most every |
 | GET | `/api/overview/latest` | latest_matches | app/backend/api/overview.py:156 | The home page's "Latest matches" list on its own: the overview is rebuilt at most every cache_refresh_s (it is |
-| GET | `/api/overview/live` | live | app/backend/api/overview.py:235 | Is a game being played now (the spectator bot is live on Twitch)? The home page's "Game in progress" card |
+| GET | `/api/overview/live` | live | app/backend/api/overview.py:237 | Is a game being played now (the spectator bot is live on Twitch)? The home page's "Game in progress" card |
 | GET | `/api/overview/map-heat` | map_heat_cards | app/backend/api/overview.py:185 |  |
-| GET | `/api/overview/players-seen` | players_seen | app/backend/api/overview.py:443 |  |
+| GET | `/api/overview/players-seen` | players_seen | app/backend/api/overview.py:445 |  |
 | GET | `/api/overview/processing` | processing | app/backend/api/overview.py:165 | Replays still waiting to be read, for the "processing" spinner in the top bar. Not cached: it is the live queu |
-| GET | `/api/players` | search_players | app/backend/api/players.py:36 |  |
-| GET | `/api/players/compare/{user_ids}` | compare_players | app/backend/api/players.py:196 | Profiles of 2-4 players side by side + head-to-head record of the first two. |
-| GET | `/api/players/{user_id}` | get_player | app/backend/api/players.py:229 |  |
+| GET | `/api/players` | search_players | app/backend/api/players.py:35 |  |
+| GET | `/api/players/compare/{user_ids}` | compare_players | app/backend/api/players.py:195 | Profiles of 2-4 players side by side + head-to-head record of the first two. |
+| GET | `/api/players/{user_id}` | get_player | app/backend/api/players.py:228 |  |
 | GET | `/api/players/{user_id}/achievements` | player_achievements | app/backend/api/achievements.py:213 |  |
-| GET | `/api/players/{user_id}/bio` | player_bio | app/backend/api/players.py:531 | The player's bio and picture as everybody who is not logged in sees them (never `editable`): the same for ever |
-| GET | `/api/players/{user_id}/companions` | get_companions | app/backend/api/players.py:542 |  |
-| GET | `/api/players/{user_id}/heatmap` | get_player_heatmap | app/backend/api/players.py:413 |  |
-| GET | `/api/players/{user_id}/heatmap3d` | get_player_heatmap3d | app/backend/api/players.py:450 |  |
-| GET | `/api/players/{user_id}/trends` | get_trends | app/backend/api/players.py:463 |  |
+| GET | `/api/players/{user_id}/bio` | player_bio | app/backend/api/players.py:530 | The player's bio and picture as everybody who is not logged in sees them (never `editable`): the same for ever |
+| GET | `/api/players/{user_id}/companions` | get_companions | app/backend/api/players.py:541 |  |
+| GET | `/api/players/{user_id}/heatmap` | get_player_heatmap | app/backend/api/players.py:412 |  |
+| GET | `/api/players/{user_id}/heatmap3d` | get_player_heatmap3d | app/backend/api/players.py:449 |  |
+| GET | `/api/players/{user_id}/trends` | get_trends | app/backend/api/players.py:462 |  |
 | GET | `/api/profiles/discord/{discord_id}` | get_discord_profile | app/backend/api/profiles.py:199 |  |
 | POST | `/api/profiles/discord/{discord_id}` | edit_discord_profile | app/backend/api/profiles.py:210 | Only the bio and the avatar choice, only by that Discord account itself (logged in with Discord). |
 | GET | `/api/profiles/me` | my_profile | app/backend/api/profiles.py:121 | The logged-in visitor's own profile (from the Discord login only; nothing about anyone else is asked for). |
@@ -117,10 +117,10 @@ path is in middleware.WRITES / BOT. Console routes need auth.has_console; profil
 | POST | `/api/profiles/{user_id}/pins` | edit_pins | app/backend/api/pins.py:72 |  |
 | GET | `/api/replays` | list_replays | app/backend/api/replays.py:62 |  |
 | GET | `/api/replays/{replay_id}` | get_replay | app/backend/api/replays.py:78 |  |
-| GET | `/api/search` | search | app/backend/api/overview.py:293 | Players by name, plus a match when q is a match id. Cached: the top bar asks as you type. |
+| GET | `/api/search` | search | app/backend/api/overview.py:295 | Players by name, plus a match when q is a match id. Cached: the top bar asks as you type. |
 | GET | `/api/v1/openapi.json` | openapi | app/backend/api/public.py:81 | The API listed as JSON (OpenAPI 3; user, 2026-11-27): only these endpoints, never the site's own. No key neede |
 | GET | `/api/v1/players` | find_players | app/backend/api/public.py:56 |  |
 | GET | `/api/v1/players/{user_id}` | player_stats | app/backend/api/public.py:67 |  |
 | POST | `/api/worker/claim` | claim | app/backend/api/remote_worker.py:54 | Up to `count` queued replays for the PC: {"enabled", "jobs": [{id, path, repair}]}. Nothing while remote |
 | POST | `/api/worker/release` | release | app/backend/api/remote_worker.py:72 | The PC is stopping (or cannot see a file): these go back into the queue. |
-| POST | `/api/worker/result/{replay_id}` | result | app/backend/api/remote_worker.py:98 | The PC's finished replay (remote.pack): saved as the NAS's own worker would, plus its two track files. |
+| POST | `/api/worker/result/{replay_id}` | result | app/backend/api/remote_worker.py:99 | The PC's finished replay (remote.pack): saved as the NAS's own worker would, plus its two track files. |

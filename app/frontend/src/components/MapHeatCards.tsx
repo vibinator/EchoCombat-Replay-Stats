@@ -5,6 +5,7 @@ import { duration, minimapUrl, pct, title } from "../format";
 import { useApi } from "../useApi";
 import { GearLabel } from "./common";
 import { decodeEntries, entryAt, readOut, type Entries } from "./heatRead";
+import { useNear } from "./ui";
 
 const HEAT_GROUPS: [MapHeatLayer["group"], string][] = [
   ["team", "Teams"],
@@ -186,7 +187,8 @@ function BigHeat({ map, heat, one, other, alt }: { map: string; heat: MapHeat | 
  * "Compare with" lays the chosen layer against any other one, each in its own colour where it is relatively more
  * often than the other; the swap button turns the two around (user, 2026-11-10).
  * The choice lives in the address (`heat`, `view`, `vs`, `map`), so a view can be linked. Until the first answer (or
- * if it fails) the cards show the plain minimap. Clicking a card's picture opens that map large under the cards
+ * if it fails) the cards show the plain minimap. It is asked for (165 KB) once the cards are near the screen: on a phone
+ * they are far down the home page. Clicking a card's picture opens that map large under the cards
  * (BigHeat: zoom, drag, the value under the pointer); the map's name still leads to its matches. */
 export function MapHeatCards({ byMap, total, avgByMap }: { byMap: Record<string, number>; total: number; avgByMap?: Record<string, number> }) {
   const [params, setParams] = useSearchParams();
@@ -214,7 +216,9 @@ export function MapHeatCards({ byMap, total, avgByMap }: { byMap: Record<string,
 
   const isPayload = layer.startsWith("payload:");
   const versus = against && against !== layer && !isPayload && !against.startsWith("payload:") ? against : ""; // nothing is compared with itself, or with the payload
-  const heat = useApi(() => getMapHeat(layer, view, versus || undefined, days), `map-heat:${days}:${layer}:${versus ? `vs:${versus}` : layer === "team" || isPayload ? "" : view}`);
+  const [spot, near] = useNear<HTMLDivElement>(1200); // early enough to be there when the cards come into view
+  const heat = useApi<MapHeat | null>(() => (near ? getMapHeat(layer, view, versus || undefined, days) : Promise.resolve(null)),
+    near ? `map-heat:${days}:${layer}:${versus ? `vs:${versus}` : layer === "team" || isPayload ? "" : view}` : "map-heat:later");
   const d = heat.data; // the previous choice's answer stays until the new one is there
   const layers = d?.layers ?? [];
   const labelOf = (key: string | null | undefined) =>
@@ -243,7 +247,7 @@ export function MapHeatCards({ byMap, total, avgByMap }: { byMap: Record<string,
   };
   return (
     <>
-      <div className="section-head map-heat-head">
+      <div className="section-head map-heat-head" ref={spot}>
         <h2>Matches per map</h2>
         {layers.length > 1 && (
           <div className="tabs" role="tablist" aria-label="All-time heatmap of">

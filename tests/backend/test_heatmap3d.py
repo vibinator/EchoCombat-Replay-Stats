@@ -207,10 +207,12 @@ def test_voxels_counted_in_parts_add_up(monkeypatch):
     assert layers() == whole
 
 
-def test_idle_pass_writes_the_heights_of_the_most_active_players(client):
+def test_idle_pass_writes_the_heights_of_the_most_active_players(client, monkeypatch):
     from backend import heights_warm, tracks3d
 
     app = client.app
+    assert heights_warm.replay_ids(app.state.sessionmaker) == []  # read just now: the worker wrote its file
+    monkeypatch.setattr(heights_warm, "HEIGHTS_SINCE", "9999")  # as if it was read by a version that did not
     processed = app.state.settings.processed_dir
     rid = replay_by_path(client, "dyson/climb.echoreplay")["id"]
     saved = heatmaps3d.heights_path(tracks3d.tracks3d_path(processed, rid))

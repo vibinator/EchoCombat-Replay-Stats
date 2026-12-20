@@ -76,15 +76,16 @@ def release(request: Request, body: Release):
     return {"queued": remote.requeue(request.app.state.sessionmaker, [i for i in body.ids if remote.claimed(i)])}
 
 
-def _write_tracks(path: Path, data: bytes, valid) -> bool:
-    """Writes a track file the PC sent, if it reads back; one temp file per writer, like tracks3d.write."""
+def _write_tracks(path: Path, data: bytes, decode) -> tuple[dict, dict] | None:
+    """Writes a track file the PC sent, if it reads back (then its decoded contents are returned); one temp file per
+    writer, like tracks3d.write."""
     if not data:
-        return False
+        return None
     try:
-        valid(data)
+        decoded = decode(data)
     except Exception:  # noqa: BLE001 - anything wrong with it: the replay is saved without it
         log.warning("A track file from the remote PC for %s is damaged and was left out", path)
-        return False
+        return None
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
     try:
@@ -92,7 +93,7 @@ def _write_tracks(path: Path, data: bytes, valid) -> bool:
         os.replace(tmp, path)
     finally:
         tmp.unlink(missing_ok=True)
-    return True
+    return decoded
 
 
 @router.post("/result/{replay_id}")
@@ -128,10 +129,12 @@ async def result(request: Request, replay_id: int):
         except Exception as e:  # noqa: BLE001 - cut off, wrong or not allowed content
             raise ApiError(400, "bad_result", f"The result could not be read: {e}") from e
         if outcome[0] == "ok":
-            saved = _write_tracks(tracks.tracks_path(settings.processed_dir, replay_id), tracks_bytes, tracks.decode)
-            if _write_tracks(tracks3d.tracks3d_path(settings.processed_dir, replay_id), tracks3d_bytes, tracks3d.decode) and saved:
-                save_heights(tracks.tracks_path(settings.processed_dir, replay_id))
-            outcome = (*outcome[:4], saved)  # has_tracks = the file really is here now
+            path = tracks.tracks_path(settings.processed_dir, replay_id)
+            two = _write_tracks(path, tracks_bytes, tracks.decode)
+            three = _write_tracks(tracks3d.tracks3d_path(settings.processed_dir, replay_id), tracks3d_bytes, tracks3d.decode)
+            if two and three:
+                save_heights(path, two, three)  # decoded just now: not read back from the disk for it
+            outcome = (*outcome[:4], two is not None)  # has_tracks = the file really is here now
         t1 = time.perf_counter()
         with _write_lock:
             t2 = time.perf_counter()

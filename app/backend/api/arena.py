@@ -1,12 +1,14 @@
 """Mega Prizes tab data (Preview role only; Arena counting is separate from Combat, see arena.py)."""
 
+import functools
+import hashlib
 import threading
 import time
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from fastapi import APIRouter, Query, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from sqlalchemy import func, select
 
 from .. import aliases, auth
@@ -14,8 +16,10 @@ from ..discord_links import main_id, player_of
 from ..achievements import FULL_GAME_S, MEGA_COMBAT, icon_file
 from ..arena import COMBAT_MIN_TEAM
 from ..admin_actions import mega_visible, mega_window, window_active
+from ..cache import etag_matches
 from ..duplicates import counted
 from ..errors import ApiError
+from ..middleware import OWN_COPY
 from ..models import (ArenaCounted, ArenaPlayer, Match, MatchPlayer, NakamaAccount, NakamaCombatCounted,
                       NakamaCombatPlayer, Player)
 
@@ -26,7 +30,10 @@ TARGET = 1000  # Mega Prize: Jack Series 11 from Lone Echo 1/2
 ARENA_FIRST_DAY = "2026-11-04"
 SEARCH_LIMIT = 10
 CLOSEST = 2  # players shown as "closest to the prize"
-IMAGES = {name: "image/png" for name in ("d13_front.png", "d13_back.png", "jack_front.png", "jack_back.png")}  # exact names only: nothing from the visitor reaches a path (user, 2026-11-06: front and back of each prize)
+# exact names only: nothing from the visitor reaches a path (user, 2026-11-06: front and back of each prize). Each in two sizes:
+# _card for the cards (528 px high = 11rem on the sharpest phones, 31 KB) and the full 1200 px (150 KB) once somebody zooms in.
+# The .png files beside them are the originals they were made from (580 KB each), not served
+IMAGES = {f"{prize}_{side}{size}.webp" for prize in ("d13", "jack") for side in ("front", "back") for size in ("", "_card")}
 IMAGE_DIR = Path(__file__).resolve().parent.parent / "private_assets"
 
 
@@ -46,13 +53,26 @@ def visible(request: Request):
         return {"visible": mega_visible(db, auth.has_preview(request))}
 
 
+@functools.cache
+def _picture(name: str) -> tuple[bytes, str]:
+    """A prize picture and its ETag, read once. The ETag is the content's: the file's date changes with every update of the site."""
+    body = (IMAGE_DIR / name).read_bytes()
+    return body, f'"{hashlib.blake2b(body, digest_size=12).hexdigest()}"'
+
+
 @router.get("/image/{name}")
 def image(request: Request, name: str):
-    """The prize pictures. Not in the public folder: only the Preview role can load them."""
+    """The prize pictures. Not in the public folder: only who may see the Mega Prizes can load them, checked on every request. The
+    visitor's own browser keeps its copy and asks each time (OWN_COPY): an unchanged picture is then a 304. Until 2026.12.19.1 the
+    four pictures were 2.3 MB and sent in full on every player page."""
     _require_preview(request)
     if name not in IMAGES:
         raise ApiError(404, "not_found", "Not found")
-    return FileResponse(IMAGE_DIR / name, media_type=IMAGES[name])
+    body, etag = _picture(name)
+    headers = {"ETag": etag, "Cache-Control": OWN_COPY}
+    if etag_matches(request.headers.get("if-none-match"), etag):
+        return Response(status_code=304, headers=headers)
+    return Response(body, media_type="image/webp", headers=headers)
 
 
 # The Mega Prize counts are remembered for 10 minutes (user, 2026-11-27: "not super important to be real-time", fewer

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { onAnswerChange, RateLimitError, track } from "./api";
+import { onAnswerChange, peek, RateLimitError, track } from "./api";
 
 export interface ApiState<T> {
   data: T | null;
@@ -11,12 +11,15 @@ const MAX_AUTO_RETRIES = 3;
 
 /**
  * Runs `load` whenever `key` changes; ignores responses from superseded requests.
- * An answer the cache already has shows at once; when the background refresh brings a different one the page
- * updates by itself (no loading state). If the server cannot be reached the page keeps what it shows.
+ * An answer the cache already has is in the first render, with no skeleton before it; when the background refresh brings
+ * a different one the page updates by itself (no loading state). If the server cannot be reached the page keeps what it shows.
  * When the server says "too many requests" it asks again by itself once the wait is over.
  */
 export function useApi<T>(load: () => Promise<T>, key: string): ApiState<T> {
-  const [state, setState] = useState<ApiState<T> & { key: string | null }>({ data: null, error: null, loading: true, key: null });
+  const [state, setState] = useState<ApiState<T> & { key: string | null }>(() => {
+    const data = peek(load);
+    return data === undefined ? { data: null, error: null, loading: true, key: null } : { data, error: null, loading: false, key };
+  });
   const [retry, setRetry] = useState({ key, n: 0 });
   const [update, setUpdate] = useState({ key, n: 0 }); // an answer this page shows has changed
   const attempt = retry.key === key ? retry.n : 0;
@@ -26,9 +29,10 @@ export function useApi<T>(load: () => Promise<T>, key: string): ApiState<T> {
     let current = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const { result, paths } = track(load);
-    if (version === 0) setState((s) => ({ ...s, loading: true, error: null })); // an update keeps the page as it is
+    // an update, and an answer found in the first render, keep the page as it is
+    if (version === 0) setState((s) => (s.key === key && s.data !== null && !s.error ? s : { ...s, loading: true, error: null }));
     result
-      .then((data) => current && setState({ data, error: null, loading: false, key }))
+      .then((data) => current && setState((s) => (s.key === key && s.data === data && !s.loading && !s.error ? s : { data, error: null, loading: false, key })))
       .catch((e: Error) => {
         if (!current) return;
         // what is shown for this key stays (the top bar says the server is busy); otherwise show why it failed

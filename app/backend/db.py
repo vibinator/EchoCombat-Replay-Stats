@@ -1,4 +1,7 @@
+import itertools
+import sqlite3
 import threading
+import weakref
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -80,6 +83,31 @@ def open_reader(db_path: str, cache_mb: int = 0) -> sessionmaker:
 
         sessions = _readers[db_path] = sessionmaker(engine, expire_on_commit=False)
     return sessions
+
+
+_watches: "weakref.WeakKeyDictionary" = weakref.WeakKeyDictionary()  # engine -> (number, its connection for commits())
+_watch_numbers = itertools.count()
+_watch_lock = threading.Lock()
+
+
+def commits(sessions: sessionmaker) -> tuple[int, int]:
+    """Another value once anything was committed to the database, by whatever thread or process (the Console is one): for
+    whoever keeps looking whether there is something new. PRAGMA data_version, on a connection of its own that never writes
+    (a connection does not count its own commits). 0.01 ms on the dev PC; counting the replays takes 5 ms."""
+    engine = sessions.kw["bind"]
+    with _watch_lock:
+        if engine not in _watches:
+            conn = sqlite3.connect(engine.url.database, timeout=BUSY_TIMEOUT_S, check_same_thread=False)
+            _watches[engine] = next(_watch_numbers), conn
+            event.listen(engine, "engine_disposed", _stop_watching)
+        number, conn = _watches[engine]
+        return number, conn.execute("PRAGMA data_version").fetchone()[0]
+
+
+def _stop_watching(engine: Engine) -> None:
+    with _watch_lock:
+        if (watch := _watches.pop(engine, None)) is not None:
+            watch[1].close()
 
 
 def warm(db_path: Path, cache_mb: int) -> threading.Thread:
@@ -165,13 +193,14 @@ def _hide_top_speeds(engine: Engine) -> None:
     """stats.HIDDEN_TOP_SPEEDS in the rows already saved (user, 2026-11-29: Caprison- and Chroined were still on the home
     page). The list only took effect when the replay was read again, a step by hand per replay that was missed for the
     Fission match. Now every start clears the saved top speed of the listed (match, player) pairs: nothing to re-read.
-    Only rows still holding a speed, so it does nothing once they are cleared."""
+    Only rows still holding a speed, so it does nothing once they are cleared. The game writes its ids in one case, so
+    they are looked up in the index (upper(session_id) read all 34,000 for each pair: 0.07 s of every start, dev PC)."""
     from .stats import HIDDEN_TOP_SPEEDS
     with engine.begin() as conn:
         for session, user in sorted(HIDDEN_TOP_SPEEDS):
             conn.execute(text(
                 "UPDATE match_players SET top_speed = 0 WHERE top_speed > 0 "
-                "AND match_id IN (SELECT id FROM matches WHERE upper(session_id) = :session) "
+                "AND match_id IN (SELECT id FROM matches WHERE session_id IN (:session, lower(:session))) "
                 "AND player_id IN (SELECT id FROM players WHERE user_id = :user)"), {"session": session.upper(), "user": user})
 
 

@@ -21,7 +21,7 @@ from .. import admin_actions as actions
 from .. import auth, discord_links, discord_names, icons
 from .. import merge_suggestions as suggestions
 from ..admin_actions import hidden_failure, unrepairable
-from ..models import Player, PlayerAlias, Replay
+from ..models import MatchPlayer, Player, PlayerAlias, Replay
 from .. import mega_prizes
 from ..achievement_sheet import csv_bytes, name_and_rule
 from ..errors import ApiError
@@ -185,14 +185,10 @@ def overview(request: Request):
         }
 
 
-def _discord_link(settings, db, p: Player) -> dict | None:
-    """The Discord account a player shows now and how it was found (discord_links.py). Never asks Discord."""
-    link = discord_links.discord_of(db, p.user_id)
-    if link is None:  # the same-name picture, from a member list a profile page already caused to be read
-        hit = discord_names.by_name(settings, [p.name]).get(discord_names.normalise(p.name))
-        if hit and discord_links.name_match_ok(db, p.user_id, p.name, hit[0]):
-            link = hit[0], "name"
-    return {"id": link[0], "how": link[1], "name": discord_links.account_name(db, link[0])} if link else None
+def _by_name(settings, db, p: Player) -> tuple[str, str] | None:
+    """The same-name picture of a player without a Discord account, from a member list a profile page already caused to be read."""
+    hit = discord_names.by_name(settings, [p.name]).get(discord_names.normalise(p.name))
+    return (hit[0], "name") if hit and discord_links.name_match_ok(db, p.user_id, p.name, hit[0]) else None
 
 
 @router.get("/players")
@@ -205,26 +201,42 @@ def players(request: Request, q: str = Query("", max_length=100)):
         return []
     with request.app.state.sessionmaker() as db:
         hidden = set(actions.hidden_players(db, "win_loss"))
-        rows = []
         found = console.find_players(db, q, 20)
         if auth.is_discord_id(q):
             linked = discord_links.player_of(db, q)
             found += [p for p in db.scalars(select(Player).where(Player.user_id == linked)) if p not in found]
-        for p in found:
-            alias = db.get(PlayerAlias, p.user_id)
-            merged = db.scalars(select(PlayerAlias.alias_user_id).where(PlayerAlias.main_user_id == p.user_id)).all()
-            rows.append({
-                "user_id": p.user_id, "name": p.name, "games": console.games(db, p.id),
-                "first_seen_at": p.first_seen_at, "last_seen_at": p.last_seen_at,
-                "merged_into": {"user_id": alias.main_user_id, "name": console.name_of(db, alias.main_user_id)} if alias else None,
-                "merged_ids": [{"user_id": u, "name": console.name_of(db, u)} for u in merged],
-                "win_loss_hidden": (alias.main_user_id if alias else p.user_id) in hidden,
-                # a merged record's link is on its main player
-                "discord": None if alias else _discord_link(request.app.state.settings, db, p),
-                "discord_unlinked": [] if alias else [{"id": d, "name": discord_links.account_name(db, d)}
-                                                      for d in discord_links.blocks_of(db, p.user_id)],
-            })
-        return rows
+        if not found:
+            return []
+        # for the whole list at once: player by player these were 270 queries (50 ms on the dev PC, now 9) at every pause in typing
+        ids = [p.user_id for p in found]
+        pairs = select(PlayerAlias.alias_user_id, PlayerAlias.main_user_id)
+        merged_into = dict(db.execute(pairs.where(PlayerAlias.alias_user_id.in_(ids))).all())
+        merged: dict[str, list[str]] = {}
+        for alias, main in db.execute(pairs.where(PlayerAlias.main_user_id.in_(ids))):
+            merged.setdefault(main, []).append(alias)
+        names = dict(db.execute(select(Player.user_id, Player.name).where(
+            Player.user_id.in_([*merged_into.values(), *(a for aliases in merged.values() for a in aliases)]))).all())
+        games = dict(db.execute(select(MatchPlayer.player_id, func.count()).where(MatchPlayer.player_id.in_([p.id for p in found]))
+                                .group_by(MatchPlayer.player_id)).all())
+        # the Discord account each shows now and how it was found (discord_links.py; Discord is never asked); a merged
+        # record's link is on its main player
+        mains = [u for u in ids if u not in merged_into]
+        links, blocks = discord_links.discords_of(db, mains), discord_links.blocks_of_each(db, mains)
+        links |= {p.user_id: _by_name(request.app.state.settings, db, p) for p in found if links.get(p.user_id, "") is None}
+        accounts = discord_links.account_names(db, {link[0] for link in links.values() if link} | {d for b in blocks.values() for d in b})
+
+        def player(user_id: str) -> dict:
+            return {"user_id": user_id, "name": names.get(user_id) or user_id}
+
+        return [{
+            "user_id": p.user_id, "name": p.name, "games": games.get(p.id, 0),
+            "first_seen_at": p.first_seen_at, "last_seen_at": p.last_seen_at,
+            "merged_into": player(merged_into[p.user_id]) if p.user_id in merged_into else None,
+            "merged_ids": [player(u) for u in merged.get(p.user_id, ())],
+            "win_loss_hidden": merged_into.get(p.user_id, p.user_id) in hidden,
+            "discord": {"id": link[0], "how": link[1], "name": accounts[link[0]]} if (link := links.get(p.user_id)) else None,
+            "discord_unlinked": [{"id": d, "name": accounts[d]} for d in blocks.get(p.user_id, ())],
+        } for p in found]
 
 
 @router.get("/log")

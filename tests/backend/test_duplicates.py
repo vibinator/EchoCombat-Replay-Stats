@@ -6,9 +6,9 @@ import pytest
 import replay_factory as rf
 from app_helpers import add, app_client, make_settings, replay_by_path
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
 
-from backend import duplicates
+from backend import duplicates, totals
 from backend.models import DuplicateMatch, Match
 from backend.persist import delete_match
 
@@ -97,3 +97,31 @@ def test_startup_finds_duplicates_in_an_existing_database(client):
         assert db.execute(select(DuplicateMatch.match_id, DuplicateMatch.counted_match_id)).all() == before
         a = db.scalar(select(Match.id).where(Match.replay_id == replay_by_path(client, "dyson/a.echoreplay")["id"]))
     assert before[0][1] == a
+
+
+def test_startup_writes_only_what_differs(client):
+    """A row written again notes its month as changed (totals.py): a restart with nothing new must not write any."""
+    other = SESSION.replace("1", "9")
+    add(client, {f"dyson/{name}.echoreplay": rf.plain(rf.lines(n, sessionid=session)) for name, n, session in (
+        ("a", 40, SESSION), ("a2", 20, SESSION), ("b", 40, other), ("b2", 20, other), ("alone", 40, other.replace("9", "8")))})
+    sessions = client.app.state.sessionmaker
+
+    def rows() -> dict:
+        with sessions() as db:
+            return dict(db.execute(select(DuplicateMatch.match_id, DuplicateMatch.counted_match_id)).all())
+
+    def noted() -> list:
+        with sessions() as db:
+            return db.scalars(text("SELECT month FROM totals_dirty")).all()
+
+    a, a2, b, b2, alone = (match_id(client, f"dyson/{name}.echoreplay") for name in ("a", "a2", "b", "b2", "alone"))
+    right = {a2: a, b2: b}
+    totals.refresh(sessions)
+    duplicates.refresh_all(sessions)
+    assert rows() == right and noted() == []
+    with sessions() as db:
+        db.execute(delete(DuplicateMatch))
+        db.add_all(DuplicateMatch(match_id=m, counted_match_id=c) for m, c in ((a2, b), (alone, a)))  # one wrong, one too many, one missing
+        db.commit()
+    duplicates.refresh_all(sessions)
+    assert rows() == right and noted()

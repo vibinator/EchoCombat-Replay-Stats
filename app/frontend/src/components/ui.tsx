@@ -1,4 +1,4 @@
-import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { forgetAnswers, reloadOnce, siteUpdate } from "../api";
 
 /** How many columns of at least `min` px (with `gap` px between) fit in the element, as CSS
@@ -18,10 +18,9 @@ export function useColumns(min: number, gap: number, fallback = 6): [(el: HTMLEl
   return [setEl, cols];
 }
 
-/** Renders `children` only once this spot is near the screen: sections far down a page (heatmaps, trends,
- *  teammates) ask the server nothing for visitors who never scroll there. */
-export function WhenVisible({ children, minHeight = 160 }: { children: ReactNode; minHeight?: number }) {
-  const spot = useRef<HTMLDivElement>(null);
+/** A ref for a spot on the page, and whether it has been within `margin` px of the screen yet (it then stays true). */
+export function useNear<T extends HTMLElement>(margin = 400): [RefObject<T | null>, boolean] {
+  const spot = useRef<T>(null);
   const [shown, setShown] = useState(() => typeof IntersectionObserver === "undefined");
   useEffect(() => {
     const el = spot.current;
@@ -31,10 +30,17 @@ export function WhenVisible({ children, minHeight = 160 }: { children: ReactNode
         setShown(true);
         near.disconnect();
       }
-    }, { rootMargin: "400px 0px" });
+    }, { rootMargin: `${margin}px 0px` });
     near.observe(el);
     return () => near.disconnect();
-  }, [shown]);
+  }, [shown, margin]);
+  return [spot, shown];
+}
+
+/** Renders `children` only once this spot is near the screen: sections far down a page (heatmaps, trends,
+ *  teammates) ask the server nothing for visitors who never scroll there. */
+export function WhenVisible({ children, minHeight = 160 }: { children: ReactNode; minHeight?: number }) {
+  const [spot, shown] = useNear<HTMLDivElement>();
   return shown ? <>{children}</> : <div ref={spot} style={{ minHeight }} aria-hidden="true" />;
 }
 

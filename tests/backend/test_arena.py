@@ -532,6 +532,53 @@ def test_arena_counts_come_back_from_the_journal(tmp_path):
         sm.kw["bind"].dispose()  # Windows: the file can only be removed once closed
 
 
+def test_a_start_only_reads_the_journal_fully_when_something_differs(tmp_path, monkeypatch):
+    """counted_journal._same: true only when there is nothing to put back and nothing to add."""
+    from backend import counted_journal
+    from backend.counted_journal import _same, append, sync
+    from backend.models import NakamaCombatCounted, NakamaCombatPlayer
+
+    _, sm = open_db(tmp_path / "t.db", 0)
+    engine, journal = sm.kw["bind"], tmp_path / "counted-journal.jsonl"
+
+    def same() -> bool:
+        with sm() as db:
+            return _same(db, tmp_path)
+
+    def total() -> dict:
+        with sm() as db:
+            return {p.user_id: p.matches for p in [*db.scalars(select(ArenaPlayer)), *db.scalars(select(NakamaCombatPlayer))]}
+
+    assert not same() and sync(engine, tmp_path) == 0 and not journal.exists()  # nothing counted yet
+    with sm() as db:
+        db.add_all([ArenaPlayer(user_id="a", username="a", matches=2, last_match_at="2026-12-01T20:00:00"),
+                    NakamaCombatPlayer(user_id="c", username="c", matches=1, last_match_at="2026-12-01T20:00:00"),
+                    ArenaCounted(match_id="m1", user_id="a", counted_at=1.0), ArenaCounted(match_id="m2", user_id="a", counted_at=2.0),
+                    NakamaCombatCounted(match_id="m1", user_id="c", counted_at=1.0)])
+        db.commit()
+    assert not same() and sync(engine, tmp_path) == 0 and len(journal.read_text().splitlines()) == 3  # the journal lacked them
+    whole = journal.read_bytes()
+    with monkeypatch.context() as patch:
+        patch.setattr(counted_journal, "read", lambda folder: pytest.fail("read again"))
+        assert same() and sync(engine, tmp_path) == 0
+        journal.write_bytes(whole + whole.splitlines(True)[0] + whole[:90])  # a line twice, and one cut off that is there whole too
+        assert same() and sync(engine, tmp_path) == 0
+    journal.write_bytes(whole.replace(b'"m2"', b'"m3"'))  # one lacks on each side
+    assert not same() and sync(engine, tmp_path) == 1 and total() == {"a": 3, "c": 1} and same()
+    assert len(journal.read_text().splitlines()) == 4
+    with sm() as db:
+        db.delete(db.get(NakamaCombatCounted, ("m1", "c")))
+        db.delete(db.get(NakamaCombatPlayer, "c"))
+        db.commit()
+    assert not same() and sync(engine, tmp_path) == 1 and total() == {"a": 3, "c": 1} and same()
+    with sm() as db:
+        row, player = ArenaCounted(match_id="m4", user_id="a", counted_at=4.0), db.get(ArenaPlayer, "a")
+        append(tmp_path, [(row, player)])  # on disk, and the database never got it
+    journal.write_bytes(journal.read_bytes()[:-20])  # ... and cut off as well: not to be read, but not the same either
+    assert not same() and sync(engine, tmp_path) == 0 and total() == {"a": 3, "c": 1}
+    engine.dispose()
+
+
 def test_a_restart_does_not_start_the_four_minutes_again(tmp_path):
     """User, 2026-12-01: the time seen in a match is kept across restarts."""
     eight = list("abcdefgh")

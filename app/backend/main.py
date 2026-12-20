@@ -9,6 +9,7 @@ import stat
 import threading
 import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import anyio
 
@@ -46,7 +47,10 @@ log = logging.getLogger(__name__)
 # The page itself and its scripts / styles are sent from memory, compressed once (2026-11-16). Until then every page
 # address went to the disk twice (the address as a file: not there; then index.html) and every script was compressed
 # again for each request (the 283 KB main script: 7.4 ms on the dev PC each time, 5-12x that on the NAS).
-KEPT_SUFFIXES = (".js", ".css", ".html", ".json", ".svg", ".txt")
+# Pictures and map models too (2026-12-19), for the ETag made from their content. The usual one is made from the file's
+# date, which every update of the site changes: returning visitors then downloaded the same pictures again (180 KB for the
+# home page). A map model is also compressed once instead of for every 3D view (558 KB, 39 ms on the dev PC).
+KEPT_SUFFIXES = (".js", ".css", ".html", ".json", ".svg", ".txt", ".png", ".webp", ".jpg", ".glb")
 KEPT_MAX_BYTES = 2 * 1024 * 1024
 KEPT_CHECK_S = 2.0  # a kept file is looked at on the disk again at most this often (a rebuilt site shows within it)
 
@@ -57,7 +61,8 @@ class KeptFile:
     mtime_ns: int
     size: int
     body: bytes
-    gz: bytes  # b"" when compressing does not make it smaller
+    gz: bytes  # b"" when compressing does not make it clearly smaller (pictures)
+    br: bytes  # the brotli copy the website build put beside it (map models, vite.config.ts), else b""
     etag: str
     media_type: str
 
@@ -91,7 +96,8 @@ class SinglePageApp(StaticFiles):
         with open(full, "rb") as f:
             body = f.read()
         gz = gzip.compress(body, 9, mtime=0)
-        entry = KeptFile(time.monotonic(), info.st_mtime_ns, info.st_size, body, gz if len(gz) < len(body) else b"",
+        br = Path(full + ".br").read_bytes() if rel.endswith(".glb") and os.path.isfile(full + ".br") else b""
+        entry = KeptFile(time.monotonic(), info.st_mtime_ns, info.st_size, body, gz if len(gz) < len(body) * 0.95 else b"", br,
                          f'W/"{hashlib.blake2b(body, digest_size=12).hexdigest()}"',
                          mimetypes.guess_type(full)[0] or "application/octet-stream")
         self.kept[rel] = entry
@@ -107,6 +113,8 @@ class SinglePageApp(StaticFiles):
         headers = {"ETag": entry.etag, "Vary": "Accept-Encoding"}
         if etag_matches(asked.get(b"if-none-match", b"").decode("latin-1"), entry.etag):
             return Response(status_code=304, headers=headers)
+        if entry.br and b"br" in asked.get(b"accept-encoding", b""):
+            return Response(entry.br, media_type=entry.media_type, headers=headers | {"Content-Encoding": "br"})
         if entry.gz and b"gzip" in asked.get(b"accept-encoding", b""):
             return Response(entry.gz, media_type=entry.media_type, headers=headers | {"Content-Encoding": "gzip"})
         return Response(entry.body, media_type=entry.media_type, headers=headers)

@@ -211,8 +211,10 @@ def map_heat_cards(request: Request,
     heat.ensure()
     if layer == map_heat.TEAM_LAYER or against or layer in map_heat.PAYLOAD_LAYERS:
         view = map_heat.VIEWS[0]  # one answer whatever was asked
+    # its own stamp, not the archive's: the pictures only change with the counts (the revision in the key). Until 2026-12-19
+    # they were drawn again after every new replay (0.15 s on the dev PC for each layer looked at), to the same picture
     return cached_response(request, "map-heat", (layer, view, against, days, heat.revision),
-                           lambda: heat.answer(layer, view, against))
+                           lambda: heat.answer(layer, view, against), stamp=lambda: (heat.building,), daily=False)
 
 
 def _map_heat(app, days: int = 0) -> map_heat.MapHeat:

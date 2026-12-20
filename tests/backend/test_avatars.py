@@ -32,7 +32,7 @@ def test_avatars_follow_the_players_own_choice(tmp_path, monkeypatch):
         r = client.get("/api/avatars", params={"ids": ",".join(ids)}, headers=SITE)
         assert r.status_code == 200 and "private" in r.headers["cache-control"]
         got = r.json()
-        assert got["linked"] == f"https://cdn.discordapp.com/avatars/{DISCORD_B}/bbb.png?size=64"  # the bot link
+        assert got["linked"] == f"https://cdn.discordapp.com/avatars/{DISCORD_B}/bbb.webp?size=128"  # the bot link
         assert got["seen"].startswith(f"https://cdn.discordapp.com/avatars/{DISCORD_D}/")  # an Echo account seen on the match list
         assert got[DISCORD_A].startswith(f"https://cdn.discordapp.com/avatars/{DISCORD_A}/")  # the player id IS the Discord id
         assert got["merged"] == got["linked"]  # a merged id shows its main player's picture

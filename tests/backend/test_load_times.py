@@ -2,6 +2,7 @@
 the Matches / Leaderboard first screens, and the files the pages now load from the site itself."""
 
 import json
+import os
 
 import pytest
 from app_helpers import app_client, make_settings
@@ -128,6 +129,63 @@ def test_page_and_scripts_are_sent_from_memory_compressed_once(tmp_path):
         assert plain.content == script.read_bytes() and "content-encoding" not in plain.headers
         assert client.get("/missing.txt").status_code == 404 and client.get("/assets/nope.js").status_code == 404
         assert client.get("/api/nothing-here").status_code == 404
+
+
+def test_pictures_and_models_keep_their_etag_when_the_site_is_built_again(tmp_path, monkeypatch):
+    """The ETag is the content's: an update of the site writes every file anew, with a new date, and visitors must not
+    download the same pictures again."""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from backend import main
+
+    monkeypatch.setattr(main, "KEPT_CHECK_S", -1.0)  # look at the disk for every request
+    (tmp_path / "index.html").write_text("<!doctype html>site")
+    files = {"icon.png": b"\x89PNG" + os.urandom(3000), "map.webp": os.urandom(3000), "map.glb": b"glTF" + b"0123" * 4000}
+    app = FastAPI()
+    app.mount("/", main.SinglePageApp(directory=tmp_path, html=True))
+    with TestClient(app) as client:
+        for name, body in files.items():
+            (tmp_path / name).write_bytes(body)
+            first = client.get(f"/{name}")
+            assert first.status_code == 200 and first.content == body
+            assert ("content-encoding" in first.headers) == (name == "map.glb")  # pictures are compressed already
+            os.utime(tmp_path / name, ns=(1, 1))  # the same file from another build
+            assert client.get(f"/{name}", headers={"If-None-Match": first.headers["etag"]}).status_code == 304
+            (tmp_path / name).write_bytes(body[:-1] + b"!")
+            changed = client.get(f"/{name}", headers={"If-None-Match": first.headers["etag"]})
+            assert changed.status_code == 200 and changed.content != body
+
+
+def test_map_models_are_sent_with_brotli_and_addressed_by_their_content(tmp_path, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from backend import main
+    from backend.api import matches
+
+    monkeypatch.setattr(matches, "MODEL_DIRS", (tmp_path / "missing", tmp_path))
+    monkeypatch.setattr(matches, "VERSION", "2099.01.01.1")  # an update of the site: the same model, the same address
+    matches.model_url.cache_clear()
+    model = b"glTF" + b"0123" * 4000
+    (tmp_path / "surge.glb").write_bytes(model)
+    (tmp_path / "surge.glb.br").write_bytes(b"made by the website build")
+    url = matches.model_url("surge")
+    assert url.startswith("/maps3d/surge.glb?v=") and "2099" not in url
+    (tmp_path / "surge.glb").write_bytes(model + b"4")
+    matches.model_url.cache_clear()
+    assert matches.model_url("surge") != url
+    assert matches.model_url("none") == "/maps3d/none.glb?v=2099.01.01.1"
+    matches.model_url.cache_clear()
+    (tmp_path / "index.html").write_text("<!doctype html>site")
+    app = FastAPI()
+    app.mount("/", main.SinglePageApp(directory=tmp_path, html=True))
+    with TestClient(app) as client:
+        for accept, expected, body in (("gzip, deflate, br, zstd", "br", b"made by the website build"), ("gzip", "gzip", None), ("identity", None, model + b"4")):
+            with client.stream("GET", "/surge.glb", headers={"Accept-Encoding": accept}) as r:
+                raw = b"".join(r.iter_raw())
+            assert r.headers.get("content-encoding") == expected and r.headers["vary"] == "Accept-Encoding"
+            assert body is None or raw == body
 
 
 def test_gear_picks_use_the_by_player_index(tmp_path):

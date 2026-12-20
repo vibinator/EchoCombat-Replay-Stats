@@ -9,7 +9,31 @@
     <link rel="preload" as="font" type="font/woff2" href="/src/fonts/montserrat-latin.woff2" crossorigin />
   </head>
   <body>
-    <div id="root"></div>
+    <!-- The top bar and a loading skeleton, on the screen as soon as the stylesheet is here (2026-12-20: 0.5 s before the
+         scripts have run on a phone). React replaces them with the same top bar (App.tsx Layout, GlobalSearch) and the page. -->
+    <div id="root">
+      <header class="topbar">
+        <a href="/" class="brand">Echo Combat Stats</a>
+        <button type="button" class="menu-toggle secondary">Menu</button>
+        <nav id="main-nav">
+          <a href="/">Home</a>
+          <a href="/matches">Matches</a>
+          <a href="/leaderboard">Leaderboard</a>
+          <a href="/challenges">Challenges</a>
+        </nav>
+        <div class="global-search"><input type="search" readonly placeholder="Search players, #match or replay ID  ( / )" aria-label="Search" /></div>
+        <button type="button" class="theme-toggle secondary"><span class="if-dark">Light</span><span class="if-light">Dark</span></button>
+        <a class="button discord-login login-slot" aria-hidden="true">Log in with Discord</a>
+      </header>
+      <main>
+        <div class="skeleton" aria-busy="true" aria-label="Loading">
+          <div class="skel-line" style="width: 90%"></div>
+          <div class="skel-line" style="width: 78%"></div>
+          <div class="skel-line" style="width: 66%"></div>
+          <div class="skel-line" style="width: 54%"></div>
+        </div>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

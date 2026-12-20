@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
 import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router";
-import { connection, getHealth, getMe, getProcessing, loginUrl, LOGOUT_URL, reloadOnce, siteUpdate } from "./api";
+import { connection, getHealth, getMe, getProcessing, loginUrl, LOGOUT_URL, peek, reloadOnce, siteUpdate } from "./api";
 import { dateTime, viewerZone } from "./format";
 import { GlobalSearch } from "./components/GlobalSearch";
 import { HomePage } from "./pages/HomePage";
@@ -123,7 +123,7 @@ const PROCESSING_POLL_MS = 60_000; // the count changes slowly; a hidden tab doe
 
 /** Number of replays still waiting to be read; polled so the top bar shows when new data is on its way. */
 function usePendingReplays(): number {
-  const [pending, setPending] = useState(0);
+  const [pending, setPending] = useState(() => peek(getProcessing)?.pending ?? 0);
   useWhileVisible(() => {
     getProcessing()
       .then((d) => setPending(d.pending))

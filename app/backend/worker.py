@@ -22,8 +22,8 @@ from parser import PARSER_VERSION, ReplayError, open_replay
 
 from .cache import bump_generation
 from .config import Settings
-from .db import utcnow
-from .models import AggressiveRepair, Match, MatchPlayerLoadout, PriorityReplay, RepairRequest, Replay
+from .db import commits, utcnow
+from .models import AggressiveRepair, Match, PriorityReplay, RepairRequest, Replay
 from . import duplicates, heatmaps3d, native, remote, totals, tracks, tracks3d
 from .persist import delete_match, save_match
 from .stats import STATS_VERSION, compute, finish
@@ -35,6 +35,7 @@ log = logging.getLogger(__name__)
 
 LOOP_RETRY_MAX_S = 60  # longest wait between tries after errors in a row in the worker loop
 TOTALS_EVERY_S = 60  # while replays keep coming in, the sums of the months they belong to are brought up to date this often
+IDLE_LOOK_S = 60  # with nothing to do and nothing committed since, the queue is still looked at this often (a claim the PC never answered)
 MAX_CRASHES = 2  # a file in flight during this many pool crashes is marked failed ("crashed")
 SIDE_WORKERS = 2  # processes for one-off jobs (3D tracks on first view, a busy player's achievements), apart from the replay pool
 # Side pools by name. "ranking": the everyone-ranking of the achievements has a process to itself, so a long build never
@@ -63,11 +64,12 @@ def _lower_priority() -> None:
         pass
 
 
-def save_heights(tracks_file: Path) -> None:
-    """heights.bin of a match whose two track files were just written (heatmaps3d: what 3D player heatmaps read).
-    Never an error: a heatmap makes the file itself when it is not there."""
+def save_heights(tracks_file: Path, two: tuple | None = None, three: tuple | None = None) -> None:
+    """heights.bin of a match whose two track files were just written (heatmaps3d: what 3D player heatmaps read);
+    two, three: their decoded contents, when they are at hand. Never an error: a heatmap makes the file itself when it
+    is not there."""
     try:
-        heatmaps3d.save_heights(tracks_file, tracks_file.with_name("tracks3d.bin"))
+        heatmaps3d.save_heights(tracks_file, tracks_file.with_name("tracks3d.bin"), two, three)
     except Exception as e:  # noqa: BLE001
         log.warning("Heights of %s not saved: %s: %s", tracks_file.parent, type(e).__name__, e)
 
@@ -159,7 +161,6 @@ def _save_result(sessions: sessionmaker, replay_id: int, result: tuple) -> None:
                 replay.processed_at = utcnow()
                 db.commit()
                 return
-            delete_match(db, replay_id)
             if result[0] == "ok":
                 _, meta, stats, warnings, has_tracks = result
                 save_match(db, replay_id, meta, stats, has_tracks)
@@ -168,6 +169,7 @@ def _save_result(sessions: sessionmaker, replay_id: int, result: tuple) -> None:
                 replay.warnings = json.dumps(warnings) if warnings else None
                 replay.stats_version = STATS_VERSION
             else:
+                delete_match(db, replay_id)
                 _, code, message = result
                 if code == "internal":
                     log.error("Replay %s (%s) failed: %s", replay_id, replay.source_path, message)
@@ -193,15 +195,6 @@ def _save_result(sessions: sessionmaker, replay_id: int, result: tuple) -> None:
             db.commit()
 
 
-def _with_hex_gear_codes():
-    """Replays saved before the parser normalised older-API hex gear symbols (about 500 in the 2026 archive):
-    re-read once, after which their codes are plain and they no longer match."""
-    hexed = or_(*(column.like("0x%") for column in
-                  (MatchPlayerLoadout.weapon, MatchPlayerLoadout.tacmod, MatchPlayerLoadout.ordnance)))
-    return (select(Match.replay_id).join(MatchPlayerLoadout, MatchPlayerLoadout.match_id == Match.id)
-            .where(hexed).distinct())
-
-
 BONE_DATA_SINCE = 1795046400.0  # 2026-11-19 00:00 UTC: the recorder started adding a bones part to every frame line
 
 
@@ -213,7 +206,9 @@ def _failed_on_bone_data():
 
 
 def requeue_unfinished_and_outdated(sessions: sessionmaker) -> int:
-    """Startup: interrupted rows, and rows processed by an older parser / stats version (D19)."""
+    """Startup: interrupted rows, and rows processed by an older parser / stats version (D19). That includes every row with
+    the older API's hex gear codes (the parser knows them since stats version 7): until 2026-12-19 each start also looked
+    through all 456,000 loadouts for those (0.07 s on the dev PC)."""
     with sessions() as db:
         result = db.execute(
             update(Replay)
@@ -224,7 +219,6 @@ def requeue_unfinished_and_outdated(sessions: sessionmaker) -> int:
                     Replay.parser_version != PARSER_VERSION,
                     (Replay.status == "done")
                     & or_(Replay.stats_version.is_(None), Replay.stats_version != STATS_VERSION),
-                    Replay.id.in_(_with_hex_gear_codes()),
                     _failed_on_bone_data(),
                 )
             )
@@ -285,6 +279,7 @@ class Worker:
         self._sides: dict[str, Executor] = {}  # lane -> pool for one-off jobs: a crash there never touches replay processing
         self._side_lock = threading.Lock()
         self._totals_at = -TOTALS_EVERY_S  # time.monotonic() of the last totals.refresh
+        self._commits: tuple | None = None  # db.commits() when the idle loop last looked
         self._thread = threading.Thread(target=self._run, name="replay-worker", daemon=True)
 
     def start(self) -> None:
@@ -454,7 +449,13 @@ class Worker:
         if not self._in_flight or time.monotonic() - self._totals_at >= TOTALS_EVERY_S:
             self._refresh_totals()
         if not self._in_flight:
-            self._wake.wait(5)
+            # nothing to do. A round takes 8 statements and the database's write lock (every 5 s, day and night, until
+            # 2026-12-19): the next one waits for a commit (a replay queued, also by the Console), a notify() or IDLE_LOOK_S
+            until = time.monotonic() + IDLE_LOOK_S
+            while not self._wake.wait(5) and time.monotonic() < until:
+                before, self._commits = self._commits, commits(self.sessions)
+                if self._commits != before:  # taken before the round that follows: nothing committed during it is missed
+                    break
             self._wake.clear()
             return
         done, _ = wait(list(self._in_flight), timeout=1, return_when=FIRST_COMPLETED)

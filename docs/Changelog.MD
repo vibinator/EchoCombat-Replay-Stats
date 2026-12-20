@@ -18,6 +18,23 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.12.20.1 — 00:05
+
+- **Pages load faster and no longer jump** (user, 19 Dec: "go through the entire site now, looking for performance fixes").
+  Measured on the dev PC, first visit, until a page is completely loaded: player page 2.7 s -> 0.8 s, Challenges 2.9 s -> 0.9 s;
+  as a mid-range phone on 4G 7.1 s -> 2.2 s and 7.6 s -> 2.8 s. The words and pictures on every page are the same.
+  - **Mega Prize pictures:** 2.3 MB on every player and Challenges page -> 125 KB, then kept by the visitor's browser, which
+    asks every time whether it may still show them. The sharp ones load when somebody zooms in. As protected as before.
+  - **First moment of a page:** the top bar is there at once, and a page's data is asked for while its code is loading; the
+    page is then drawn once, complete, instead of in pieces that push each other down.
+  - **Pictures and 3D maps:** 125 icons repacked without loss (911 -> 527 KB), 3D maps compressed better, and neither is
+    downloaded again after an update of the site. Home page map heat (165 KB) loads when the cards come near. Discord
+    pictures as WebP.
+  - **On the NAS:** saving a replay keeps the database locked for less time (20 -> 8 ms), the idle worker and the full scan
+    no longer look through everything when nothing changed, a restart does less work, and the Console's player search
+    takes 17 ms instead of 66.
+- **To do:** upload, wait for the build, Recreate. No replay is read again.
+
 ## 2026.12.19.1 — 08:17
 
 - **Faster, with the same answers** (user, 19 Dec: "what would the performance gains be" in Rust; then "do this"). Measured

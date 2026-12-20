@@ -314,3 +314,22 @@ def test_hidden_stats_survive_a_merge_and_its_undo(client):
         assert set(actions.hidden_players(db, "win_loss")) == {"100", "700"}
         actions.unmerge_player(db, "100")
         assert "100" in actions.hidden_players(db, "win_loss")  # the person who asked stays hidden
+
+
+def test_queued_first_or_hidden_before_is_no_error(client):
+    """prioritise and hide_unrepairable save all rows in one statement: what is there already stays one row."""
+    from sqlalchemy import update
+
+    from backend.models import HiddenReplay, PriorityReplay, Replay
+    with client.app.state.sessionmaker() as db:
+        for ids in ([], [2, 1, 2], [3, 1]):
+            actions.prioritise(db, ids)
+        assert sorted(db.scalars(select(PriorityReplay.replay_id))) == [1, 2, 3]
+        db.rollback()  # the worker must not see them
+        db.execute(update(Replay).values(status="failed", error_code="empty"))
+        db.commit()
+        assert len(actions.hide_unrepairable(db)) == 3
+        assert actions.hide_unrepairable(db) == []  # none left to hide
+        db.execute(update(HiddenReplay).values(hidden_at="2026-01-01"))
+        assert db.scalars(select(HiddenReplay.source_path).order_by(HiddenReplay.source_path)).all() == [
+            "dyson/1.echoreplay", "dyson/2.echoreplay", "surge/3.echoreplay"]

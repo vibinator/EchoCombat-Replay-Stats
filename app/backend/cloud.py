@@ -337,19 +337,34 @@ def _info(box: Path) -> dict:
         return {}
 
 
+_notes: dict[str, dict[str, tuple[int, int, dict]]] = {}  # recycle bin -> item id -> its note's time, size and content
+
+
 def trash_items(settings: Settings) -> list[dict]:
-    """Newest first: id, where it was, file or folder, size, when and by whom it was deleted, when it goes for good."""
+    """Newest first: id, where it was, file or folder, size, when and by whom it was deleted, when it goes for good.
+    Opening any folder asks for this (it shows the bin's size), so a note is read once and after that only looked at for
+    a change: with 200 items in the bin the notes were 60 of the 75 ms it took to open a folder."""
     days = settings.cloud_trash_days
     items = []
-    with os.scandir(trash_root(settings)) as boxes:
+    folder = str(trash_root(settings))
+    known, notes = _notes.get(folder, {}), {}
+    with os.scandir(folder) as boxes:
         for box in boxes:
             if not TRASH_ID.match(box.name) or not os.path.lexists(os.path.join(box.path, "item")):
                 continue
-            info = _info(Path(box.path))
+            try:
+                st = os.stat(os.path.join(box.path, "info.json"))
+                note = known.get(box.name)
+                if note is None or note[:2] != (st.st_mtime_ns, st.st_size):
+                    note = st.st_mtime_ns, st.st_size, _info(Path(box.path))
+                notes[box.name], info = note, note[2]
+            except OSError:
+                info = {}
             deleted = int(info.get("deleted_at") or 0)
             items.append({"id": box.name, "path": str(info.get("path") or "?"), "dir": bool(info.get("dir")),
                           "size": int(info.get("size") or 0), "deleted_at": deleted, "by_id": str(info.get("by_id") or ""),
                           "by_name": str(info.get("by_name") or "?"), "expires_at": deleted + days * 86400 if days else None})
+    _notes[folder] = notes  # only what is still in the bin
     items.sort(key=lambda i: i["id"], reverse=True)
     return items
 

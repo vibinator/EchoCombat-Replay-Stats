@@ -115,9 +115,10 @@ def write_heights(path: Path, heights: Heights, samples: int, source: list[int])
             pass
 
 
-def match_heights(two: tuple[dict, dict], tracks3d_file: Path, save: bool = True) -> Heights | None:
+def match_heights(two: tuple[dict, dict], tracks3d_file: Path, save: bool = True, three: tuple | None = None) -> Heights | None:
     """The heights of a match's players: from heights.bin when it is there and still fits, else worked out from
-    tracks3d.bin (and saved for the next time). None = the match has no (readable) 3D tracks."""
+    tracks3d.bin (`three`: its decoded contents, when at hand) and saved for the next time. None = the match has no
+    (readable) 3D tracks."""
     try:
         st = tracks3d_file.stat()
     except OSError:
@@ -133,7 +134,7 @@ def match_heights(two: tuple[dict, dict], tracks3d_file: Path, save: bool = True
         pass
     except (OSError, zlib.error, struct.error, ValueError, KeyError, TypeError):
         log.warning("%s is damaged; it is built again", path)
-    three = tracks3d.read(tracks3d_file)
+    three = three or tracks3d.read(tracks3d_file)
     if three is None:
         return None
     found = heights_of(players, three[1], header.get("hz", tracks.HZ), three[0].get("hz", tracks3d.HZ))
@@ -142,11 +143,11 @@ def match_heights(two: tuple[dict, dict], tracks3d_file: Path, save: bool = True
     return found
 
 
-def save_heights(tracks_file: Path, tracks3d_file: Path) -> bool:
+def save_heights(tracks_file: Path, tracks3d_file: Path, two: tuple | None = None, three: tuple | None = None) -> bool:
     """Writes a match's heights.bin unless a fitting one is there (after its tracks are written, and the backfill
     tool). False = no tracks to make it from, or it could not be written."""
-    two = tracks.read(tracks_file)
-    if two is None or match_heights(two, tracks3d_file) is None:
+    two = two or tracks.read(tracks_file)
+    if two is None or match_heights(two, tracks3d_file, three=three) is None:
         return False
     return heights_path(tracks3d_file).exists()
 

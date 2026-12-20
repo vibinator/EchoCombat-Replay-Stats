@@ -1,4 +1,5 @@
 import base64
+import hashlib
 import json
 import threading
 import time
@@ -16,6 +17,7 @@ from sqlalchemy import and_, case, func, or_, select
 from .. import gear_use, heatmaps, heatmaps3d, tracks, tracks3d
 from ..aliases import alias_map, ids_of
 from ..cache import cached_response
+from ..config import PROJECT_ROOT
 from ..duplicates import counted
 from ..errors import ApiError
 from ..gear import ORDNANCES, TACMODS, WEAPONS
@@ -465,7 +467,7 @@ def _match_heatmap3d(request: Request, match_id: int, player: str | None, mode: 
     header, players = _tracks(request, match)
     three = _tracks3d(request, match.replay_id)
     layout = HEATMAP_LAYOUTS[match.map]
-    model = f"/maps3d/{match.map}.glb?v={VERSION}" if match.map in MAPS_3D else None
+    model = model_url(match.map) if match.map in MAPS_3D else None
     heights = heatmaps3d.heights_of(players, three[1], header.get("hz", 2), three[0].get("hz", 5))
     if mode == "player":
         found = heatmaps3d.player_layers3d(layout, players, heights, wanted, header.get("hz", 2))
@@ -553,6 +555,7 @@ PLAYBACK_EVENTS = {"round_won", "payload_checkpoint", "death_est", "contest_star
 
 MAPS_3D = {"surge", "fission", "dyson", "combustion"}  # app/frontend/public/maps3d/<map>.glb (app/tools/maps3d)
 PAYLOAD_MODEL_MAPS = {"surge", "fission"}  # <map>_payload.glb: the flamingo, taken out of the map so it can move with the cart
+MODEL_DIRS = tuple(PROJECT_ROOT / "app" / "frontend" / folder / "maps3d" for folder in ("dist", "public"))
 BUILD_WAIT_S = 25  # a first view waits this long for its 3D tracks (a 10-minute match takes a few seconds)
 MAX_BUILD_WAITERS = 8  # requests waiting for a build at once: each holds one of the server's request threads
 FAILED_TTL_S = 600  # a replay whose build failed is not read again for this long (a repeated view must not cost a parse)
@@ -666,10 +669,19 @@ def _playback3d(request: Request, match_id: int) -> dict:
         objects["point"] = point
     layout = HEATMAP_LAYOUTS.get(match.map)  # the play area (x min, x max, z min, z max): where the camera looks first
     extent = [layout.x_min, layout.x_max, layout.z_min, layout.z_max] if layout else None
-    return {"map": match.map, "model": f"/maps3d/{match.map}.glb?v={VERSION}" if match.map in MAPS_3D else None,
-            "payload_model": f"/maps3d/{match.map}_payload.glb?v={VERSION}" if match.map in PAYLOAD_MODEL_MAPS else None, "extent": extent, "hz": header["hz"],
+    return {"map": match.map, "model": model_url(match.map) if match.map in MAPS_3D else None,
+            "payload_model": model_url(f"{match.map}_payload") if match.map in PAYLOAD_MODEL_MAPS else None, "extent": extent, "hz": header["hz"],
             "samples": header["samples"], "duration_s": match.duration_s, "payload": header.get("payload"),
             "objects": objects, "players": out}
+
+
+@lru_cache
+def model_url(name: str) -> str:
+    """Address of a map model, with a version made from the model itself: browsers keep it for a year (middleware._static_cache).
+    Until 2026-12-19 it was the site's version, so every update made each 3D viewer download the same model again."""
+    file = next((f for folder in MODEL_DIRS if (f := folder / f"{name}.glb").is_file()), None)
+    version = hashlib.blake2b(file.read_bytes(), digest_size=6).hexdigest() if file else VERSION
+    return f"/maps3d/{name}.glb?v={version}"
 
 
 def _map_objects(map_: str, cell_of, cols: int, rows: int) -> dict:

@@ -16,7 +16,7 @@ export interface AchievementsAccess {
 export function useAchievementsAccess(): AchievementsAccess {
   const d = useApi(getChallenges, "challenge").data;
   return {
-    visible: d ? d.launched || d.preview : null,
+    visible: d ? d.launched || !!d.preview : null,
     launched: !!d?.launched,
     preview: !!d?.preview,
     start: d?.start ?? null,

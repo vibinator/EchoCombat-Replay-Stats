@@ -7,7 +7,6 @@ from sqlalchemy import and_, case, func, select
 
 from .. import gear_use, heatmaps, heatmaps3d, tracks, tracks3d, visibility
 from ..heatmaps3d import build_layers3d, read_pairs
-from ..version import VERSION
 from ..aliases import ids_of
 from .. import cache
 from ..cache import cached, cached_response
@@ -19,7 +18,7 @@ from ..models import Event, Match, MatchPlayer, MatchPlayerLoadout, Player, Play
 from ..stats import quality
 from ..stats.maps import HEATMAP_LAYOUTS
 from ..totals import player_rows
-from .matches import MAPS_3D
+from .matches import MAPS_3D, model_url
 from .derived import MAP_PATTERN, PERIODS, TEXT_MAX, dominant_arm, loadout, match_summary, period_start, ratio, window_key
 
 router = APIRouter(prefix="/api/players", tags=["players"])
@@ -443,7 +442,7 @@ def _player_heatmap3d(request: Request, user_id: str, map_: str, mode: str, peri
     pairs = read_pairs((tracks.tracks_path(processed, r.replay_id), tracks3d.tracks3d_path(processed, r.replay_id))
                        for r in rows)
     layers, labels, used = build_layers3d(layout, pairs, user_ids, mode)
-    model = f"/maps3d/{map_}.glb?v={VERSION}" if map_ in MAPS_3D else None
+    model = model_url(map_) if map_ in MAPS_3D else None
     return heatmaps3d.response(map_, layers, labels, matches=len(rows), matches_3d=used, mode=mode, model=model)
 
 

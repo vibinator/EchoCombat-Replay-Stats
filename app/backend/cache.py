@@ -41,12 +41,13 @@ from fastapi import Request
 from fastapi.responses import Response
 from sqlalchemy import func, select
 
+from .db import commits
 from .errors import ApiError
 from .models import Replay
 
 log = logging.getLogger(__name__)
 
-STAMP_TTL_S = 2.0  # data_stamp is re-read at most this often: the admin console (another process) shows within it
+STAMP_TTL_S = 2.0  # data_stamp is looked at again at most this often: the admin console (another process) shows within it
 MAX_VALUES = 256
 MAX_RESPONSES = 20_000  # was 4096: the small answers (a match, a profile, a board page) are a few KB each
 MAX_RESPONSE_BYTES = 64 * 1024 * 1024  # gzipped answers kept in RAM (a player heatmap is 70-200 KB); Settings.response_cache_mb
@@ -67,20 +68,25 @@ def data_stamp(db) -> tuple:
     return (*done, _generation)
 
 
-_stamps: "weakref.WeakKeyDictionary" = weakref.WeakKeyDictionary()  # sessionmaker -> (generation, read at, stamp)
+_stamps: "weakref.WeakKeyDictionary" = weakref.WeakKeyDictionary()  # sessionmaker -> (generation, read at, stamp, commits)
 
 
 def current_stamp(sessions) -> tuple:
-    """data_stamp, remembered for STAMP_TTL_S: the query counts every processed replay (3 ms on the full archive) and
-    every cached answer needs it. A replay saved by this process shows at once (the generation changes)."""
+    """data_stamp, remembered for STAMP_TTL_S: the query counts every processed replay (5 ms on the full archive) and
+    every cached answer needs it. After that it is only counted again when something was committed (db.commits); until
+    2026-12-19 every request that came after two quiet seconds waited for the count. A replay saved by this process
+    shows at once (the generation changes)."""
     now = time.monotonic()
     memo = _stamps.get(sessions)
     if memo is not None and memo[0] == _generation and now - memo[1] < STAMP_TTL_S:
         return memo[2]
-    generation = _generation
-    with sessions() as db:
-        stamp = data_stamp(db)
-    _stamps[sessions] = (generation, now, stamp)
+    generation, seen = _generation, commits(sessions)  # before the count: a commit meanwhile is found at the next look
+    if memo is not None and (memo[0], memo[3]) == (generation, seen):
+        stamp = memo[2]
+    else:
+        with sessions() as db:
+            stamp = data_stamp(db)
+    _stamps[sessions] = (generation, now, stamp, seen)
     return stamp
 
 

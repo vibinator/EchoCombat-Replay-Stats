@@ -293,8 +293,8 @@ def test_indexes_added_to_an_existing_database(tmp_path):
 
 
 def test_replays_with_hex_gear_codes_are_reread_once(client):
-    """Rows saved before the parser normalised older-API hex symbols are re-read at startup."""
-    from sqlalchemy import update
+    """Rows saved before the parser normalised older-API hex symbols are of an older stats version: re-read at startup."""
+    from sqlalchemy import select, update
 
     from backend.models import MatchPlayerLoadout
     from backend.worker import requeue_unfinished_and_outdated
@@ -304,10 +304,13 @@ def test_replays_with_hex_gear_codes_are_reread_once(client):
     assert requeue_unfinished_and_outdated(sessions) == 0
     with sessions() as db:
         db.execute(update(MatchPlayerLoadout).values(tacmod="0xC8C33E4832761FBC"))  # as an old import stored it
+        db.execute(update(Replay).values(stats_version="6"))
         db.commit()
     assert requeue_unfinished_and_outdated(sessions) == 1
     client.app.state.worker.wait_idle()
-    assert requeue_unfinished_and_outdated(sessions) == 0  # re-read: codes are plain now
+    assert requeue_unfinished_and_outdated(sessions) == 0
+    with sessions() as db:
+        assert db.scalars(select(MatchPlayerLoadout.tacmod).distinct()).all() == ["heal"]  # re-read: codes are plain now
 
 
 def test_import_status_shows_redo_progress(client):
@@ -386,6 +389,45 @@ def test_quick_look_lists_only_the_changed_folder(client, settings, monkeypatch)
     assert {"dyson/new.echoreplay", "Replays/fission/e.echoreplay"} <= paths
 
 
+def test_full_scan_reads_the_table_only_when_files_or_rows_changed(settings, monkeypatch):
+    """Comparing with the whole table is left out when it can only find nothing; whatever needs it still gets it: a new file,
+    a file rewritten in place (also while its replay is being read), a row deleted by the Console."""
+    from sqlalchemy import delete, update
+
+    from backend import scanner
+    from backend.db import open_db
+
+    engine, sessions = open_db(settings.db_path)  # no worker: the rows stay as they are set here
+    state, snapshot, compared, real = ScanState(), Snapshot(), [], scanner._Pass.save
+    monkeypatch.setattr(scanner._Pass, "save", lambda self, *a, **k: compared.append(1) or real(self, *a, **k))
+
+    def scan() -> tuple[int, int]:
+        """(replays queued, times the table was read) by a full scan"""
+        compared.clear()
+        return scan_once(sessions, settings, state, snapshot), len(compared)
+
+    def change(statement, name: str) -> None:
+        with sessions() as db:
+            db.execute(statement.where(Replay.source_path == f"dyson/{name}.echoreplay"))
+            db.commit()
+
+    write(settings, {f"dyson/{n}.echoreplay": b"x" * 10 for n in "ab"})
+    assert [scan(), scan(), scan(), scan()] == [(2, 1), (0, 1), (0, 0), (0, 0)]
+    write(settings, {"dyson/c.echoreplay": b"x"})
+    assert [scan(), scan(), scan()] == [(1, 1), (0, 1), (0, 0)]
+    change(delete(Replay), "a")  # the file is still there: queued again
+    assert [scan(), scan(), scan()] == [(1, 1), (0, 1), (0, 0)]
+    change(update(Replay).values(status="processing"), "b")
+    assert scan() == (0, 0)
+    write(settings, {"dyson/b.echoreplay": b"x" * 20})  # rewritten while it is being read: not now ...
+    assert [scan(), scan()] == [(0, 1), (0, 1)]
+    change(update(Replay).values(status="done"), "b")  # ... but at the first full scan after that
+    assert [scan(), scan(), scan()] == [(1, 1), (0, 1), (0, 0)]
+    (settings.source_dir / "dyson" / "c.echoreplay").unlink()  # gone from the share: its row stays
+    assert [scan(), scan()] == [(0, 1), (0, 0)]
+    engine.dispose()
+
+
 def test_quick_look_picks_up_a_settled_file(tmp_path):
     settings = make_settings(tmp_path, settle_s=60)
     write(settings, {"dyson/live.echoreplay": rf.plain(rf.lines(3))})
@@ -415,3 +457,31 @@ def test_quick_look_after_a_folder_is_removed(client, settings):
     shutil.rmtree(settings.source_dir)
     assert scanner.check_folders(client.app.state.sessionmaker, settings, ScanState(), snapshot,
                                  scanner.changed_dirs(snapshot.dirs)) is None  # root gone: full scan
+
+
+def test_saving_a_match_takes_few_statements(client):
+    """Players, loadouts and events are not saved row by row: the database is locked for every other writer meanwhile."""
+    from sqlalchemy import event, select
+
+    from backend.models import Event, MatchPlayer, MatchPlayerLoadout
+    from backend.worker import analyse, save_result
+
+    teams = [{"team": f"{side} TEAM", "players": [rf.player(first + n, f"P{first + n}", n) for n in range(4)]}
+             for first, side in ((10, "BLUE"), (20, "ORANGE"))]
+    add(client, {"dyson/a.echoreplay": rf.plain(rf.lines(40, teams=teams))})
+    replay, sessions = replay_by_path(client, "dyson/a.echoreplay"), client.app.state.sessionmaker
+
+    def rows() -> list:
+        with sessions() as db:
+            return [db.execute(select(*(c for c in t.__table__.columns if c.name not in ("id", "match_id")))
+                               .order_by(*t.__table__.primary_key.columns)).all()
+                    for t in (MatchPlayer, MatchPlayerLoadout, Event)]
+
+    before, ran = rows(), []
+    assert [len(r) for r in before][:2] == [8, 8] and len(before[2]) >= 8
+    result = analyse(str(client.app.state.settings.source_dir / "dyson/a.echoreplay"))
+    engine = sessions().get_bind()
+    event.listen(engine, "before_cursor_execute", lambda conn, cur, sql, *rest: ran.append(sql))
+    save_result(sessions, replay["id"], result)
+    assert len(ran) <= 20, ran
+    assert rows() == before

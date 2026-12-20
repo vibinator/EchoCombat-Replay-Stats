@@ -19,7 +19,7 @@ import time
 from sqlalchemy import func, select
 
 from . import heatmaps3d, tracks, tracks3d
-from .models import Match, MatchPlayer, Player
+from .models import Match, MatchPlayer, Player, Replay
 
 log = logging.getLogger(__name__)
 
@@ -28,18 +28,22 @@ TOP_CHALLENGE_PLAYERS = 200  # their challenges are built ahead too (user, 2026-
 START_AFTER_S = 120  # after the server starts: the caches that people wait for are warmed first
 BUSY_WAIT_S = 20  # between looks while replays are being processed
 RECHECK_S = 6 * 3600
+HEIGHTS_SINCE = "2026-11-12"  # a replay read since then got its heights.bin when it was read (worker.py, from 2026.11.10.42 on)
 PROGRESS_EVERY = 2000
 
 
 def replay_ids(sessions, top: int = TOP_PLAYERS) -> list[int]:
-    """The replay ids of every match with tracks that one of the `top` most active players is in, newest first."""
+    """The replay ids of every match with tracks that one of the `top` most active players is in, newest first: only
+    replays last read before HEIGHTS_SINCE. The others have the file already: until 2026-12-19 it was looked for on disk for
+    each of 31,000 matches, after every start and every 6 hours."""
     with sessions() as db:
         players = db.scalars(select(MatchPlayer.player_id).group_by(MatchPlayer.player_id)
                              .order_by(func.count().desc()).limit(top)).all()
         if not players:
             return []
         return list(db.scalars(
-            select(Match.replay_id).where(Match.has_tracks, Match.id.in_(
+            select(Match.replay_id).join(Replay, Replay.id == Match.replay_id)
+            .where(Replay.processed_at < HEIGHTS_SINCE, Match.has_tracks, Match.id.in_(
                 select(MatchPlayer.match_id).where(MatchPlayer.player_id.in_(players))))
             .order_by(Match.started_at.desc())))
 

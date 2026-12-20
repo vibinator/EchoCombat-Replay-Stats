@@ -133,6 +133,44 @@ def account_name(db: Session, discord_id: str) -> str | None:
     return (acc.display_name or acc.username) if acc is not None else auth.remembered_name(discord_id)
 
 
+# --- a list of players at once: the same answers with a few queries in all, not a dozen for each player ----------
+
+def _main_of(db: Session, mains: list[str]) -> dict[str, str]:
+    """Every id of these (main) players -> its player."""
+    return {m: m for m in mains} | dict(db.execute(select(PlayerAlias.alias_user_id, PlayerAlias.main_user_id)
+                                                   .where(PlayerAlias.main_user_id.in_(mains))).all())
+
+
+def discords_of(db: Session, mains: list[str]) -> dict[str, tuple[str, str] | None]:
+    """discord_of of each of these players. Nothing is stored about the account of most: then it is their own id or none,
+    and only the others are looked up one by one."""
+    main_of = _main_of(db, mains)
+    stored = {main_of[u] for c in (PlayerProfile.user_id, DiscordLinkBlock.user_id) for u in db.scalars(select(c).where(c.in_(main_of)))}
+    stored.update(db.scalars(select(PlayerProfile.discord_id).where(PlayerProfile.discord_id.in_(mains))))  # linked to somebody
+    stored |= {main_of[u] for u in db.scalars(select(NakamaAccount.replay_user_id).where(
+        NakamaAccount.replay_user_id.in_(main_of), NakamaAccount.discord_id.is_not(None)))
+        if not auth.is_discord_id(main_of[u])}  # (an own id comes before an account seen)
+    return {m: discord_of(db, m) if m in stored else (m, "player_id") if auth.is_discord_id(m) else None for m in mains}
+
+
+def blocks_of_each(db: Session, mains: list[str]) -> dict[str, list[str]]:
+    """blocks_of of each of these players that has any."""
+    main_of, out = _main_of(db, mains), {}
+    for user_id, discord_id in db.execute(select(DiscordLinkBlock.user_id, DiscordLinkBlock.discord_id)
+                                          .where(DiscordLinkBlock.user_id.in_(main_of)).order_by(DiscordLinkBlock.created_at.desc())):
+        out.setdefault(main_of[user_id], {})[discord_id] = None
+    return {main: list(found) for main, found in out.items()}
+
+
+def account_names(db: Session, discord_ids) -> dict[str, str | None]:
+    """account_name of each."""
+    names = {}
+    for acc in db.scalars(select(NakamaAccount).where(NakamaAccount.discord_id.in_(discord_ids))
+                          .order_by(NakamaAccount.last_seen_at.desc())):
+        names.setdefault(acc.discord_id, acc.display_name or acc.username)
+    return {d: names[d] if d in names else auth.remembered_name(d) for d in discord_ids}
+
+
 # --- changes (the caller commits) ---------------------------------------------------------------
 
 def _refresh_accounts(db: Session, discord_ids: set[str]) -> None:

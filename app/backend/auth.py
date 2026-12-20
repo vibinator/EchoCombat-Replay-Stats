@@ -293,7 +293,15 @@ def _save_avatars(settings: Settings) -> None:
 _avatar_failed: dict[str, float] = {}
 
 
-def avatar_url(settings: Settings, user_id: str, fresh: bool = False, ask: bool = True) -> str | None:
+AVATAR_LIST_PX = 128  # for the name lists: drawn 22 to 64 px wide, on sharp screens twice that
+
+
+def avatar_file(user_id: str, avatar: str, size: int) -> str:
+    """Address of a Discord picture, resized by Discord. WebP: a 256 px PNG is often 50 to 100 KB, the same as WebP 5 to 12."""
+    return f"https://cdn.discordapp.com/avatars/{user_id}/{avatar}.webp?size={size}"
+
+
+def avatar_url(settings: Settings, user_id: str, fresh: bool = False, ask: bool = True, size: int = 256) -> str | None:
     """Discord avatar of a user (asked via the bot, remembered AVATAR_CHECK_S), Discord's default one when they have
     none, or None when Discord cannot be asked. Requests are budgeted (AVATAR_MAX_PER_MIN, and a 429 is obeyed): over
     the budget the last known picture is kept and asked again later.
@@ -345,7 +353,7 @@ def avatar_url(settings: Settings, user_id: str, fresh: bool = False, ask: bool 
             _save_avatars(settings)
     avatar = hit[1]
     if avatar and avatar.replace("a_", "", 1).isalnum():
-        return f"https://cdn.discordapp.com/avatars/{user_id}/{avatar}.png?size=256"
+        return avatar_file(user_id, avatar, size)
     return f"https://cdn.discordapp.com/embed/avatars/{(int(user_id) >> 22) % 6}.png"
 
 

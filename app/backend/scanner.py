@@ -19,7 +19,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import sessionmaker
 
 from .config import Settings
@@ -51,6 +51,8 @@ class Snapshot:
     subdirs: dict[str, set[str]] = field(default_factory=dict)  # watched folder -> its subfolders' names (a new one is walked)
     known: set[str] = field(default_factory=set)  # settled replays seen (path under the root): not stat-ed again by a quick look
     settling: dict[str, tuple[float, int]] = field(default_factory=dict)  # folder -> (wall time its first settling file is ready, how many)
+    # (rows and highest id of the replays table, the files found) at the last full scan that had nothing to add or change
+    matched: tuple[tuple, dict] | None = None
 
     @property
     def settle_due(self) -> float | None:
@@ -137,6 +139,7 @@ class _Pass:
         self.snapshot, self.skip_known = snapshot, skip_known
         self.found: dict[str, tuple[int, float]] = {}
         self.listed: list[_Folder] = []
+        self.waiting = 0  # changed files left alone by save(): the replay was being read
 
     def rel(self, path: str) -> str:
         # the path under the root as text: pathlib's relative_to took 2.9 s of CPU for 60,000 files on the development PC
@@ -185,10 +188,22 @@ class _Pass:
                     break
                 path = parent
 
+    def save_all(self, sessions: sessionmaker) -> tuple[int, int]:
+        """Full scan: compare what was found with the whole table, unless the last full scan found exactly the same files, they
+        all were in the table as they are, and no row was added or deleted since. Reading the 60,000 rows was half the
+        processor time of a full scan (0.48 s on the dev PC, every 5 minutes), nearly always to find nothing."""
+        with sessions() as db:
+            table = tuple(db.execute(select(func.count(), func.max(Replay.id)).select_from(Replay)).one())
+        if self.snapshot.matched == (table, self.found):
+            return 0, 0
+        added, changed = self.save(sessions, everything=True)
+        self.snapshot.matched = None if added or changed or self.waiting else (table, self.found)
+        return added, changed
+
     def save(self, sessions: sessionmaker, everything: bool) -> tuple[int, int]:
         """Queue the new and changed replays found. everything: compare with the whole table (full scan); otherwise
         only the rows of the paths found are read."""
-        added = changed = 0
+        added = changed = self.waiting = 0
         with sessions() as db:
             # columns only: loading every full row on each scan would cost more than the folder listing
             columns = select(Replay.id, Replay.source_path, Replay.size_bytes, Replay.source_mtime, Replay.status)
@@ -205,7 +220,10 @@ class _Pass:
                     db.add(Replay(source_path=rel, size_bytes=size, source_mtime=mtime,
                                   discovered_at=utcnow(), status="queued"))
                     added += 1
-                elif (row[1], row[2]) != (size, mtime) and row[3] != "processing":
+                elif (row[1], row[2]) != (size, mtime):
+                    if row[3] == "processing":  # being read: queued by a later full scan
+                        self.waiting += 1
+                        continue
                     replay = db.get(Replay, row[0])
                     replay.size_bytes, replay.source_mtime, replay.status = size, mtime, "queued"
                     changed += 1
@@ -223,14 +241,15 @@ def scan_once(sessions: sessionmaker, settings: Settings, state: ScanState, snap
         if not root.is_dir():
             state.reachable, state.error = False, f"Replay folder not reachable: {root}"
             return 0
-        fresh = Snapshot()
+        fresh = Snapshot(matched=snapshot.matched)
         scan = _Pass(settings, fresh, skip_known=False)
         for listed in _walk(root, settings.scan_skip):
             scan.add(listed)
         scan.watch()
-        added, changed = scan.save(sessions, everything=True)
+        added, changed = scan.save_all(sessions)
         fresh.known = set(scan.found)
         snapshot.dirs, snapshot.subdirs, snapshot.known, snapshot.settling = fresh.dirs, fresh.subdirs, fresh.known, fresh.settling
+        snapshot.matched = fresh.matched
         state.reachable, state.error = True, None
         state.files, state.settling, state.added, state.changed = len(scan.found), fresh.settling_count(), added, changed
         return added + changed

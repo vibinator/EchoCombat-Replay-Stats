@@ -124,7 +124,7 @@ def _keep_first_seen(db: Session, main_user_id: str) -> None:
 
 
 def _touch_main_player(db: Session, main_pid: int, rows) -> None:
-    """As persist._upsert_player would for each moved match: earliest first seen; latest last seen and its name."""
+    """As persist._upsert_players would for each moved match: earliest first seen; latest last seen and its name."""
     player = db.get(Player, main_pid)
     player.first_seen_at = min(player.first_seen_at, *(r.started_at for r in rows))
     latest = max(rows, key=lambda r: r.started_at)

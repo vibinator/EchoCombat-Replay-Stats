@@ -103,7 +103,8 @@ class HeatmapLayout(NamedTuple):
 
 
 # A minimap picture that was replaced gets a number here: its address changes, so no browser or Cloudflare copy of the
-# old picture is shown under positions mapped for the new one (static files are kept for hours). The same numbers
+# old picture is shown under positions mapped for the new one (pictures are kept for hours, and shown once more for up
+# to a week: middleware.PICTURE_STALE_S). The same numbers
 # are in format.ts (minimapUrl).
 MINIMAP_VERSIONS = {"fission": 2}
 

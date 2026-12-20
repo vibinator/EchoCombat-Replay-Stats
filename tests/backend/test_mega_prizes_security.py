@@ -11,7 +11,8 @@ from backend import admin_actions as actions
 from backend import mega_prizes
 from backend.models import ArenaCounted, ArenaPlayer, PlayerAlias
 
-PRIZE_URLS = ["/api/arena/progress", "/api/arena/search?q=zed", "/api/arena/player/99", "/api/arena/image/jack_front.png", "/api/arena/image/d13_back.png"]
+PICTURE_URLS = ["/api/arena/image/jack_front.webp", "/api/arena/image/d13_back_card.webp"]
+PRIZE_URLS = ["/api/arena/progress", "/api/arena/search?q=zed", "/api/arena/player/99", *PICTURE_URLS]
 CONSOLE_URLS = ["/api/admin/console/mega-prizes", "/api/admin/console/mega-prizes.csv"]
 WORDS = ("Echo Combat Veteran", "Mega Prize", "BioMass", "Jack Model", "OG High Quality", "Delta-13", "Jack Series 11")
 
@@ -51,7 +52,9 @@ def test_preview_role_sees_the_prizes_but_not_the_winners_report(tmp_path, disco
         for url in PRIZE_URLS:
             r = client.get(url)
             assert r.status_code == 200, url
-            assert r.headers["cache-control"] == "private, no-store" and r.headers["cloudflare-cdn-cache-control"] == "no-store", url
+            # the pictures alone may stay in the visitor's own browser, which asks again every time; nothing in a shared cache
+            kept = "private, no-cache" if url in PICTURE_URLS else "private, no-store"
+            assert r.headers["cache-control"] == kept and r.headers["cloudflare-cdn-cache-control"] == "no-store", url
         with client.app.state.sessionmaker() as db:
             actions.set_mega_window(db, "2000-01-01", None)  # the prize counts the matches inside its period
             db.commit()
@@ -128,10 +131,30 @@ def test_prize_pictures_load_with_the_scraper_guard_on(tmp_path, discord):
     browser = {"user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130"}
     with app_client(settings(tmp_path, scraper_guard=True, rate_limit_per_min=0, rate_limit_per_hour=0)) as client:
         login(client, MEMBER)
-        assert client.get("/api/arena/image/jack_front.png", headers=browser).status_code == 403  # no X-EchoVR: an <img> tag, or a scraper
-        for name in ("jack_front.png", "jack_back.png", "d13_front.png", "d13_back.png"):
+        assert client.get("/api/arena/image/jack_front.webp", headers=browser).status_code == 403  # no X-EchoVR: an <img> tag, or a scraper
+        for name in [f"{p}_{side}{size}.webp" for p in ("jack", "d13") for side in ("front", "back") for size in ("", "_card")]:
             r = client.get(f"/api/arena/image/{name}", headers=browser | {"x-echovr": "1"})
-            assert r.status_code == 200 and r.headers["content-type"] == "image/png" and r.content[:4] == b"\x89PNG", name
+            assert r.status_code == 200 and r.headers["content-type"] == "image/webp" and r.content[8:12] == b"WEBP", name
+            assert len(r.content) < (40_000 if "_card" in name else 200_000), name  # what every player page downloads
+
+
+def test_a_kept_prize_picture_is_checked_every_time(tmp_path, discord):
+    """The browser's copy saves the download (304), never the role check: without access the answer is a refusal, not a 304."""
+    url = "/api/arena/image/jack_front_card.webp"
+    with app_client(settings(tmp_path)) as client:
+        login(client, MEMBER)
+        etag = client.get(url).headers["etag"]
+        again = client.get(url, headers={"If-None-Match": etag})
+        assert again.status_code == 304 and again.content == b"" and again.headers["etag"] == etag
+        assert again.headers["cache-control"] == "private, no-cache" and again.headers["cloudflare-cdn-cache-control"] == "no-store"
+        assert client.get(url, headers={"If-None-Match": f"W/{etag}"}).status_code == 304  # as Cloudflare may hand it on
+        assert client.get(url, headers={"If-None-Match": '"other"'}).status_code == 200
+        r = client.post("/api/admin/console/mega-period", json={"visible": "hidden"}, headers=CONSOLE)
+        assert r.status_code == 200
+        refused = client.get(url, headers={"If-None-Match": etag})
+        assert refused.status_code == 403 and refused.headers["cache-control"] == "private, no-store"
+        client.cookies.clear()  # logged out
+        assert client.get(url, headers={"If-None-Match": etag}).status_code == 403
 
 
 def test_mega_prizes_have_their_own_period(tmp_path, discord):

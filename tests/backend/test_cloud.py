@@ -340,6 +340,28 @@ def test_recycle_bin_items_go_after_the_days_set(tmp_path, discord):
         assert not box.exists()
 
 
+def test_recycle_bin_notes_are_read_once(tmp_path, discord, monkeypatch):
+    """Opening a folder shows the bin's size, and read every note in the bin for it."""
+    from backend import cloud
+    read, plain = [], cloud._info
+    monkeypatch.setattr(cloud, "_info", lambda box: read.append(box.name) or plain(box))
+    with app_client(settings(tmp_path)) as client:
+        login(client, MEMBER)
+        for name, size in (("a.txt", 1), ("b.txt", 20)):
+            put(client, name, b"x" * size)
+            client.post("/api/cloud/delete", json={"path": name}, headers=CONSOLE)
+        assert client.get("/api/cloud/list").json()["trash_bytes"] == 21
+        assert len(read) == 2
+        assert client.get("/api/cloud/list").json()["trash_bytes"] == 21
+        assert len(read) == 2
+        big = next(i["id"] for i in client.get("/api/cloud/trash").json()["items"] if i["path"] == "b.txt")
+        note = tmp_path / "data" / "cloud-trash" / big / "info.json"
+        note.write_text(json.dumps(json.loads(note.read_text()) | {"size": 3000}))  # changed by hand: read again
+        assert client.get("/api/cloud/list").json()["trash_bytes"] == 3001
+        (note.parent / "item").rename(tmp_path / "taken out by hand")
+        assert client.get("/api/cloud/list").json()["trash_bytes"] == 1
+
+
 def test_a_link_planted_on_the_nas_is_never_followed(tmp_path, discord):
     import os
     (tmp_path / "data" / "cloud").mkdir(parents=True, exist_ok=True)

@@ -118,7 +118,9 @@ def test_counted_once_a_month_and_kept_on_disk(client, tmp_path, monkeypatch):
     heat = client.app.state.map_heat
     assert heat.path.is_file() and len(heat.included) == 2 and not heat.due()
     add(client, {"dyson/c.echoreplay": moving_match(), "surge/d.echoreplay": rf.plain(rf.lines(40, payload=True))})
-    assert client.get("/api/overview/map-heat").json()["maps"] == first["maps"]  # same month: not counted again
+    again = client.get("/api/overview/map-heat")
+    assert again.json()["maps"] == first["maps"]  # same month: not counted again
+    assert again.headers["x-echovr-cache"] == "HIT"  # nor drawn again
 
     class NextMonth(map_heat.date):
         @classmethod

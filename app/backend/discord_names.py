@@ -128,7 +128,7 @@ def match(settings: Settings, name: str) -> tuple[str, str] | None:
     if hit is None:
         return None
     uid, avatar = hit
-    return uid, f"https://cdn.discordapp.com/avatars/{uid}/{avatar}.png?size=256"
+    return uid, auth.avatar_file(uid, avatar, 256)
 
 
 def by_name(settings: Settings, names: list[str]) -> dict[str, tuple[str, str]]:
@@ -143,14 +143,14 @@ def loaded() -> bool:
         return _next_refresh > 0 and bool(_by_id or _by_name)
 
 
-def avatar_for_id(settings: Settings, discord_id: str, size: int = 64, ask: bool = False) -> str | None:
+def avatar_for_id(settings: Settings, discord_id: str, size: int = auth.AVATAR_LIST_PX, ask: bool = False) -> str | None:
     """Discord CDN URL of this member's own picture, from the member list (None: not a member, no picture, or not read yet).
     ask: a profile page, which may start a read of the member list when it is due."""
     if ask:
         refresh_soon(settings)
     with _lock:
         avatar = _by_id.get(discord_id)
-    return f"https://cdn.discordapp.com/avatars/{discord_id}/{avatar}.png?size={size}" if avatar else None
+    return auth.avatar_file(discord_id, avatar, size) if avatar else None
 
 
 def clear() -> None:

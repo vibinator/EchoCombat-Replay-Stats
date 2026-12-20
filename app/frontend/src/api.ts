@@ -111,14 +111,7 @@ interface Reply<T> {
   keep: boolean;
 }
 
-/** The request public/early.js already started for this address while the page's code was downloading, once. */
-function takeEarly(path: string): Promise<Response> | undefined {
-  const early = window.__early?.[path];
-  if (early) delete window.__early![path];
-  return early;
-}
-
-async function fetchReply<T>(path: string, init?: RequestInit): Promise<Reply<T>> {
+async function fetchReply<T>(path: string, init?: RequestInit, first?: Response): Promise<Reply<T>> {
   const retryable = !init?.method || init.method === "GET";
   let url = path;
   for (let attempt = 0; ; attempt++) {
@@ -128,8 +121,8 @@ async function fetchReply<T>(path: string, init?: RequestInit): Promise<Reply<T>
     try {
       // X-EchoVR: the server answers /api only to this site's own pages (scraper protection, D48)
       const ask = () => fetch(url, { ...init, signal: timeout.signal, headers: { "X-EchoVR": "1", ...init?.headers } });
-      const early = attempt === 0 && !init && url === path ? takeEarly(path) : undefined;
-      res = await (early ? early.catch(ask) : ask());
+      res = first ?? (await ask()); // first: the request public/early.js already made
+      first = undefined;
     } catch {
       if (retryable && attempt === 0) {
         await pause(RETRY_MS);
@@ -169,9 +162,66 @@ async function fetchReply<T>(path: string, init?: RequestInit): Promise<Reply<T>
   }
 }
 
+// ---- The first render has its data (2026-12-20) ----------------------------------------------------------------------
+// public/early.js asks for the opened page's data while the code is still downloading. Those answers are read before the
+// first render (main.tsx), and a component finds an answer that is already here while it renders (useApi, peek). Before,
+// every page was drawn empty first and again when its answers were handed over a moment later: everything under the late
+// parts moved (layout shift 0.2 on a player page, 0.3 to 1.0 on Challenges).
+interface EarlyAnswer {
+  read: Promise<Reply<unknown> | null>; // null: not asked for after all, or not sent: whoever needs it asks
+  reply?: Reply<unknown>;
+}
+const early = new Map<string, EarlyAnswer>();
+const EARLY_KEPT_MS = 10_000; // an early answer no part of the page took by then is dropped, not used for a later page
+
+/** Reads what public/early.js asked for. Done when every answer is here, or after `ms`: a slower one shows when it comes. */
+export function readEarly(ms: number): Promise<void> {
+  for (const [path, started] of Object.entries(window.__early ?? {})) {
+    const answer: EarlyAnswer = { read: started.then((res) => fetchReply(path, undefined, res), () => null) };
+    answer.read.then((reply) => (reply ? (answer.reply = reply) : early.delete(path)), () => undefined); // an error is for whoever asks
+    early.set(path, answer);
+  }
+  window.__early = undefined;
+  const all = Promise.allSettled([...early.values()].map((answer) => answer.read));
+  return Promise.race([all, pause(ms)]).then(() => void setTimeout(() => early.clear(), EARLY_KEPT_MS));
+}
+
+/** The answer public/early.js asked for (each is handed out once), or a new request. */
+function ask<T>(path: string): Promise<Reply<T>> {
+  const first = early.get(path);
+  early.delete(path);
+  return first ? first.read.then((reply) => (reply as Reply<T> | null) ?? fetchReply<T>(path)) : fetchReply<T>(path);
+}
+
+/** A promise whose answer is already here carries it as `value` too, for peek(). */
+const here = <T>(value: T): Promise<T> => Object.assign(Promise.resolve(value), { value });
+/** p.then(fn), done at once when the answer is already here. */
+function next<T, R>(p: Promise<T> & { value?: T }, fn: (data: T) => R | Promise<R>): Promise<R> {
+  if (p.value === undefined) return p.then(fn);
+  const result = fn(p.value);
+  return result instanceof Promise ? result : here(result);
+}
+
+let peeking = false; // true: what is not here is not asked for, its promise just never answers
+const unanswered = <T>() => new Promise<T>(() => undefined);
+
+/** What `load` would answer from the answers that are already here, without asking the server; undefined if it cannot. */
+export function peek<T>(load: () => Promise<T>): T | undefined {
+  peeking = true;
+  try {
+    return (load() as Promise<T> & { value?: T }).value;
+  } finally {
+    peeking = false;
+  }
+}
+
 /** Never cached: writes, admin pages, live status. */
-async function send<T>(path: string, init?: RequestInit): Promise<T> {
-  return (await fetchReply<T>(path, init)).data;
+function send<T>(path: string, init?: RequestInit): Promise<T> {
+  if (init) return fetchReply<T>(path, init).then((reply) => reply.data);
+  const first = early.get(path)?.reply as Reply<T> | undefined;
+  if (first && !peeking) early.delete(path);
+  if (first) return here(first.data);
+  return peeking ? unanswered<T>() : ask<T>(path).then((reply) => reply.data);
 }
 
 // ---- Answers, stale-while-revalidate (D53) --------------------------------------------------------------------------
@@ -268,15 +318,28 @@ function save(path: string, entry: Entry): void {
   }
 }
 
+function keep(path: string, reply: Reply<unknown>): Entry {
+  const entry = { at: Date.now(), data: reply.data, etag: reply.etag };
+  setEntry(path, entry);
+  if (reply.keep) save(path, entry);
+  if (reply.stale) recheck(path);
+  else rechecks.delete(path);
+  return entry;
+}
+
+/** An answer public/early.js asked for, once it has been read. */
+function arrived(path: string): Entry | undefined {
+  const reply = early.get(path)?.reply;
+  if (!reply) return undefined;
+  early.delete(path);
+  return keep(path, reply);
+}
+
 function load<T>(path: string): Promise<T> {
   const before = entries.get(path);
   if (before?.pending) return before.pending as Promise<T>;
-  const pending = fetchReply<T>(path).then((reply) => {
-    const entry = { at: Date.now(), data: reply.data, etag: reply.etag };
-    setEntry(path, entry);
-    if (reply.keep) save(path, entry);
-    if (reply.stale) recheck(path);
-    else rechecks.delete(path);
+  const pending = ask<T>(path).then((reply) => {
+    keep(path, reply);
     return reply.data;
   });
   setEntry(path, { ...(before ?? { at: 0 }), pending });
@@ -334,13 +397,13 @@ function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (init) return send<T>(path, init);
   path = forViewer(path);
   tracking?.add(path);
-  const entry = entries.get(path) ?? restore(path);
+  const entry = entries.get(path) ?? arrived(path) ?? restore(path);
   const age = entry && entry.data !== undefined ? Date.now() - entry.at : Infinity;
   if (age < KEEP_MS) {
-    if (age >= FRESH_MS) refresh(path);
-    return Promise.resolve(entry!.data as T);
+    if (age >= FRESH_MS && !peeking) refresh(path);
+    return here(entry!.data as T);
   }
-  return load<T>(path);
+  return peeking ? unanswered<T>() : load<T>(path);
 }
 
 /** Runs `fn` and lists the answers it asked for (useApi re-renders a page when one of them changes). */
@@ -640,7 +703,7 @@ export function unpackCells(packed: PackedLayer["packed"], cols: number): [numbe
 const unpacked = new WeakMap<PackedHeatmap, Heatmap>();
 
 function heatmapRequest(path: string): Promise<Heatmap> {
-  return request<PackedHeatmap>(path).then((raw) => {
+  return next(request<PackedHeatmap>(path), (raw) => {
     let h = unpacked.get(raw);
     if (!h) {
       h = { ...raw, layers: raw.layers.map(({ packed, ...layer }) => ({ ...layer, cells: unpackCells(packed, raw.cols) })) };
@@ -786,12 +849,9 @@ export const getLeaderboard = (q: LeaderboardQuery) =>
 
 /** Before the launch the achievements stat comes marked "preview": shown only to a visitor with the preview role (the
  * list itself is the same for everyone, so Cloudflare keeps it). */
-export const getLeaderboardStats = async (): Promise<StatOption[]> => {
-  const stats = await request<StatOption[]>("/api/leaderboard/stats");
-  if (!stats.some((s) => s.preview)) return stats;
-  const sees = (await getChallenges().catch(() => null))?.preview ?? false;
-  return stats.filter((s) => !s.preview || sees);
-};
+export const getLeaderboardStats = (): Promise<StatOption[]> =>
+  next(request<StatOption[]>("/api/leaderboard/stats"), (stats) =>
+    stats.some((s) => s.preview) ? getChallenges().catch(() => null).then((w) => stats.filter((s) => !s.preview || w?.preview)) : stats);
 
 export const getGear = () => request<GearList>("/api/leaderboard/gear");
 
@@ -1033,7 +1093,7 @@ export interface ChallengeWindow {
   launched: boolean;
   /** before the launch: this visitor has the Discord preview role and sees everything (getChallenges: `previews` from
    * the shared answer and user.preview from /api/auth/me) */
-  preview: boolean;
+  preview?: boolean;
   /** before the launch: people with the Discord preview role see achievements (the same for every visitor) */
   previews: boolean;
   /** who may see achievements: everyone (from the start date), only the Preview role, or nobody */
@@ -1302,6 +1362,7 @@ let liveAsked: { at: number; answer: Promise<Live> } | null = null;
 export const getLive = (): Promise<Live> => {
   if (!liveAsked || Date.now() - liveAsked.at > LIVE_SHARE_MS) {
     const asked = { at: Date.now(), answer: send<Live>("/api/overview/live") };
+    if (peeking) return asked.answer;
     asked.answer.catch(() => liveAsked === asked && (liveAsked = null));
     liveAsked = asked;
   }
@@ -1369,11 +1430,9 @@ export const comparePlayers = (userIds: string[], period: Period) =>
   request<Comparison>(`/api/players/compare/${userIds.map(encodeURIComponent).join(",")}?period=${period}`);
 /** The challenge period (shared by everyone, kept by Cloudflare) plus whether this visitor previews achievements before
  * the launch, which only /api/auth/me knows (asked by every page anyway: one request). */
-export const getChallenges = async (): Promise<ChallengeWindow> => {
-  const w = await request<Omit<ChallengeWindow, "preview">>("/api/challenges");
-  const me = !w.launched && w.previews ? await getMe().catch(() => null) : null;
-  return { ...w, preview: !!me?.user?.preview };
-};
+export const getChallenges = (): Promise<ChallengeWindow> =>
+  next(request<ChallengeWindow>("/api/challenges"), (w) =>
+    w.launched || !w.previews ? w : getMe().catch(() => null).then((me) => ({ ...w, preview: !!me?.user?.preview })));
 export const getRarity = () => request<AchievementRarity[]>("/api/achievements");
 export const getRecentUnlocks = () => request<RecentUnlock[]>("/api/achievements/recent");
 
@@ -1594,13 +1653,10 @@ export const getArenaProgress = () => request<ArenaProgress>("/api/arena/progres
 /** Whether this visitor may see the Mega Prizes. The shared /api/challenges answer says whether they are public; only a
  *  logged-in visitor (who may have the Preview role) asks the per-visitor /api/arena/visible (2026-11-27 review: every
  *  anonymous player and challenges page view reached the NAS for it). */
-export const getMegaVisible = async (): Promise<{ visible: boolean }> => {
-  const w = await request<{ mega_public?: boolean }>("/api/challenges");
-  if (w.mega_public) return { visible: true };
-  const me = await getMe().catch(() => null);
-  if (!me?.user) return { visible: false };
-  return request<{ visible: boolean }>("/api/arena/visible");
-};
+export const getMegaVisible = (): Promise<{ visible: boolean }> =>
+  next(request<{ mega_public?: boolean }>("/api/challenges"), (w) =>
+    w.mega_public ? MEGA_PUBLIC : getMe().catch(() => null).then((me) => (me?.user ? request<{ visible: boolean }>("/api/arena/visible") : { visible: false })));
+const MEGA_PUBLIC = { visible: true }; // one object: an answer that is the same is not drawn again
 
 /** Search a player by name: their progress toward each Mega Prize (from the challenge period on). */
 export interface MegaPrizeSearch {

@@ -1,5 +1,7 @@
 """Answer caches and who may keep a copy (D53): ETag / 304, stale-while-revalidate, cache headers per kind of answer."""
 
+import subprocess
+import sys
 import time
 from types import SimpleNamespace
 
@@ -113,7 +115,9 @@ def test_guard_refusals_are_never_kept(tmp_path):
     ("/players/123", "text/html; charset=utf-8", "no-cache"),
     ("/players/123", None, "no-cache"),  # a 304 carries no content type: page addresses are known by their path
     ("/assets/index-abc123.js", "text/javascript", "public, max-age=31536000, immutable"),
-    ("/minimaps/dyson.png", "image/png", "public, max-age=14400"),
+    ("/minimaps/dyson.png", "image/png", "public, max-age=14400, stale-while-revalidate=604800"),
+    ("/minimaps/dyson.png", None, "public, max-age=14400, stale-while-revalidate=604800"),  # a 304 must not take it back
+    ("/early.js", "text/javascript", "public, max-age=14400"),  # a script belongs to the page it came with: never an old one
 ])
 def test_static_cache_headers(path, content_type, expected):
     message = {"type": "http.response.start", "status": 200, "headers": []}
@@ -137,6 +141,14 @@ def test_map_models_are_kept_for_good_only_with_a_version(query, expected):
     headers["content-type"] = "model/gltf-binary"
     _static_cache(headers, "/maps3d/dyson.glb", 200, query)
     assert headers["cache-control"] == expected
+
+
+def test_the_early_script_is_kept_for_good_with_its_version():
+    """index.html names it with ?v=<its content> (vite.config.ts): in a returning visitor's browser it runs at once."""
+    for query, expected in ((b"v=0a1b2c3d4e", "public, max-age=31536000, immutable"), (b"", "public, max-age=14400")):
+        headers = MutableHeaders(scope={"type": "http.response.start", "status": 200, "headers": []})
+        _static_cache(headers, "/early.js", 200, query)
+        assert headers["cache-control"] == expected
 
 
 def test_page_addresses_fall_back_to_the_site(tmp_path):
@@ -169,8 +181,33 @@ def test_stamp_is_read_at_most_every_couple_of_seconds(tmp_path, monkeypatch):
         cache.bump_generation()  # a replay saved by this process: seen at once
         assert cache.current_stamp(sessions) != first and len(reads) == 2
         monkeypatch.setattr(cache, "STAMP_TTL_S", 0)  # the admin console's changes: seen after the TTL
-        cache.current_stamp(sessions)
-        assert len(reads) == 3
+        stamp = cache.current_stamp(sessions)
+        assert cache.current_stamp(sessions) == stamp and len(reads) == 2  # nothing was committed: not counted again
+
+
+def test_stamp_follows_every_commit_whoever_makes_it(tmp_path, monkeypatch):
+    """db.commits: the replays are counted again after any commit, by this process or another one (the Console), and only then."""
+    monkeypatch.setattr(cache, "STAMP_TTL_S", 0)
+    settings = make_settings(tmp_path)
+    with app_client(settings) as client:
+        sessions = client.app.state.sessionmaker
+
+        def add_row(conn, name: str):
+            conn.execute("INSERT INTO replays (source_path, size_bytes, source_mtime, discovered_at, status, processed_at) "
+                         "VALUES (?, 1, 1.0, '2026-12-19T10:00:00', 'done', '2026-12-19T10:00:00')", (name,))
+
+        stamps = [cache.current_stamp(sessions)]
+        with sessions() as db:  # a connection of the site's own pool
+            add_row(db.connection().connection.driver_connection, "a.echoreplay")
+            assert cache.current_stamp(sessions) == stamps[0]  # not committed yet
+            db.commit()
+        stamps.append(cache.current_stamp(sessions))
+        code = ("import sqlite3, sys; d = sqlite3.connect(sys.argv[1]); d.execute(\"UPDATE replays SET status = 'failed' "
+                "WHERE source_path = 'a.echoreplay'\"); d.commit(); d.close()")
+        subprocess.run([sys.executable, "-c", code, str(settings.db_path)], check=True)  # another process
+        stamps.append(cache.current_stamp(sessions))
+        assert [s[0] for s in stamps] == [stamps[0][0], stamps[0][0] + 1, stamps[0][0]]
+    settings.db_path.unlink()  # the app is closed: nothing holds on to the database (Windows refuses otherwise)
 
 
 def test_store_keeps_the_most_recent_within_its_limits():

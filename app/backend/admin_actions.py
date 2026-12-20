@@ -5,7 +5,7 @@ picked up by a running server within seconds, otherwise on its next start."""
 
 from datetime import date, datetime
 
-from sqlalchemy import and_, delete, or_, select, update
+from sqlalchemy import and_, delete, insert, or_, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from . import aliases
@@ -66,8 +66,9 @@ def unrepairable():
 
 def prioritise(db: Session, replay_ids) -> None:
     """Process these before the backlog (the worker reads priority_replays first). Caller commits."""
-    for rid in set(replay_ids):
-        db.merge(PriorityReplay(replay_id=rid))
+    # one statement: undoing the merge of a regular queues 12,000, and one by one the database stayed locked for 4.5 s
+    if rows := [{"replay_id": rid} for rid in sorted(set(replay_ids))]:
+        db.execute(insert(PriorityReplay.__table__).prefix_with("OR IGNORE"), rows)
 
 
 def _replay(db: Session, replay_id: int) -> Replay:
@@ -229,9 +230,10 @@ def forget_missing(db: Session, settings: Settings) -> int:
 
 def hide_unrepairable(db: Session) -> list[str]:
     paths = db.scalars(select(Replay.source_path).where(unrepairable(), ~hidden_failure())).all()
-    now = utcnow()
-    for path in paths:
-        db.merge(HiddenReplay(source_path=path, hidden_at=now))
+    if paths:
+        now = utcnow()
+        db.execute(insert(HiddenReplay.__table__).prefix_with("OR REPLACE"),
+                   [{"source_path": path, "hidden_at": now} for path in paths])
     db.commit()
     return list(paths)
 

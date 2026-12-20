@@ -53,7 +53,7 @@ def test_bot_links_and_owner_edits_only_bio_and_avatar(tmp_path, avatars):
 
         login(client, MEMBER)
         p = client.get(f"/api/profiles/{BLUE}").json()
-        assert p["editable"] and p["avatar_url"] == f"https://cdn.discordapp.com/avatars/{MEMBER}/abc123.png?size=256"
+        assert p["editable"] and p["avatar_url"] == f"https://cdn.discordapp.com/avatars/{MEMBER}/abc123.webp?size=256"
         # without the site's header the write is refused (read-only website)
         assert client.post(f"/api/profiles/{BLUE}", json={"bio": "hi"}).status_code == 405
         # extra fields (e.g. a name) are ignored: only bio and avatar can change
@@ -129,12 +129,12 @@ def test_discord_avatar_for_a_one_to_one_name_match(tmp_path, members):
         members._refresh(client.app.state.settings)
         p = client.get(f"/api/profiles/{BLUE}").json()  # "player" = M1's display name, case ignored
         assert p["linked"] is False and p["editable"] is False
-        assert p["avatar_url"] == f"https://cdn.discordapp.com/avatars/{M1}/aaa.png?size=256"  # Discord's CDN
+        assert p["avatar_url"] == f"https://cdn.discordapp.com/avatars/{M1}/aaa.webp?size=256"  # Discord's CDN
         assert client.get("/api/profiles/42").json()["avatar_url"] is None  # two members are "Other"
         assert client.get("/api/profiles/78").json()["avatar_url"] is None  # no member named "Fourth"
 
         # a member linked by the bot to another player is shown only there
-        assert client.get("/api/profiles/77").json()["avatar_url"].endswith(f"/{LINKED}/ddd.png?size=256")
+        assert client.get("/api/profiles/77").json()["avatar_url"].endswith(f"/{LINKED}/ddd.webp?size=256")
         client.post("/api/bot/link", json={"discord_id": LINKED, "user_id": "78"}, headers=BOT)
         assert client.get("/api/profiles/77").json()["avatar_url"] is None
 

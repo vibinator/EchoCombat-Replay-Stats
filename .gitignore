@@ -31,6 +31,8 @@ __pycache__/
 .pytest_cache/
 
 # Local / editor files
+# half-saved copies an editor leaves behind (arena.py.tmp.15388.8990ce2cfab2 went to GitHub on 2026-12-19)
+*.tmp.*
 .env
 settings.local.bat
 *.log

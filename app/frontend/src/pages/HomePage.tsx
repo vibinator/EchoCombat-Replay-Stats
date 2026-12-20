@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { getActivity, getCombatBoard, getLastMatch, getLatestMatches, getLive, getOverview, getPlayersSeen, type GearShare, type GlobalStats, type MatchSummary, type PlayersSeen } from "../api";
+import { getActivity, getCombatBoard, getLastMatch, getLatestMatches, getLive, getOverview, getPlayersSeen, peek, type GearShare, type GlobalStats, type MatchSummary, type PlayersSeen } from "../api";
 import { BarChart, StackedBarChart } from "../components/charts";
 import { Sparkline } from "../components/bars";
 import { MapHeatCards } from "../components/MapHeatCards";
@@ -351,7 +351,7 @@ function LiveStream() {
   const box = useRef<HTMLDivElement>(null);
   const [show, setShow] = useState(false);
   const [autoplay, setAutoplay] = useState(true);
-  const [live, setLive] = useState<boolean | null>(null);
+  const [live, setLive] = useState<boolean | null>(() => peek(getLive)?.live ?? null);
   useWhileVisible(() => {
     if (show) return;
     getLive()
@@ -408,8 +408,8 @@ function RecentlyPlayedCard({ latest }: { latest: MatchSummary | undefined }) {
 }
 
 function LastMatchCard({ fromOverview }: { fromOverview: string | null }) {
-  const [live, setLive] = useState<string | null>(null);
-  const [playing, setPlaying] = useState(false);
+  const [live, setLive] = useState<string | null>(() => peek(getLastMatch)?.last_match_at ?? null);
+  const [playing, setPlaying] = useState(() => peek(getLive)?.live === true);
   const [now, setNow] = useState(Date.now);
   useWhileVisible(() => {
     getLastMatch()
@@ -455,7 +455,7 @@ export function HomePage() {
   const o = overview.data;
   const g = o?.global;
   // the newest matches are asked separately: the overview is rebuilt only every few minutes
-  const [polled, setPolled] = useState<MatchSummary[] | null>(null);
+  const [polled, setPolled] = useState<MatchSummary[] | null>(() => peek(getLatestMatches) ?? null);
   useWhileVisible(() => {
     getLatestMatches()
       .then(setPolled)

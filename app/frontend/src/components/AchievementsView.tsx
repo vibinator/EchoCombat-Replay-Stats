@@ -933,8 +933,8 @@ function PrizePhotos({ prefix, alt }: { prefix: string; alt: string }) {
           e.currentTarget.classList.remove("dragging");
         }}>
         <div className="mega-photos-row" style={{ transform: `translate(${pos[0]}px, ${pos[1]}px) scale(${zoom})` }}>
-          <PrizeImage name={`${prefix}_front.png`} alt={`${alt}, front`} />
-          <PrizeImage name={`${prefix}_back.png`} alt={`${alt}, back`} />
+          <PrizeImage name={`${prefix}_front`} alt={`${alt}, front`} full={zoom > 1 || screen.full} />
+          <PrizeImage name={`${prefix}_back`} alt={`${alt}, back`} full={zoom > 1 || screen.full} />
         </div>
       </div>
       <div className="mega-zoom" role="group" aria-label="Zoom the pictures">
@@ -950,25 +950,36 @@ function PrizePhotos({ prefix, alt }: { prefix: string; alt: string }) {
   );
 }
 
-/** A prize picture. It is behind the Preview role and /api answers only requests that carry X-EchoVR (scraper protection), which an
- *  <img> tag cannot send: so it is fetched with the header and shown from memory. */
-function PrizeImage({ name, alt }: { name: string; alt: string }) {
-  const [src, setSrc] = useState<string | null>(null);
-  useEffect(() => {
-    let url: string | null = null;
-    let live = true;
-    fetch(`/api/arena/image/${name}`, { headers: { "X-EchoVR": "1" } })
+/** The prize pictures this tab has fetched (file -> its blob: address), kept until it closes: the next player page, or the same
+ *  picture a second time on one page, shows them at once. Eight small files at most, 0.7 MB. */
+const prizePictures = new Map<string, Promise<string>>();
+
+/** It is behind the Preview role and /api answers only requests that carry X-EchoVR (scraper protection), which an <img> tag
+ *  cannot send: so a picture is fetched with the header and shown from memory. */
+function prizePicture(file: string): Promise<string> {
+  let url = prizePictures.get(file);
+  if (!url) {
+    url = fetch(`/api/arena/image/${file}`, { headers: { "X-EchoVR": "1" } })
       .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
-      .then((b) => {
-        url = URL.createObjectURL(b);
-        if (live) setSrc(url);
-      })
-      .catch(() => undefined);
+      .then((b) => URL.createObjectURL(b));
+    prizePictures.set(file, url);
+    url.catch(() => prizePictures.delete(file)); // asked for again the next time it is shown
+  }
+  return url;
+}
+
+/** A prize picture: the small one (31 KB, three times the card's size) until `full` asks for the 1200 px one (zoomed in, full
+ *  screen). The small one stays in view until the other has arrived. */
+function PrizeImage({ name, alt, full }: { name: string; alt: string; full: boolean }) {
+  const [src, setSrc] = useState<string | null>(null);
+  const file = `${name}${full ? "" : "_card"}.webp`;
+  useEffect(() => {
+    let live = true;
+    prizePicture(file).then((url) => live && setSrc(url), () => undefined);
     return () => {
       live = false;
-      if (url) URL.revokeObjectURL(url);
     };
-  }, [name]);
+  }, [file]);
   return src ? <img src={src} alt={alt} /> : <div className="mega-img-placeholder" role="img" aria-label={alt} />;
 }
 

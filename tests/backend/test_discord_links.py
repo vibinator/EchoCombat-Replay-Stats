@@ -179,3 +179,26 @@ def test_console_page_shows_unlinks_and_links(client, monkeypatch):
 
 def test_blocks_survive_a_rebuild():
     assert DiscordLinkBlock.__tablename__ in PRESERVED_TABLES
+
+
+def test_a_list_of_players_gets_the_same_answers_as_each_alone(client):
+    """The Console's player search asks for its whole list at once: the rules must stay those of discord_of."""
+    own, unlinked, taken, account, account2 = (str(10**17 + n) for n in range(5))
+    players(client, own, unlinked, taken, "linked", "main", "alt", "seen", "seen-alt", "refused", "nobody")
+    for n, (discord_id, replay) in enumerate(((account, "seen-alt"), (account, "refused"), (own, "main"), (account2, "main"), (None, "nobody"))):
+        seen(client, f"n{n}", discord_id, replay)
+    with client.app.state.sessionmaker() as db:
+        db.add_all([PlayerAlias(alias_user_id="alt", main_user_id="main", created_at="t"), PlayerAlias(alias_user_id="seen-alt", main_user_id="seen", created_at="t"),
+                    PlayerProfile(user_id="linked", discord_id=taken, linked_at="t", updated_at="t"),
+                    *(DiscordLinkBlock(user_id=u, discord_id=d, created_at=at) for u, d, at in (
+                        (unlinked, unlinked, "1"), ("refused", account, "1"), ("alt", own, "1"), ("main", account, "2")))])
+        db.commit()
+        mains = [own, unlinked, taken, "linked", "main", "seen", "refused", "nobody"]
+        found = discord_links.discords_of(db, mains)
+        assert found == {m: discord_links.discord_of(db, m) for m in mains} == {
+            own: (own, "player_id"), unlinked: None, taken: None, "linked": (taken, "profile"), "main": (account2, "seen"),
+            "seen": (account, "seen"), "refused": None, "nobody": None}
+        assert discord_links.blocks_of_each(db, mains) == {m: b for m in mains if (b := discord_links.blocks_of(db, m))} == {
+            unlinked: [unlinked], "refused": [account], "main": [account, own]}
+        assert discord_links.account_names(db, {own, account2, taken}) == {
+            d: discord_links.account_name(db, d) for d in (own, account2, taken)} == {own: "echo-n2", account2: "echo-n3", taken: None}

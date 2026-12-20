@@ -21,6 +21,7 @@ TABLES = ((ArenaCounted, ArenaPlayer), (NakamaCombatCounted, NakamaCombatPlayer)
 log = logging.getLogger("uvicorn.error")
 # a line as append() writes it: its key can be taken without parsing it (every start reads the whole journal)
 KEY = re.compile(r'\{"table": "(\w+)", "row": \{"match_id": "([^"\\]+)", "user_id": "([^"\\]+)", ')
+KEY_PART = re.compile(rb'\{"table": "(\w+", "row": \{"match_id": "[^"\\]+", "user_id": "[^"\\]+)", ')  # the same in one piece: _same()
 
 
 def _data(row) -> dict:
@@ -74,8 +75,30 @@ def put_back(db: Session, counted, player, row: dict, who: dict | None) -> bool:
     return True
 
 
+def _same(db: Session, folder: Path) -> bool:
+    """Do the journal and the database hold the same counted matches? At nearly every start they do, and there is nothing to
+    put back or to add. Compares only the keys, as they are written in the journal (SQLite puts its own together the same
+    way): 0.3 s for 162,000 on the dev PC; sync() without it took 0.7 s of every start, before the site could answer."""
+    whole, cut = set(), set()  # cut: a line that is not whole; what it was about must be there too
+    try:
+        with open(folder / FILE, "rb", buffering=1 << 20) as f:
+            for line in f:
+                if key := KEY_PART.match(line):
+                    (whole if line.endswith(b"}}\n") else cut).add(key[1])
+    except FileNotFoundError:
+        return False
+    keys = " UNION ALL ".join(
+        f"""SELECT CAST('{table}", "row": {{"match_id": "' || match_id || '", "user_id": "' || user_id AS BLOB) FROM {table}"""
+        for table in (counted.__tablename__ for counted, _ in TABLES))
+    have = {key for key, in db.connection().connection.cursor().execute(keys)}
+    return whole == have and cut <= have
+
+
 def sync(engine: Engine, folder: Path) -> int:
     """Returns how many counted matches the database got back from the journal."""
+    with Session(engine) as db:
+        if _same(db, folder):
+            return 0
     journal = read(folder)
     back = 0
     missing = []

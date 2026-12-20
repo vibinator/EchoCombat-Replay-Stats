@@ -84,7 +84,7 @@ def pictures(settings, db, user_ids: list[str]) -> dict[str, str]:
         show = linked[u].show_avatar if u in linked else choice.get(d, True)
         url = discord_names.avatar_for_id(settings, d) if show else None
         if show and not url:  # not in the member list: the saved lookup, never a Discord request; no default pictures
-            saved = auth.avatar_url(settings, d, ask=False)
+            saved = auth.avatar_url(settings, d, ask=False, size=auth.AVATAR_LIST_PX)
             url = saved if saved and "/embed/avatars/" not in saved else None
         if url:
             out[original] = url

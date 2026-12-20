@@ -52,30 +52,39 @@ def _most_complete(group: list):
     return max(group, key=lambda r: (r.duration_s, r.players, r.frame_count, -r.replay_id))
 
 
-def _refresh(db: Session, sessions_query) -> None:
+def _copies(db: Session, sessions_query) -> tuple[list[int], dict[int, int]]:
+    """(the matches of these sessions, {copy: the recording that counts instead})."""
     players = select(func.count()).where(MatchPlayer.match_id == Match.id).scalar_subquery()
     rows = db.execute(select(Match.id, Match.replay_id, Match.session_id, Match.started_at, Match.duration_s,
                              Match.frame_count, players.label("players")).where(Match.session_id.in_(sessions_query))).all()
-    db.execute(delete(DuplicateMatch).where(DuplicateMatch.match_id.in_([r.id for r in rows])))
     by_session = defaultdict(list)
     for r in rows:
         by_session[r.session_id].append(r)
+    copies = {}
     for recordings in by_session.values():
         for group in _groups(recordings) if len(recordings) > 1 else ():
             best = _most_complete(group)
-            db.add_all(DuplicateMatch(match_id=r.id, counted_match_id=best.id) for r in group if r is not best)
+            copies.update({r.id: best.id for r in group if r is not best})
+    return [r.id for r in rows], copies
 
 
 def refresh(db: Session, session_ids: Iterable[str]) -> None:
     """After a match of these sessions was saved or deleted: decide again which copies count. Caller commits."""
     ids = sorted(set(session_ids))
     if ids:
-        _refresh(db, ids)
+        matches, copies = _copies(db, ids)
+        db.execute(delete(DuplicateMatch).where(DuplicateMatch.match_id.in_(matches)))
+        db.add_all(DuplicateMatch(match_id=m, counted_match_id=best) for m, best in copies.items())
 
 
 def refresh_all(sessions: sessionmaker) -> None:
-    """Startup: every session recorded more than once (also fills the table on a database from before D13's revision)."""
+    """Startup: every session recorded more than once (also fills the table on a database from before D13's revision). Only
+    what differs is written: a row written again notes its month as changed (totals.py), so until 2026-12-19 every restart
+    worked out the sums of 22 months again, and pages were built without them until that was done."""
     with sessions() as db:
-        db.execute(delete(DuplicateMatch))
-        _refresh(db, select(Match.session_id).group_by(Match.session_id).having(func.count() > 1))
+        _, copies = _copies(db, select(Match.session_id).group_by(Match.session_id).having(func.count() > 1))
+        have = dict(db.execute(select(DuplicateMatch.match_id, DuplicateMatch.counted_match_id)).all())
+        for match_id in [m for m, best in have.items() if copies.get(m) != best]:
+            db.execute(delete(DuplicateMatch).where(DuplicateMatch.match_id == match_id))
+        db.add_all(DuplicateMatch(match_id=m, counted_match_id=best) for m, best in copies.items() if have.get(m) != best)
         db.commit()

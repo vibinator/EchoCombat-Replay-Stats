@@ -1170,6 +1170,11 @@ a.button.discord-login:hover {
 .menu-toggle {
   display: none;
 }
+/* the theme button's word before React has drawn the top bar (index.html) */
+:root:not([data-theme="light"]) .if-light,
+:root[data-theme="light"] .if-dark {
+  display: none;
+}
 a.button {
   display: inline-block;
   padding: 8px 14px;

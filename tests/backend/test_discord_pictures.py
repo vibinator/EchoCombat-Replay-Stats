@@ -69,14 +69,14 @@ def test_name_pictures_off_never_asks_for_the_member_list(tmp_path, fake_discord
     time.sleep(0.2)
     assert not any(p.endswith("/members") for p in calls)
     # pictures of known Discord ids still come, one by one (no privileged intent needed)
-    assert auth.avatar_url(s, USER) == f"https://cdn.discordapp.com/avatars/{USER}/abc123.png?size=256"
+    assert auth.avatar_url(s, USER) == f"https://cdn.discordapp.com/avatars/{USER}/abc123.webp?size=256"
 
 
 def test_picture_lookups_are_kept_a_day_and_survive_a_restart(tmp_path, fake_discord):
     calls, _ = fake_discord
     s = settings(tmp_path)
     url = auth.avatar_url(s, USER)
-    assert url.endswith("/abc123.png?size=256") and calls.count(f"/api/v10/users/{USER}") == 1
+    assert url.endswith("/abc123.webp?size=256") and calls.count(f"/api/v10/users/{USER}") == 1
     assert (tmp_path / "data" / auth.AVATAR_FILE).is_file()
     until = auth._avatars[USER][0]
     assert until - time.time() > 23 * 3600  # a day, not an hour
@@ -95,7 +95,7 @@ def test_a_damaged_cache_file_is_ignored(tmp_path, fake_discord):
     s = settings(tmp_path)
     (tmp_path / "data").mkdir(parents=True, exist_ok=True)
     (tmp_path / "data" / auth.AVATAR_FILE).write_text('{"avatars": {"../x": [9e99, "a"], "' + USER + '": [9e99, "../evil"]}')
-    assert auth.avatar_url(s, USER).endswith("/abc123.png?size=256")  # bad entries dropped, asked from Discord instead
+    assert auth.avatar_url(s, USER).endswith("/abc123.webp?size=256")  # bad entries dropped, asked from Discord instead
     assert "../x" not in auth._avatars
 
 
@@ -114,12 +114,12 @@ def test_lists_never_ask_discord_only_a_profile_page_does(tmp_path, fake_discord
         assert "max-age=300" in client.get("/api/avatars", params={"ids": USER}, headers=site).headers["cache-control"]
 
         profile = client.get(f"/api/profiles/{USER}", headers=site).json()  # someone opens the player's page
-        assert profile["avatar_url"].endswith(f"/{USER}/abc123.png?size=256")
+        assert profile["avatar_url"].endswith(f"/{USER}/abc123.webp?size=256")
         assert calls.count(f"/api/v10/users/{USER}") == 1
 
         before = len(calls)
         got = client.get("/api/avatars", params={"ids": USER}, headers=site).json()
-        assert got[USER].endswith(f"/{USER}/abc123.png?size=256")  # the list now shows it
+        assert got[USER].endswith(f"/{USER}/abc123.webp?size=128")  # the list now shows it
         auth._avatars[USER] = (time.time() - 10, auth._avatars[USER][1])  # older than a day
         assert client.get("/api/avatars", params={"ids": USER}, headers=site).json() == got  # still shown, not asked
         assert len(calls) == before

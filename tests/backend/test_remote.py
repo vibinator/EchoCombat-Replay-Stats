@@ -9,7 +9,7 @@ import replay_factory as rf
 from app_helpers import app_client, make_settings, write
 from sqlalchemy import select
 
-from backend import remote
+from backend import heatmaps3d, remote
 from backend.models import Match, Replay
 from backend.scanner import scan_once
 from backend.stats import STATS_VERSION
@@ -124,6 +124,10 @@ def test_the_pc_reads_a_replay_and_the_server_saves_it(client):
     processed = client.app.state.settings.processed_dir
     assert (processed / str(ids["dyson/a.echoreplay"]) / "tracks.bin").exists()  # heatmaps and the timeline work
     assert (processed / str(ids["dyson/a.echoreplay"]) / "tracks3d.bin").exists()  # and 3D playback
+    heights = processed / str(ids["dyson/a.echoreplay"]) / "heights.bin"  # made from what arrived, without reading the two again
+    made = heights.read_bytes()
+    heights.unlink()
+    assert heatmaps3d.save_heights(heights.with_name("tracks.bin"), heights.with_name("tracks3d.bin")) and heights.read_bytes() == made
     page = {"X-EchoVR": "1", "User-Agent": "Mozilla/5.0"}  # the website's own pages send these
     matches = client.get("/api/matches", headers=page).json()
     assert matches["total"] == 2 and all(m["duration_s"] > 0 for m in matches["items"])
