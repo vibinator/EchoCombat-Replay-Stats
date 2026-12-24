@@ -13,11 +13,11 @@ from fastapi.responses import JSONResponse
 from .. import api_keys, visibility
 from ..cache import cached
 from .derived import MAP_PATTERN, PERIODS, TEXT_MAX
-from .players import _get_player, _search_players
+from .players import _player_stats, _search_players
 
 router = APIRouter(prefix="/api/v1", tags=["public"])
 
-# what a player's stats share (players._profile); hidden win-loss stats are already left out by _get_player
+# what a player's stats share (players._profile); hidden win-loss stats are already left out by _player_stats
 STATS = ("games", "counted_games", "decided_games", "wins", "losses", "games_by_map", "games_by_mode", "hours_played",
          "deaths_est", "deaths_per_game_est", "avg_speed", "top_speed", "pct_stopped", "pct_upside_down", "pct_near_mate",
          "pct_near_enemy", "pct_left_early", "dominant_arm", "pct_left_arm", "payload_push_s", "payload_block_s", "emote_count")
@@ -71,7 +71,7 @@ def player_stats(request: Request, user_id: str, period: str = Query("all", patt
     if refusal := _check(request):
         return refusal
     v = visibility.public(request.app.state.sessionmaker)  # always the public view: hidden stats stay hidden
-    p = cached(request, "api_v1_player", (user_id, period, map, v), lambda: _get_player(request, user_id, period, map, v))
+    p = cached(request, "api_v1_player", (user_id, period, map, v), lambda: _player_stats(request, user_id, period, map, v))
     return {**{k: p.get(k) for k in PLAYER}, "stats": {k: p["stats"][k] for k in STATS if k in p["stats"]}}
 
 

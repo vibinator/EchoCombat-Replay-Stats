@@ -237,14 +237,41 @@ def get_player(
                            lambda: _get_player(request, user_id, period, map, v))
 
 
+def _find_player(db, user_id: str) -> Player:
+    """A merged id (D34) answers with its main player; the page then moves to the main player's address."""
+    if (alias := db.get(PlayerAlias, user_id)) is not None:
+        user_id = alias.main_user_id
+    player = db.scalar(select(Player).where(Player.user_id == user_id))
+    if player is None:
+        raise ApiError(404, "not_found", f"Player {user_id} not found")
+    return player
+
+
+def _latest_level(db, player_id: int) -> int | None:
+    return db.scalar(
+        select(MatchPlayer.level).join(Match, Match.id == MatchPlayer.match_id)
+        .where(MatchPlayer.player_id == player_id).order_by(Match.started_at.desc()).limit(1)
+    )
+
+
+def _player_stats(request: Request, user_id: str, period: str, map: str | None, v: visibility.View) -> dict:
+    """The part of _get_player the public API shares (api/public.py), without the rest of the page: the site averages,
+    gear, loadouts and recent matches were 9 in 10 of the database pages read, only to be thrown away, and on the NAS
+    a first answer could take longer than a script waits (2026-12-24)."""
+    with request.app.state.sessionmaker() as db:
+        player = _find_player(db, user_id)
+        stats = _profile(db, _filters(player.id, period, map), request.app.state.settings.counted_stats)
+        if v.hides(*visibility.ids(db, player.user_id)):
+            stats = visibility.without(stats)
+        return {"user_id": player.user_id, "name": player.name, "level": _latest_level(db, player.id),
+                "first_seen_at": player.first_seen_at, "last_seen_at": player.last_seen_at,
+                "period": period, "map": map, "stats": stats}
+
+
 def _get_player(request: Request, user_id: str, period: str, map: str | None, v: visibility.View = visibility.ALL_SHOWN) -> dict:
     with request.app.state.sessionmaker() as db:
-        # a merged id (D34) answers with its main player; the page then moves to the main player's address
-        if (alias := db.get(PlayerAlias, user_id)) is not None:
-            user_id = alias.main_user_id
-        player = db.scalar(select(Player).where(Player.user_id == user_id))
-        if player is None:
-            raise ApiError(404, "not_found", f"Player {user_id} not found")
+        player = _find_player(db, user_id)
+        user_id = player.user_id
         wl = not v.hides(*visibility.ids(db, user_id))
         where = _filters(player.id, period, map)
         stats = _profile(db, where, request.app.state.settings.counted_stats)
@@ -253,10 +280,7 @@ def _get_player(request: Request, user_id: str, period: str, map: str | None, v:
             stats = visibility.without(stats)
         ids = ids_of(db, player.user_id)
 
-        level = db.scalar(
-            select(MatchPlayer.level).join(Match, Match.id == MatchPlayer.match_id)
-            .where(MatchPlayer.player_id == player.id).order_by(Match.started_at.desc()).limit(1)
-        )
+        level = _latest_level(db, player.id)
         loadout_rows = db.execute(
             select(MatchPlayerLoadout.weapon, MatchPlayerLoadout.tacmod, MatchPlayerLoadout.ordnance,
                    func.sum(MatchPlayerLoadout.frames).label("frames"))

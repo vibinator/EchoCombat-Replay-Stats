@@ -1,5 +1,8 @@
 """The public player-stats API (/api/v1, user 2026-11-27): API keys from the admin console, profile stats only."""
 
+import sqlite3
+import time
+
 import replay_factory as rf
 from app_helpers import add, app_client, make_settings
 from sqlalchemy import select
@@ -19,6 +22,17 @@ def guarded(tmp_path, **overrides):
 def new_key(client, name="Stats bot") -> tuple[str, str]:
     with client.app.state.sessionmaker() as db:
         return api_keys.create(db, name, "test")
+
+
+def last_used(client, wait_s: float = 10) -> str | None:
+    """When the only key was last used; it is written beside the request, so it may come a moment later."""
+    until = time.monotonic() + wait_s
+    while True:
+        with client.app.state.sessionmaker() as db:
+            used = api_keys.listing(db)[0]["last_used_at"]
+        if used is not None or time.monotonic() > until:
+            return used
+        time.sleep(0.02)
 
 
 def test_player_stats_with_a_key(tmp_path):
@@ -43,9 +57,44 @@ def test_player_stats_with_a_key(tmp_path):
             # never kept by Cloudflare or a browser: a revoked key stops at once
             assert r.headers["cache-control"] == "private, no-store"
 
-        with client.app.state.sessionmaker() as db:
-            assert api_keys.listing(db)[0]["last_used_at"] is not None
+        assert last_used(client) is not None
         assert client.get("/api/v1/players/nobody", headers=SCRIPT | {"X-API-Key": key}).status_code == 404
+
+
+def test_builds_only_what_it_shares(tmp_path, monkeypatch):
+    """The same numbers as the player page, without working out the parts of the page the API leaves out."""
+    from backend.api import players
+    with guarded(tmp_path) as client:
+        add(client, {"dyson/a.echoreplay": rf.plain(rf.lines(5))})
+        user_id = client.get("/api/players", headers=BROWSER).json()["items"][0]["user_id"]
+        page = client.get(f"/api/players/{user_id}", headers=BROWSER).json()
+        _, key = new_key(client)
+
+        def not_needed(*args, **kwargs):
+            raise AssertionError("built for the public API, which does not share it")
+
+        for name in ("_site_averages", "_top_speed_match", "loadout", "match_summary"):
+            monkeypatch.setattr(players, name, not_needed)
+        monkeypatch.setattr(players.gear_use, "picks_of_player", not_needed)
+        body = client.get(f"/api/v1/players/{user_id}", headers=SCRIPT | {"X-API-Key": key}).json()
+        stats = body.pop("stats")
+        assert body == {k: page[k] for k in body}
+        assert stats and stats == {k: page["stats"][k] for k in stats}
+
+
+def test_answers_while_something_else_writes(tmp_path):
+    """Noting when a key was last used waits for other writers (up to 30 s); the answer does not."""
+    with guarded(tmp_path) as client:
+        _, key = new_key(client)
+        writer = sqlite3.connect(client.app.state.settings.db_path, isolation_level=None)
+        try:
+            writer.execute("BEGIN IMMEDIATE")
+            started = time.monotonic()
+            assert client.get("/api/v1/players", headers=SCRIPT | {"X-API-Key": key}).status_code == 200
+            assert time.monotonic() - started < 5
+        finally:
+            writer.close()  # rolls back
+        assert last_used(client, 30) is not None
 
 
 def test_no_key_wrong_key_revoked_key(tmp_path):
@@ -89,7 +138,6 @@ def test_hidden_win_loss_stays_hidden(tmp_path):
         _, key = new_key(client)
         assert "wins" in client.get(f"/api/v1/players/{user_id}", headers=SCRIPT | {"X-API-Key": key}).json()["stats"]
         console.cmd_hide_stats(client.app.state.sessionmaker, "win_loss", None, "")
-        import time
         time.sleep(2.1)  # visibility.TTL_S
         stats = client.get(f"/api/v1/players/{user_id}", headers=SCRIPT | {"X-API-Key": key}).json()["stats"]
         assert "wins" not in stats and "losses" not in stats and "games" in stats

@@ -11,6 +11,7 @@ import hmac
 import json
 import re
 import secrets
+import threading
 import time
 
 from sqlalchemy import select
@@ -111,11 +112,16 @@ def find(sessions, presented: str) -> dict | None:
 
 
 def touch(sessions, key_id: str) -> None:
-    """Remember when the key was last used (at most every TOUCH_EVERY_S); never makes a request fail."""
+    """Remember when the key was last used (at most every TOUCH_EVERY_S); never makes a request fail or wait: written
+    beside the request, as a write waits for whoever else is writing (up to db.BUSY_TIMEOUT_S, 30 s)."""
     now = time.monotonic()
     if now - _touched.get(key_id, -TOUCH_EVERY_S) < TOUCH_EVERY_S:
         return
     _touched[key_id] = now
+    threading.Thread(target=_write_last_used, args=(sessions, key_id), name="api-key-used", daemon=True).start()
+
+
+def _write_last_used(sessions, key_id: str) -> None:
     try:
         with sessions() as db:
             row = db.get(AppSetting, ROW + key_id)
