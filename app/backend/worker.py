@@ -14,7 +14,7 @@ from concurrent.futures import FIRST_COMPLETED, Executor, Future, ProcessPoolExe
 from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import delete, func, or_, select, text, update
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
 
@@ -233,8 +233,14 @@ def claim_queued(sessions: sessionmaker, count: int, server: bool = False) -> li
     Used by this server's own worker (`server=True`: nothing is claimed when remote processing is set to the PC only,
     checked in the same transaction so a mode switch cannot slip in between, Review BUG-5) and by the remote PC (remote.py)."""
     with sessions() as db:
-        if server and not remote.server_works(db):
-            return []
+        if server:
+            # The write lock first. A SELECT alone opens no transaction here (Python's sqlite3), so the check and the
+            # claim were two looks at the database: a switch to "PC only" and a new replay could land between them and
+            # this server read a replay meant for the PC (2026-12-27: tests/backend/test_remote.py, 7 runs in 12, once
+            # another thread was busy at the start).
+            db.execute(text("BEGIN IMMEDIATE"))
+            if not remote.server_works(db):
+                return []
         # admin console merges / repairs first (priority_replays), then the backlog, newest file first. Priority
         # replays go newest match first (user, 2026-10-31: a merged player's latest games are right first);
         # ones without a match yet (e.g. repairs) by newest file.

@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from parser import ReplayMeta
 
-from . import duplicates, gear_from_kills
+from . import duplicates, gear_fill
 from .aliases import alias_map
 from .models import Event, Match, MatchPlayer, MatchPlayerLoadout, Player
 from .stats import MatchStats, PlayerStats, quality
@@ -57,7 +57,7 @@ def _insert(db: Session, model, rows: list[dict]) -> None:
 
 def save_match(db: Session, replay_id: int, meta: ReplayMeta, stats: MatchStats, has_tracks: bool = False) -> Match:
     """Replaces the match this replay had."""
-    gear_from_kills.fill(stats)  # here, not in stats.finish: a remote PC's results (api/remote_worker.py) come this way too
+    gear_fill.at_save(stats, meta.session_id, replay_id)  # here, not in stats.finish: a remote PC's results (api/remote_worker.py) come this way too
     sessions = _delete_rows(db, replay_id)
     started_at = _iso(stats.started_at)
     match = Match(

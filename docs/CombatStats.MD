@@ -63,7 +63,8 @@ listed in `db.COMBAT_TABLES`: a column change drops and re-reads only these, nev
   separate, usually larger counter.
 - Times have no time zone (the recording PC's clock), the same clock as replay matches, so the Today / Week / Month filters match.
 - Weapon names: the game's lower-case symbols mapped to in-game names (`assault` Pulsar, `r15_ord_det` Detonator,
-  `scout_aoe` Comet blast...). Unknown symbols stay as written, raw `0x...` hashes unchanged.
+  `scout_aoe` Comet blast...). The reports' `Chain` is Blazar, a `0x...` hash of a loadout item gets the item's name,
+  and `0xffffffffffffffff` is the Attack Drone (2026.12.27.2; ReplayData, "Kill record"). Other symbols stay as written.
 - `weapon_value` in shot events is unconfirmed by the recorder's docs: not used.
 
 ## Where it shows

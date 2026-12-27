@@ -18,6 +18,52 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.12.27.2 — 07:22
+
+- **Empty weapons, ordnances and tac mods get their names from the game's equipment messages** (user, 27 Dec: "sure, 1,2,3,4";
+  Schmoculus's match 451323). The recorder keeps what each player picks (`events/<session>.json`, since 29 Nov). What a
+  player holds from one respawn to the next is the last pick before that respawn; it is used where it agrees with every
+  name the recording does give. Tried on names the recordings do give, as if they had not (769 matches): right for 99.90 %
+  of the time (weapon), 99.99 % (tac mod), 99.99 % (ordnance). The kills (2026.12.27.1) come second, for what is still
+  empty: older matches and weapons only.
+- On a copy of the live database of 27 Dec: 98 matches named from the messages and 371 from kills. Empty time in matches
+  since 29 Nov: weapon 5.7 h → 0.003 h, tac mod 2.3 h → 0.007 h, ordnance 6.6 h → 0.17 h. Over the whole archive: weapon
+  184 h → 132 h, tac mod 13.8 h → 11.5 h, ordnance 75.5 h → 69.1 h (the rest is from before there were messages or kill
+  records). The total gear time is the same to the frame.
+- Match 451323, before → after: Schmoculus Unknown / Threat Scanner / Unknown → **Starburst / Threat Scanner /
+  Translocator**; welsh Nova / Repair Matrix / Unknown → **Attack Drone**; luna's last 31 s Pulsar / Phase Shift / Unknown →
+  **Attack Drone**. Checked against the game's raw messages: all 13,840 messages of the 98 matches give the same three
+  items when their symbols are read with the site's table, and all 179 weapon kills made while a weapon named this way
+  was held name the same weapon in the replay's own kill record.
+- **The replay viewer's player list and the heatmaps by gear show the filled names** (the "not yet" of 2026.12.27.1): they
+  are written into the match's position file too, for names from the messages and from kills. The all-time and 30 / 90-day
+  map heat count again by themselves after the update (minutes, in the background; the cards show the old counts
+  meanwhile).
+- **Challenges:** nothing to change in the rules: all 22 items have their challenges (4 per weapon, 3 per ordnance and tac
+  mod), and they count the filled names like any other. Schmoculus: "I Use All the Loadouts" 61 → 66; welsh: Attack Drone
+  Ace silver, Attack Drone Swarm bronze. Attack Drone, Umbral Veil and Neutron are not among the 240 loadouts of "I Use
+  All the Loadouts", as before (2026-11-20).
+- **Combat cards: "Blazar" and "Attack Drone"** in the kills and deaths by weapon, where they said "Chain" (556 kills) and
+  `0xffffffffffffffff` (102 kills; the game gives the drone's kills no symbol). `0x0000000000000000` (31 deaths) is still
+  unknown.
+- **Aggressive repair no longer takes junk for the good copy.** Where both copies of a zip were damaged in the same
+  place, the junk bytes of one decoded without an error in about 1 case in 9 (into text with no line end), the reader took
+  them as the readable copy and did not say that frames were lost. It now wants a whole frame after such bytes. Found
+  through a test that passed or failed with the order the tests ran in (66 of 600 orders); it passes in all 600 now.
+- **"PC only" could still lose a replay to this server** in the instant the setting was switched on (the race of
+  7 Nov, BUG-5: its fix checked the setting and took the replay "in one transaction", but a read alone opens none). The
+  server now takes the database's write lock before it checks. It showed as `tests/backend/test_remote.py` failing in 7
+  runs of 12 once the new background thread was busy at the start; 0 of 40 now.
+- Not recovered: a life in which all three items are experimental. The recording names nothing there, so no gear time is
+  stored for it to put a name on; that needs the replays read again with the messages at hand (at most 1.8 h of the 315 h
+  since 29 Nov). In the viewer a name appears from the player's first respawn, not while they pick in the lobby.
+- It does not matter whether 2026.12.27.1 (uploaded 06:56) has run on the site: that version named weapons from kills in
+  the database only, and this one puts those into the position files once. Tried both ways on the copy: 469 position
+  files named from the untouched copy, 515 after 2026.12.27.1's fill (it names 424 matches by kills when it goes first).
+- **To do:** upload, wait for the build, Recreate. Nothing is read again. After the start the stored matches are named in
+  the background (about 1 min on the dev PC over the network; the log says "Gear named in stored matches" when it is
+  done) and the pages follow by themselves. Not tried: the Docker build, and a match coming in from the remote PC.
+
 ## 2026.12.27.1 — 01:43
 
 - **Experimental weapons without a name are credited where the player's kills name them** (Schmoculus on Discord, 26 Dec: "I Use

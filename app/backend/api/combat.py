@@ -17,7 +17,7 @@ from ..aliases import ids_of
 from ..cache import cached_response, current_stamp
 from ..combat import AWARDS, award_name
 from ..errors import ApiError
-from ..gear import ORDNANCES, WEAPONS
+from ..gear import ORDNANCES, WEAPONS, gear_code
 from ..models import CombatFile, CombatMatch, CombatPlayer, Match, PlayerAlias
 from .derived import MAP_PATTERN, PERIODS, ID_MAX, period_start, ratio, window_key
 
@@ -63,14 +63,20 @@ def _list(text: str | None) -> list:
 
 
 UNKNOWN_WEAPON = "Unknown weapon"
+NO_SYMBOL = "0xffffffffffffffff"
 
 
 def weapon_code(code: str) -> str:
     """The weapon or ordnance a damage source belongs to: blaster_cone -> blaster, rocket_aoe -> rocket, scout_aoe -> scout,
     r15_ord_det -> det. User, 2026-11-20: Nova and Nova cone are the same weapon, and the Meteor and Comet splash go with
-    their weapon too ("Merge like Nova")."""
-    if code in ("?", "") or code.startswith("0x"):
-        return code or "?"
+    their weapon too ("Merge like Nova"). The reports spell Blazar "Chain" (556 kills to 2026-12-27), and a symbol is
+    turned into its code where it is one of the 22 items. NO_SYMBOL is the Attack Drone: the game gives its kills no symbol
+    (102 kills; in all 28 where the recorder's equipment messages say what the killer carried, it was the drone)."""
+    if code in ("?", ""):
+        return "?"
+    if code[:2].lower() == "0x":
+        return "drone" if code.lower() == NO_SYMBOL else gear_code(code)
+    code = code.lower()
     for tail in ("_aoe", "_cone"):
         code = code.removesuffix(tail)
     return code.removeprefix("r15_ord_")
@@ -81,11 +87,11 @@ def weapon_name(code: str) -> str:
     Anything unknown keeps its symbol, tidied up (a raw 0x... hash stays as it is). "?" is the recorder's mark for a shot whose
     replay frame named no weapon (the field is empty in up to 37 % of player-frames, docs/ReplayData.MD): 15 % of all shots
     on 2026-11-16, up to 68 % of one player's (user, 2026-11-20: a bare "?" on a profile)."""
-    if code in ("?", ""):
-        return UNKNOWN_WEAPON
-    if code.startswith("0x"):
-        return code
     key = weapon_code(code)
+    if key == "?":
+        return UNKNOWN_WEAPON
+    if key.startswith("0x"):
+        return key
     gear = WEAPONS.get(key) or ORDNANCES.get(key)
     return gear.display_name if gear else key.replace("_", " ").capitalize()
 

@@ -461,3 +461,20 @@ def test_counted_again_once_the_archive_has_been_read_again(client, monkeypatch)
         db.commit()
     heat.pending_at = 0.0
     assert not heat._reread_pending()
+
+
+def test_counted_again_once_gear_was_named_in_position_files(client):
+    """Gear a recording left empty gets its name later, also in position files the heat has counted (gear_fill.py): the
+    heat is told how many, and counts made before that are due again; nobody has to delete its file."""
+    client.get("/api/overview/map-heat")
+    heat = client.app.state.map_heat
+    assert not heat.due()
+    before = heat.revision
+    try:
+        map_heat.set_refills(3)
+        assert heat.due()
+        client.get("/api/overview/map-heat")
+        assert heat.counted_stats == map_heat.counted_under() and heat.counted_stats.endswith("+3")
+        assert not heat.due() and heat.revision > before
+    finally:
+        map_heat.set_refills(0)

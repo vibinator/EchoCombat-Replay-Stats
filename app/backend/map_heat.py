@@ -62,6 +62,10 @@ added, those that fell out of the range taken away again: the same two steps as 
 counts would triple the memory, so a range is only held while it is looked at: loaded from its file on the first
 request (well under a second) and let go after IDLE_S without one. Its answers stay in the response cache meanwhile.
 
+The same happens when gear gets a name in position files that were counted already (gear_fill.py, 2026-12-27: what a
+recording left empty, named later): `set_refills` is told how many, the number is part of what the counts were "made
+under" (counted_under), and counts made under another number are due again.
+
 Delete the file to build it again from nothing (also done when FORMAT, the cell size, a map's extents or the gear
 tables change)."""
 
@@ -140,6 +144,20 @@ RANGES = (0, 90, 30)  # days back from today a heat can be asked for; 0 = all ti
 IDLE_S = 600  # a time range's counts are let go this long after the last request for them
 UPSIDE_ROLL = (64, 192)  # tracks3d roll (256 steps, 128 = upside down): from a quarter turn either way
 POSE_MIN_VERSION = 3  # of tracks3d.bin: the first with the roll
+
+
+_refills = 0  # position files of stored matches whose gear was named after they were written (gear_fill.py)
+
+
+def set_refills(count: int) -> None:
+    global _refills
+    _refills = count
+
+
+def counted_under() -> str:
+    """What counts are valid for: the stats version, and how many position files have had gear named since (none: the
+    stats version alone, as the files saved before 2026-12-27 have it)."""
+    return f"{STATS_VERSION}+{_refills}" if _refills else STATS_VERSION
 
 
 def _shape(map_: str) -> tuple[int, int]:
@@ -562,6 +580,7 @@ class MapHeat:
         self.tried_at = 0.0
         self.loaded = False
         self.fresh: bool | None = None  # True: this is the second file of a recount (_recount)
+        self.under = ""  # counted_under() when the running update began
 
     # -- file ---------------------------------------------------------------------------------------------------
 
@@ -585,7 +604,7 @@ class MapHeat:
                 if any(counts[m].shape != self.counts[m].shape for m in counts):
                     return  # a map's extents changed
                 made_under = str(saved["made_under"]) if "made_under" in saved.files else ""
-                if self.fresh and made_under != STATS_VERSION:
+                if self.fresh and made_under != counted_under():
                     return  # a recount begun before the stats changed: begin again
                 payload = {m: saved[f"payload_{m}"] for m in self.payload}
                 if any(payload[m].shape != self.payload[m].shape for m in payload):
@@ -610,7 +629,7 @@ class MapHeat:
         np.savez_compressed(
             buffer, format=np.int64(FORMAT), cell_m=np.float64(CELL_M), maps=np.array(maps), layers=np.array(LAYERS),
             updated_on=np.array(self.updated_on or ""),
-            stats_version=np.array(self.counted_stats), made_under=np.array(STATS_VERSION),
+            stats_version=np.array(self.counted_stats), made_under=np.array(self.under or counted_under()),
             replay_ids=np.fromiter(self.included.keys(), dtype=np.int64, count=len(self.included)),
             replay_maps=np.fromiter((index[m] for m in self.included.values()), dtype=np.int8, count=len(self.included)),
             pose_ids=np.fromiter(self.posed, dtype=np.int64, count=len(self.posed)),
@@ -638,10 +657,11 @@ class MapHeat:
             if not self.loaded:
                 with self.lock:
                     self._load()
+            self.under = under = counted_under()  # as it is now: gear named while this runs makes the counts due again
             if not self.days and self.updated_on is not None and self.fresh is None:
                 self._recount()
                 return
-            if self.days and self.updated_on is not None and self.counted_stats != STATS_VERSION:
+            if self.days and self.updated_on is not None and self.counted_stats != under:
                 with self.lock:  # a time range after a re-read: from nothing (seconds), not only what is new
                     self._empty()
                     self.revision += 1
@@ -658,7 +678,7 @@ class MapHeat:
                     self._apply(new[start:start + BATCH], 1)
                 with self.lock:
                     self.updated_on = date.today().isoformat()
-                    self.counted_stats = "" if self._reread_pending(ask=True) else STATS_VERSION
+                    self.counted_stats = "" if self._reread_pending(ask=True) else under
                     self.revision += 1
                     self._save()
             finally:
@@ -782,7 +802,7 @@ class MapHeat:
         if self.updated_on is None or self.updated_on[:same] != date.today().isoformat()[:same]:
             return True
         # counted before (or while) the archive was read again under new stats: again, once that has finished
-        return self.counted_stats != STATS_VERSION and not self._reread_pending()
+        return self.counted_stats != counted_under() and not self._reread_pending()
 
     def release_if_idle(self) -> None:
         """A time range nobody has asked for in IDLE_S gives its counts back (they are in its file). All time stays."""

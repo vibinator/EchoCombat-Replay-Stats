@@ -9,8 +9,10 @@ Checked on the matches since 4 November that do name them, as if they had not: 9
 69 % of the empty time gets a weapon. The rest stays empty and is shown as "Unknown (experimental)" (gear.UNKNOWN).
 Empty ordnances and tac mods are left alone: too few kills name an ordnance, and none a tac mod.
 
-Used for every match saved (persist.save_match) and, at startup, for the matches already stored (backfill): both from the
-stored events, so no replay is read again and STATS_VERSION stays. A filled gear change keeps `weapon_from: "kills"`."""
+Used for every match saved and, after every start, for the matches already stored (backfill): both from the stored
+events, so no replay is read again and STATS_VERSION stays. A filled gear change keeps `weapon_from: "kills"`. Both are
+called by gear_fill.py, after the recorder's equipment messages have named what they can (gear_from_equipment.py: all
+three slots and more often right, but only for matches since 2026-11-29)."""
 
 import json
 from bisect import bisect_right
@@ -49,8 +51,9 @@ def _fill_change(data: dict, known: dict[tuple[str, str], str]) -> dict | None:
     return {**data, "weapon": weapon, SOURCE: "kills"} if weapon else None
 
 
-def fill(stats) -> None:
-    """The same in a match about to be saved (MatchStats): the gear time per player and the gear-change events."""
+def fill(stats) -> dict[str, dict[tuple[str, str], str]]:
+    """The same in a match about to be saved (MatchStats): the gear time per player and the gear-change events. Returns
+    what was found, per user id (for the position file)."""
     changes, kills = defaultdict(list), defaultdict(list)
     for e in stats.events:
         if e.type == "loadout_change":
@@ -58,8 +61,6 @@ def fill(stats) -> None:
         elif e.type == "death_est" and e.data and e.data.get("by"):
             kills[e.data["by"]].append((e.frame, e.data.get("with")))
     known = {u: k for u, killed in kills.items() if (k := weapons_for(changes.get(u, []), killed))}
-    if not known:
-        return
     for p in stats.players:
         if p.user_id in known:
             loadouts: dict[tuple[str, str, str], int] = {}
@@ -70,12 +71,14 @@ def fill(stats) -> None:
     for e in stats.events:
         if e.type == "loadout_change" and e.user_id in known:
             e.data = _fill_change(e.data, known[e.user_id]) or e.data
+    return known
 
 
-def backfill(engine: Engine) -> int:
-    """The matches already stored, at every start: only those with an empty weapon and a kill record are looked at, and
-    a match filled in once has nothing left to fill. Returns how many matches changed. Their replays get a new
-    processed_at, so kept answers are built again (cache.data_stamp); the totals note their months by trigger."""
+def backfill(engine: Engine) -> list[tuple[int, int, dict[tuple[str, str], str]]]:
+    """The matches already stored, after every start: only those with an empty weapon and a kill record are looked at,
+    and a match filled in once has nothing left to fill. Returns (match, player row, what was found) for each player
+    whose gear time changed. Their replays get a new processed_at, so kept answers are built again (cache.data_stamp);
+    the totals note their months by trigger."""
     with engine.begin() as conn:
         # ix_loadouts_gear starts with the weapon: only the rows without one are read
         empty = conn.execute(text("SELECT DISTINCT match_id, player_id FROM match_player_loadouts WHERE weapon = ''")).all()
@@ -83,7 +86,7 @@ def backfill(engine: Engine) -> int:
         for match_id, player_id in empty:
             players[match_id].add(player_id)
         if not players:
-            return 0
+            return []
         kills = defaultdict(list)
         # A merged player's kills carry the raw id of the account that played, their rows the main player's (aliases.py).
         # Both accounts in one match keep their own rows there: then a kill is only the account's own
@@ -99,7 +102,7 @@ def backfill(engine: Engine) -> int:
             player_id = own_id if own_row else main_id
             if player_id in players[match_id]:
                 kills[match_id, player_id].append((frame, code))
-        changed = set()
+        changed, named = set(), []
         for (match_id, player_id), killed in kills.items():
             who = {"m": match_id, "p": player_id}
             rows = conn.execute(text("SELECT id, frame, data FROM events WHERE type = 'loadout_change' AND player_id = :p "
@@ -118,6 +121,8 @@ def backfill(engine: Engine) -> int:
                 conn.execute(text(f"DELETE FROM match_player_loadouts {empty_row}" if added else
                                   f"UPDATE match_player_loadouts SET weapon = :w {empty_row}"), combo)
                 changed.add(match_id)
+            if known:
+                named.append((match_id, player_id, known))
             for (event_id, _, _), (_, data) in zip(rows, changes):
                 if (filled := _fill_change(data, known)) is not None:
                     conn.execute(text("UPDATE events SET data = :d WHERE id = :id"), {"d": json.dumps(filled), "id": event_id})
@@ -126,4 +131,4 @@ def backfill(engine: Engine) -> int:
             now = utcnow()
             conn.execute(text("UPDATE replays SET processed_at = :now WHERE id = (SELECT replay_id FROM matches WHERE id = :m)"),
                          [{"now": now, "m": m} for m in sorted(changed)])
-        return len(changed)
+        return named

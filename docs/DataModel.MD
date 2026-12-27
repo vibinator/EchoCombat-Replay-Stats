@@ -112,9 +112,9 @@ Index: `(status, source_mtime)` for newest-first claiming. Files removed from th
 |---|---|---|
 | match_id | INTEGER FK → matches ON DELETE CASCADE | PK part |
 | player_id | INTEGER FK → players | PK part |
-| weapon | TEXT NOT NULL | PK part; `""` = not named by the recording; filled in from the player's kills where they agree (`gear_from_kills.py`, D74; the `loadout_change` event then has `weapon_from: "kills"`) |
-| tacmod | TEXT NOT NULL | PK part |
-| ordnance | TEXT NOT NULL | PK part |
+| weapon | TEXT NOT NULL | PK part; `""` = not named by the recording. Named afterwards where it can be (`gear_fill.py`): from the recorder's equipment messages (D75; the `loadout_change` event then has `weapon_from: "equipment"`), else from the player's kills where they agree (D74; `weapon_from: "kills"`) |
+| tacmod | TEXT NOT NULL | PK part; `""` as for the weapon, named from the equipment messages only (`tacmod_from: "equipment"`) |
+| ordnance | TEXT NOT NULL | PK part; as the tac mod (`ordnance_from: "equipment"`) |
 | frames | INTEGER NOT NULL | in-bounds frames using this combo |
 
 ### events — timeline
@@ -189,7 +189,7 @@ No table: computed from `match_players` + loadouts + `matches` on request (`back
 ## Kept across rebuilds (not derived from the share)
 | Table | Columns | Purpose |
 |---|---|---|
-| app_settings | key PK, value, updated_at | Admin settings: `challenge_start`, `challenge_end` (D33) |
+| app_settings | key PK, value, updated_at | Admin settings: `challenge_start`, `challenge_end` (D33). Also two notes of `gear_fill.py` (D75): `gear_fill_equipment_through` (highest match id whose equipment messages were looked at; later matches were looked at when saved) and `gear_fill_refills` (position files of stored matches that got names; the map heat counts again when it grows), and `gear_fill_kill_files` (1 once the matches 2026.12.27.1 named from kills in the database only are named in their position files too) |
 | player_aliases | alias_user_id PK, main_user_id (index), created_at | Player merges, applied in `save_match` (D34) |
 | discord_link_blocks | user_id + discord_id PK, created_at | Discord accounts an admin took off a player: never linked again automatically (`discord_links.py`) |
 | league_members | discord_id PK, joined_at, team_at, played_at, won_at, sub_at, roster_at, sub_role_at, last_seen_at, archive_checked, varsity_checked | Echo Combat George League, Rookie and Varsity League, read from ecgleague.com every hour (`league.py`, header `X-ECGL-League: rookie` / `main`): when each Discord account was first seen on a team roster (`roster_at`), with the League Sub role (`sub_role_at`), and with a match played / won (any season, either league). The cards for the five George League Specials come from those (`league.settle`): Join and Team = roster and a match played, Sub = role and a match played. `archive_checked` / `varsity_checked`: earlier Rookie / Varsity seasons read. Kept across rebuilds; no names stored |

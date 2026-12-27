@@ -7,7 +7,7 @@ path is in middleware.WRITES / BOT. Console routes need auth.has_console; profil
 
 | Method | Path | Handler | Where | Purpose |
 |---|---|---|---|---|
-| GET | `/achievements/custom/{name}` | custom_icon | app/backend/main.py:261 | Icons uploaded on the Console page (D43). Before the site mount, which serves the built-in ones. |
+| GET | `/achievements/custom/{name}` | custom_icon | app/backend/main.py:268 | Icons uploaded on the Console page (D43). Before the site mount, which serves the built-in ones. |
 | GET | `/api/achievements` | list_achievements | app/backend/api/achievements.py:661 | The rule catalogue with rarity: share of the players taking part (10+ counted games in the challenge period, |
 | GET | `/api/achievements/recent` | recent_unlocks | app/backend/api/achievements.py:733 | Latest 100 % completions by players active in the last 30 days of the archive. |
 | POST | `/api/admin/achievements/{rule_id}/icon` | upload_icon | app/backend/api/admin.py:53 | Body = the PNG file itself (Content-Type: image/png). Stored, then used for this achievement. |
@@ -64,14 +64,14 @@ path is in middleware.WRITES / BOT. Console routes need auth.has_console; profil
 | POST | `/api/cloud/trash/restore` | trash_restore | app/backend/api/cloud.py:297 |  |
 | POST | `/api/cloud/upload` | upload | app/backend/api/cloud.py:350 |  |
 | GET | `/api/cloud/upload/status` | upload_status | app/backend/api/cloud.py:326 | How much of this upload the server already has (user, 2026-11-10: an interrupted upload continues where it |
-| GET | `/api/combat/awards` | award_options | app/backend/api/combat.py:176 | The game's end-of-match awards and how each is earned (no thresholds: the top player of the stat gets the card |
-| GET | `/api/combat/leaderboard` | leaderboard | app/backend/api/combat.py:257 |  |
-| GET | `/api/combat/matches` | matches | app/backend/api/combat.py:314 |  |
-| GET | `/api/combat/matches/{session_id}` | match | app/backend/api/combat.py:338 |  |
-| GET | `/api/combat/players/{user_id}` | player | app/backend/api/combat.py:182 |  |
-| GET | `/api/combat/stats` | stat_options | app/backend/api/combat.py:171 |  |
-| GET | `/api/combat/summary` | summary | app/backend/api/combat.py:158 |  |
-| GET | `/api/health` | health | app/backend/main.py:257 |  |
+| GET | `/api/combat/awards` | award_options | app/backend/api/combat.py:182 | The game's end-of-match awards and how each is earned (no thresholds: the top player of the stat gets the card |
+| GET | `/api/combat/leaderboard` | leaderboard | app/backend/api/combat.py:263 |  |
+| GET | `/api/combat/matches` | matches | app/backend/api/combat.py:320 |  |
+| GET | `/api/combat/matches/{session_id}` | match | app/backend/api/combat.py:344 |  |
+| GET | `/api/combat/players/{user_id}` | player | app/backend/api/combat.py:188 |  |
+| GET | `/api/combat/stats` | stat_options | app/backend/api/combat.py:177 |  |
+| GET | `/api/combat/summary` | summary | app/backend/api/combat.py:164 |  |
+| GET | `/api/health` | health | app/backend/main.py:264 |  |
 | GET | `/api/import` | import_status | app/backend/api/imports.py:24 | Import progress, broken down by what each replay produces. |
 | GET | `/api/leaderboard` | leaderboard | app/backend/api/leaderboard.py:261 |  |
 | GET | `/api/leaderboard/achievers` | achievers | app/backend/api/leaderboard.py:362 | The top of the achievements ranking with facts about each player: challenges completed, medals, gold or better |
@@ -84,12 +84,12 @@ path is in middleware.WRITES / BOT. Console routes need auth.has_console; profil
 | GET | `/api/matches/thumbnails` | get_thumbnails | app/backend/api/matches.py:194 | Team heat over the minimap for a page of match cards, as PNG data URLs keyed by match id (matches without |
 | GET | `/api/matches/{match_id}` | get_match | app/backend/api/matches.py:262 |  |
 | GET | `/api/matches/{match_id}/events` | get_events | app/backend/api/matches.py:347 |  |
-| GET | `/api/matches/{match_id}/export` | export_match | app/backend/api/matches.py:502 |  |
-| GET | `/api/matches/{match_id}/heatmap` | get_match_heatmap | app/backend/api/matches.py:408 |  |
-| GET | `/api/matches/{match_id}/heatmap3d` | get_match_heatmap3d | app/backend/api/matches.py:445 |  |
-| GET | `/api/matches/{match_id}/playback` | get_playback | app/backend/api/matches.py:512 | Player positions at 2 Hz in minimap image space (u, v in 0..1; null = absent / off the image), |
-| GET | `/api/matches/{match_id}/playback3d` | get_playback3d | app/backend/api/matches.py:644 | Head positions (decimetres), facing (yaw 0-255, pitch degrees), team and hands (relative to the head, 2 cm ste |
-| GET | `/api/matches/{match_id}/timeline` | get_timeline | app/backend/api/matches.py:390 | Objective progress (2 Hz) + events, for the match timeline. |
+| GET | `/api/matches/{match_id}/export` | export_match | app/backend/api/matches.py:503 |  |
+| GET | `/api/matches/{match_id}/heatmap` | get_match_heatmap | app/backend/api/matches.py:409 |  |
+| GET | `/api/matches/{match_id}/heatmap3d` | get_match_heatmap3d | app/backend/api/matches.py:446 |  |
+| GET | `/api/matches/{match_id}/playback` | get_playback | app/backend/api/matches.py:513 | Player positions at 2 Hz in minimap image space (u, v in 0..1; null = absent / off the image), |
+| GET | `/api/matches/{match_id}/playback3d` | get_playback3d | app/backend/api/matches.py:645 | Head positions (decimetres), facing (yaw 0-255, pitch degrees), team and hands (relative to the head, 2 cm ste |
+| GET | `/api/matches/{match_id}/timeline` | get_timeline | app/backend/api/matches.py:391 | Objective progress (2 Hz) + events, for the match timeline. |
 | GET | `/api/overview` | overview | app/backend/api/overview.py:24 | Archive totals, today / this week, most-played map, top players this week, latest matches. |
 | GET | `/api/overview/activity` | activity | app/backend/api/overview.py:253 | Matches per period over the whole archive (recorder-local dates), split by map for the stacked chart. |
 | GET | `/api/overview/last-match` | last_match | app/backend/api/overview.py:176 | When the newest match ended, for the home page's "Last match" card: the overview is rebuilt at most every |

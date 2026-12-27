@@ -239,6 +239,62 @@ def write(path: Path, tracks: Tracks | bytes) -> None:
     os.replace(tmp, path)
 
 
+GEAR_COLUMNS = (("weapons", 0), ("tacmods", 2), ("ordnances", 3))  # header list, byte column after x and z; in loadout order
+
+
+def fill_gear(path: Path, spans: Iterable[tuple[str, float, float, tuple[str, str, str]]]) -> int:
+    """Names gear the recording left empty, in a file already written (backend/gear_fill.py: the replay viewer's player
+    list and the heatmaps by gear read these files, not the database). `spans`: (user id, from, to in seconds since
+    the match started, (weapon, tacmod, ordnance) held). A sample takes the names it has none for, when the player is
+    there and what it does name is the same as in the span: so a span that is a little early or late, or one meant for
+    another loadout, changes nothing. Returns how many names were put in; 0 also when there is no such file or it is of
+    version 1 (no tac mod, no ordnance)."""
+    try:
+        raw = zlib.decompress(path.read_bytes())
+        (length,) = struct.unpack_from("<I", raw)
+        header = json.loads(raw[4 : 4 + length])
+    except (OSError, zlib.error, struct.error, ValueError):
+        return 0
+    version, n, ids = header.get("version", 1), header["samples"], header["players"]
+    if version < 2:
+        return 0
+    hz = header.get("hz", HZ)
+    width = n * (4 + (4 if version < 3 else 5))  # bytes of one player
+    block = bytearray(raw[4 + length :])
+    codes = [header.setdefault(key, []) for key, _ in GEAR_COLUMNS]
+    changed = 0
+    for user_id, start_s, end_s, held in spans:
+        if user_id not in ids:
+            continue
+        base = ids.index(user_id) * width + 4 * n
+        columns = [base + column * n for _, column in GEAR_COLUMNS]
+        first = max(0, math.ceil(start_s * hz))
+        last = n if end_s == math.inf else min(n, math.ceil(end_s * hz))
+        for i in range(first, last):
+            if block[base + n + i] == ABSENT:
+                continue
+            now = [block[at + i] for at in columns]
+            if any(index != NO_WEAPON and (index >= len(codes[k]) or codes[k][index] != held[k]) for k, index in enumerate(now)):
+                continue
+            for k, index in enumerate(now):
+                if index == NO_WEAPON and held[k]:
+                    if held[k] not in codes[k]:
+                        if len(codes[k]) >= NO_WEAPON:
+                            continue
+                        codes[k].append(held[k])
+                    block[columns[k] + i] = codes[k].index(held[k])
+                    changed += 1
+    if changed:
+        head = json.dumps(header, separators=(",", ":")).encode()
+        tmp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+        try:
+            tmp.write_bytes(zlib.compress(struct.pack("<I", len(head)) + head + bytes(block), 6))
+            os.replace(tmp, path)
+        finally:
+            tmp.unlink(missing_ok=True)
+    return changed
+
+
 # Decoded tracks kept in RAM (D49): player heatmaps read up to 5000 files per request. Least recently used first
 # out once over the limit; keyed on the file's mtime + size, so a reprocessed replay is read again. Callers never
 # change what read() returns, so one decoded copy is shared.

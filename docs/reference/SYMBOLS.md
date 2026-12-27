@@ -52,9 +52,9 @@ Small Discord pictures for the name lists (user, 2026-11-06): Players, Leaderboa
 Open Cloud endpoints (cloud.py): Discord login + the Cloud view / Cloud edit permission (Permissions page).
 - `WRITE_BLOCK`:27 / **class BigBlockFileResponse**:30 / _audit:34 / _enter:41 / _deny:54 / _fail:64 / listing:70 / download:127 / **class Target**:150 / make_folder:158 / _whole:187 / rename:206 / **class Move**:227 / move:233 / delete:254 / _require_console:269 / trash:282 / **class TrashChoice**:292 / trash_restore:298 / trash_purge:311 / upload_status:327 / _may_upload:338 / upload:351 / quarantine:436 / quarantine_delete:446 / quarantine_release:457 / scan_all:470 / _admin:488 / _names:499 / _rule_state:505 / _named:522 / who_gets_in:530 / whole_cloud_access:547 / change_whole_cloud_access:553 / all_permissions:567 / `SEARCHES_PER_MIN`:588 / _search_budget:592 / people:602 / item_permissions:641 / **class Rule**:650 / set_item_permissions:657 / audit_log:696
 
-### `app/backend/api/combat.py` (379 lines)
+### `app/backend/api/combat.py` (385 lines)
 Combat stats endpoints (user, 2026-11-04): the game's own counters and the event-log numbers from the recorder's match
-- `PERIOD_PATTERN`:26 / `USER_PATH`:27 / `SESSION_PATH`:28 / `RECENT_MATCHES`:29 / `MIN_GAMES_DEFAULT`:30 / award_info:52 / _list:57 / `UNKNOWN_WEAPON`:65 / weapon_code:68 / weapon_name:79 / _weapons:93 / _main_user:101 / _where:106 / _json:115 / _rates:123 / `STAMP_TTL_S`:136 / combat_stamp:140 / _kept:153 / summary:159 / _summary:163 / stat_options:172 / award_options:177 / player:183 / _player:188 / leaderboard:258 / _leaderboard:266 / matches:315 / _matches:321 / match:339 / _match:343
+- `PERIOD_PATTERN`:26 / `USER_PATH`:27 / `SESSION_PATH`:28 / `RECENT_MATCHES`:29 / `MIN_GAMES_DEFAULT`:30 / award_info:52 / _list:57 / `UNKNOWN_WEAPON`:65 / `NO_SYMBOL`:66 / weapon_code:69 / weapon_name:85 / _weapons:99 / _main_user:107 / _where:112 / _json:121 / _rates:129 / `STAMP_TTL_S`:142 / combat_stamp:146 / _kept:159 / summary:165 / _summary:169 / stat_options:178 / award_options:183 / player:189 / _player:194 / leaderboard:264 / _leaderboard:272 / matches:321 / _matches:327 / match:345 / _match:349
 
 ### `app/backend/api/console.py` (305 lines)
 Console page (D45): admin.bat on the website, for Discord members with a role from ECHOVR_DISCORD_PREVIEW_ROLES.
@@ -75,8 +75,8 @@ File-download responses for exports (CSV / JSON). Built in memory: exports are s
 Leaderboard (D15): the profile aggregates grouped by player, ranked by one stat.
 - `WIN_LOSS_STATS`:24 / `STATS`:26 / `GAMES_OF`:50 / `GROUPS`:53 / `HINTS`:64 / _aggregate:75 / _aggregate_totals:110 / _window:136 / _where:150 / _aggregate_rows:167 / _summary:177 / _values:188 / _rank:213 / _order:219 / `SORTS`:224 / _resort:227 / list_stats:244 / leaderboard:262 / _leaderboard:298 / _by_complete:348 / achievers:363 / list_gear:380 / `OVERVIEW_TOP`:387 / overview:391 / _overview:405 / `RECORDS_TOP`:431 / `RECORD_SCAN`:432 / `_METRES`:433 / `_IN_BOUNDS_S`:434 / `RECORDS`:436 / `_DIGITS`:447 / records:451 / _records:463
 
-### `app/backend/api/matches.py` (732 lines)
-- player_counts:36 / list_matches:44 / `CLOSE_LEFT_S`:66 / `STOMP_LEFT_S`:67 / `CLOSENESS`:71 / `FULL_LOBBY`:80 / _filtered:83 / _list_matches:114 / match_cards:124 / matches_summary:153 / _summary:170 / `MAX_THUMBNAILS`:190 / get_thumbnails:195 / _thumbnails:204 / _thumbnail:215 / _thumbnail_for:224 / player_row:230 / get_match:263 / match_detail:267 / story:318 / repair_note:335 / get_events:348 / _event_data:367 / _match_or_404:376 / _tracks:383 / get_timeline:391 / _timeline:396 / `MATCH_HEATMAP_MODES`:405 / get_match_heatmap:409 / _match_heatmap:423 / get_match_heatmap3d:446 / _match_heatmap3d:458 / `EXPORT_COLUMNS`:483 / export_rows:490 / export_match:503 / get_playback:513 / _playback:519 / `PLAYBACK_EVENTS`:555 / `MAPS_3D`:557 / `PAYLOAD_MODEL_MAPS`:558 / `MODEL_DIRS`:559 / `BUILD_WAIT_S`:560 / `MAX_BUILD_WAITERS`:561 / `FAILED_TTL_S`:562 / _recently_failed:569 / _remember_failure:574 / _tracks3d:583 / get_playback3d:645 / _playback3d:652 / model_url:680 / _map_objects:688 / _gear_names:705 / _speeds:709 / _loadout_runs:722
+### `app/backend/api/matches.py` (733 lines)
+- player_counts:36 / list_matches:44 / `CLOSE_LEFT_S`:66 / `STOMP_LEFT_S`:67 / `CLOSENESS`:71 / `FULL_LOBBY`:80 / _filtered:83 / _list_matches:114 / match_cards:124 / matches_summary:153 / _summary:170 / `MAX_THUMBNAILS`:190 / get_thumbnails:195 / _thumbnails:204 / _thumbnail:215 / _thumbnail_for:224 / player_row:230 / get_match:263 / match_detail:267 / story:318 / repair_note:335 / get_events:348 / _event_data:367 / _match_or_404:377 / _tracks:384 / get_timeline:392 / _timeline:397 / `MATCH_HEATMAP_MODES`:406 / get_match_heatmap:410 / _match_heatmap:424 / get_match_heatmap3d:447 / _match_heatmap3d:459 / `EXPORT_COLUMNS`:484 / export_rows:491 / export_match:504 / get_playback:514 / _playback:520 / `PLAYBACK_EVENTS`:556 / `MAPS_3D`:558 / `PAYLOAD_MODEL_MAPS`:559 / `MODEL_DIRS`:560 / `BUILD_WAIT_S`:561 / `MAX_BUILD_WAITERS`:562 / `FAILED_TTL_S`:563 / _recently_failed:570 / _remember_failure:575 / _tracks3d:584 / get_playback3d:646 / _playback3d:653 / model_url:681 / _map_objects:689 / _gear_names:706 / _speeds:710 / _loadout_runs:723
 
 ### `app/backend/api/overview.py` (550 lines)
 Home dashboard, archive activity and global search.
@@ -152,8 +152,8 @@ Echo Combat games the live match list missed (user, 2026-12-01: every valid game
 A second copy of every counted Mega Prize match, outside the database (user, 2026-11-30: "ensure Arena data is always
 - `FILE`:19 / `TABLES`:20 / `KEY`:23 / `KEY_PART`:24 / _data:27 / append:31 / read:50 / put_back:64 / _same:78 / sync:97
 
-### `app/backend/db.py` (251 lines)
-- **class Base**:12 / `BUSY_TIMEOUT_S`:16 / utcnow:19 / open_db:23 / open_reader:67 / commits:95 / _stop_watching:109 / warm:115 / _add_missing_columns:133 / _add_missing_indexes:149 / `DERIVED_TABLES`:159 / `PRESERVED_TABLES`:161 / `COMBAT_TABLES`:165 / `IN_PLACE_COLUMNS`:170 / _backfill_counted:173 / `LONE_ECHO_SINCE`:180 / _forget_old_lone_echo:183 / _hide_top_speeds:194 / _add_columns_in_place:209 / _stale:223 / _rebuild_stale_tables:229
+### `app/backend/db.py` (249 lines)
+- **class Base**:12 / `BUSY_TIMEOUT_S`:16 / utcnow:19 / open_db:23 / open_reader:65 / commits:93 / _stop_watching:107 / warm:113 / _add_missing_columns:131 / _add_missing_indexes:147 / `DERIVED_TABLES`:157 / `PRESERVED_TABLES`:159 / `COMBAT_TABLES`:163 / `IN_PLACE_COLUMNS`:168 / _backfill_counted:171 / `LONE_ECHO_SINCE`:178 / _forget_old_lone_echo:181 / _hide_top_speeds:192 / _add_columns_in_place:207 / _stale:221 / _rebuild_stale_tables:227
 
 ### `app/backend/discord_links.py` (234 lines)
 Which Discord account belongs to which replay player, in one place (user, 2026-11-25: links can be wrong or broken).
@@ -175,9 +175,17 @@ One error shape for the whole API: {"error_code", "message"} (api.ts shows `mess
 Loadout API codes -> in-game names (source: docs/reference/gear-table.json).
 - **class Gear**:9 / `WEAPONS`:14 / `ORDNANCES`:25 / `TACMODS`:35 / `UNKNOWN`:47 / lookup:49
 
-### `app/backend/gear_from_kills.py` (130 lines)
+### `app/backend/gear_fill.py` (246 lines)
+Gear the recording left empty gets its name from what else is known (user, 2026-12-27): first the recorder's equipment
+- `THROUGH`:31 / `REFILLS`:32 / `KILL_FILES`:33 / `SAVE_EVERY`:34 / configure:40 / events_file:47 / _kill_spans:55 / at_save:60 / _setting:79 / _set:84 / refills:89 / _touch:94 / _equipment:101 / _name_in_files:145 / _kills:164 / _kill_files:171 / backfill:195 / **class Backfill**:214 [start:224, stop:227, wait:232, _run:236]
+
+### `app/backend/gear_from_equipment.py` (256 lines)
+Gear the recording left empty, filled in from the recorder's equipment messages (user, 2026-12-27).
+- `SLOTS`:43 / `EXPERIMENTAL`:44 / `FOLDER`:45 / `MAX_BYTES`:46 / `LATE_S`:47 / `EARLY_S`:48 / `SOURCE`:49 / read_messages:52 / **class Plan**:82 / _data:91 / plan:96 / shares:147 / fill:159 / `ROW`:196 / fill_stored:199
+
+### `app/backend/gear_from_kills.py` (135 lines)
 Weapons the recording left empty, filled in from the player's own kills (user, 2026-12-27).
-- `EXPERIMENTAL`:26 / `SOURCE`:27 / weapons_for:30 / _fill_change:46 / fill:52 / backfill:75
+- `EXPERIMENTAL`:28 / `SOURCE`:29 / weapons_for:32 / _fill_change:48 / fill:54 / backfill:77
 
 ### `app/backend/gear_use.py` (84 lines)
 Gear use per player: how many times each weapon / ordnance / tac mod was picked, in how many games, and its share
@@ -207,12 +215,12 @@ Achievement icons chosen on the Console page (D43): an existing badge image or a
 Echo Combat George League, both the Rookie and the Varsity League (user, 2026-11-28: every George League Special counts
 - `BASE`:34 / `POLL_S`:35 / `FIRST_S`:36 / `PACE_S`:37 / `TIMEOUT_S`:38 / `MAX_BYTES`:39 / `MAX_TEAMS`:40 / `MAX_ARCHIVES`:41 / `MAX_BACKOFF_S`:42 / `LEAGUES`:44 / `SUB_ROLE`:45 / **class Rosters**:49 / _is_discord_id:57 / _count:61 / _get:65 / _people:74 / _read_league:80 / read_rosters:103 / read_archive:116 / _now:124 / settle:128 / store:146 / store_archives:171 / **class LeagueSync**:198 [start:208, stop:211, sync:214, _run:225]
 
-### `app/backend/main.py` (277 lines)
+### `app/backend/main.py` (284 lines)
 - `FRONTEND_DIST`:38 / `KEPT_SUFFIXES`:53 / `KEPT_MAX_BYTES`:54 / `KEPT_CHECK_S`:55 / **class KeptFile**:59 / **class SinglePageApp**:70 [_keep:86, _kept_response:106, get_response:122] / create_app:145
 
-### `app/backend/map_heat.py` (948 lines)
+### `app/backend/map_heat.py` (968 lines)
 All-time heat per map for the home page's "Matches per map" cards: where players have been over every counted
-- `FORMAT`:93 / `CELL_M`:98 / `NUDGE_M`:99 / `TEAMS`:100 / `TEAM_LAYER`:101 / `GEAR_GROUPS`:103 / `EXTRA_GROUPS`:107 / `SPARSE_GROUPS`:113 / `SPARSE_BLUR`:114 / `SPARSE_MIN_EXPECTED`:115 / `LAYERS`:116 / `LAYER_INDEX`:118 / `LAYER_PATTERN`:120 / `PAYLOAD_LAYERS`:125 / `PAYLOAD_MAPS`:126 / `PAYLOAD_MAX_STEP_M`:128 / `PAYLOAD_MIN_SAMPLES`:129 / `PAYLOAD_BAND_M`:130 / `PAYLOAD_SMOOTH`:131 / `PAYLOAD_SHARES`:132 / `PAYLOAD_SPEEDS`:133 / `BATCH`:134 / `READ_CHUNK`:135 / `FLUSH_SAMPLES`:136 / `FILE_NAME`:137 / `RETRY_S`:138 / `RANGES`:139 / `IDLE_S`:140 / `UPSIDE_ROLL`:141 / `POSE_MIN_VERSION`:142 / _shape:145 / _gear_layers:150 / pose_layers:158 / death_keys:174 / `_SPEED_LAYERS`:181 / sample_keys:184 / payload_counts:222 / add_keys:247 / `PEAK_QUANTILE`:264 / `TEAM_RGB`:268 / `GEAR_RAMP`:274 / `GEAR_ALPHA`:276 / `GEAR_STEPS`:277 / `VIEWS`:285 / `FAVOURED_BLUR`:288 / `FAVOURED_MIN_EXPECTED`:289 / `FAVOURED_FROM`:290 / `FAVOURED_QUANTILE`:291 / `FAVOURED_TOP`:292 / `FAVOURED_ALPHA`:293 / `FAVOURED_CAP_QUANTILE`:294 / `FAVOURED_SPIKE`:295 / _strength:299 / _team_palette:307 / _gear_palette:320 / render_teams:333 / render_gear:348 / _blur:360 / render_favoured:373 / `COMPARE_RGB`:406 / `COMPARE_FROM`:407 / `COMPARE_QUANTILE`:408 / `COMPARE_TOP`:409 / `COMPARE_ALPHA`:410 / `COMPARE_STEPS`:411 / `COMPARE_MIN_EXPECTED`:412 / _compare_palette:415 / `COMPARE_PALETTE`:427 / render_compare:430 / payload_values:456 / payload_average:470 / payload_scale:479 / render_payload:489 / `PAYLOAD_PALETTE`:515 / `READ`:523 / **class _Settings**:532 / **class MapHeat**:539 [_empty:568, _load:576, _save:606, _wanted:626, update:633, _recount:667, _reread_pending:682, _deaths:694, _hands:710, _apply:726, due:779, release_if_idle:787, ensure:799, answer:827] / _read:910 / has_flags:923 / read_poses:928
+- `FORMAT`:97 / `CELL_M`:102 / `NUDGE_M`:103 / `TEAMS`:104 / `TEAM_LAYER`:105 / `GEAR_GROUPS`:107 / `EXTRA_GROUPS`:111 / `SPARSE_GROUPS`:117 / `SPARSE_BLUR`:118 / `SPARSE_MIN_EXPECTED`:119 / `LAYERS`:120 / `LAYER_INDEX`:122 / `LAYER_PATTERN`:124 / `PAYLOAD_LAYERS`:129 / `PAYLOAD_MAPS`:130 / `PAYLOAD_MAX_STEP_M`:132 / `PAYLOAD_MIN_SAMPLES`:133 / `PAYLOAD_BAND_M`:134 / `PAYLOAD_SMOOTH`:135 / `PAYLOAD_SHARES`:136 / `PAYLOAD_SPEEDS`:137 / `BATCH`:138 / `READ_CHUNK`:139 / `FLUSH_SAMPLES`:140 / `FILE_NAME`:141 / `RETRY_S`:142 / `RANGES`:143 / `IDLE_S`:144 / `UPSIDE_ROLL`:145 / `POSE_MIN_VERSION`:146 / set_refills:152 / counted_under:157 / _shape:163 / _gear_layers:168 / pose_layers:176 / death_keys:192 / `_SPEED_LAYERS`:199 / sample_keys:202 / payload_counts:240 / add_keys:265 / `PEAK_QUANTILE`:282 / `TEAM_RGB`:286 / `GEAR_RAMP`:292 / `GEAR_ALPHA`:294 / `GEAR_STEPS`:295 / `VIEWS`:303 / `FAVOURED_BLUR`:306 / `FAVOURED_MIN_EXPECTED`:307 / `FAVOURED_FROM`:308 / `FAVOURED_QUANTILE`:309 / `FAVOURED_TOP`:310 / `FAVOURED_ALPHA`:311 / `FAVOURED_CAP_QUANTILE`:312 / `FAVOURED_SPIKE`:313 / _strength:317 / _team_palette:325 / _gear_palette:338 / render_teams:351 / render_gear:366 / _blur:378 / render_favoured:391 / `COMPARE_RGB`:424 / `COMPARE_FROM`:425 / `COMPARE_QUANTILE`:426 / `COMPARE_TOP`:427 / `COMPARE_ALPHA`:428 / `COMPARE_STEPS`:429 / `COMPARE_MIN_EXPECTED`:430 / _compare_palette:433 / `COMPARE_PALETTE`:445 / render_compare:448 / payload_values:474 / payload_average:488 / payload_scale:497 / render_payload:507 / `PAYLOAD_PALETTE`:533 / `READ`:541 / **class _Settings**:550 / **class MapHeat**:557 [_empty:587, _load:595, _save:625, _wanted:645, update:652, _recount:687, _reread_pending:702, _deaths:714, _hands:730, _apply:746, due:799, release_if_idle:807, ensure:819, answer:847] / _read:930 / has_flags:943 / read_poses:948
 
 ### `app/backend/mega_prizes.py` (47 lines)
 Mega Prize winners report for the Console (user, 2026-11-04): the prizes are handed out by hand, so this lists who has
@@ -301,9 +309,9 @@ Output of stats.compute(); persisted by backend/persist.py. Counters default to 
 Sums per player and month, kept ready in the database (docs/Decisions.MD D71), so the leaderboard and the home page add up
 - `_METRES`:26 / `_WON`:27 / `_LOST`:28 / _counted:31 / `SUMS`:37 / `TOP_SPEED`:70 / `KEYS`:71 / `GEAR_KEYS`:72 / `GEAR_SECONDS`:73 / `NOT_A_COPY`:74 / `TABLES`:76 / _triggers:86 / `TRIGGERS`:101 / `MANY_WAITING`:102 / `SIGNATURE`:103 / setup:106 / refresh:125 / _next_month:157 / split:161 / _union:179 / player_rows:194 / gear_rows:206
 
-### `app/backend/tracks.py` (320 lines)
+### `app/backend/tracks.py` (376 lines)
 Per-replay position tracks (D11, D18): `data/processed/<replay_id>/tracks.bin`.
-- `FORMAT_VERSION`:28 / `UPSIDE_DOWN`:29 / `HZ`:30 / `TEAM_CODES`:32 / `NO_WEAPON`:33 / **class PlayerTrack**:37 / **class Tracks**:49 / **class TrackRecorder**:56 [add:66, result:101] / _dm:108 / _codes:114 / _indexes:118 / encode:123 / pack:137 / **class Players**:150 / **class Series**:187 / _open:208 / decode:220 / tracks_path:230 / write:234 / set_cache_limit:251 / _cost:260 / read:267 / `READ_THREADS`:304 / `READ_AHEAD`:305 / read_many:309
+- `FORMAT_VERSION`:28 / `UPSIDE_DOWN`:29 / `HZ`:30 / `TEAM_CODES`:32 / `NO_WEAPON`:33 / **class PlayerTrack**:37 / **class Tracks**:49 / **class TrackRecorder**:56 [add:66, result:101] / _dm:108 / _codes:114 / _indexes:118 / encode:123 / pack:137 / **class Players**:150 / **class Series**:187 / _open:208 / decode:220 / tracks_path:230 / write:234 / `GEAR_COLUMNS`:242 / fill_gear:245 / set_cache_limit:307 / _cost:316 / read:323 / `READ_THREADS`:360 / `READ_AHEAD`:361 / read_many:365
 
 ### `app/backend/tracks3d.py` (250 lines)
 Per-replay 3D tracks for 3D playback (docs/WebReplayer-Review.MD, Phase 2): `data/processed/<replay_id>/tracks3d.bin`.
@@ -321,9 +329,9 @@ App version (user, 2026-11-01): calendar versioning, YYYY.MM.DD.N = release date
 Stats hidden from players (admin console: "hide-stats"), site-wide or for chosen players. Hidden stats are left out
 - `TTL_S`:23 / **class View**:28 [hides:32] / `ALL_SHOWN`:37 / _settings:40 / hidden_groups:52 / view:56 / public:66 / win_loss:72 / ids:77 / hidden_player_ids:83 / `WIN_LOSS_KEYS`:91 / without:94
 
-### `app/backend/worker.py` (513 lines)
+### `app/backend/worker.py` (519 lines)
 Processes queued replays, newest file first (D25). Parsing + stats run in a process pool;
-- `LOOP_RETRY_MAX_S`:36 / `TOTALS_EVERY_S`:37 / `IDLE_LOOK_S`:38 / `MAX_CRASHES`:39 / `SIDE_WORKERS`:40 / `LANES`:43 / _pool_process_start:46 / _lower_priority:53 / save_heights:67 / `CLOCK_SLACK_S`:77 / clock_warning:80 / analyse:93 / timed_analyse:136 / save_result:143 / _save_result:150 / `BONE_DATA_SINCE`:198 / _failed_on_bone_data:201 / requeue_unfinished_and_outdated:208 / claim_queued:231 / **class Worker**:268 [start:285, _new_pool:291, notify:296, run_side:299, _side_done:324, stop:334, busy:345, running:349, current:353, wait_idle:360, _claim:374, _tracks_file:388, _requeue:391, _recover_from_crash:396, _run:419, _step:436, _refresh_totals:480, _after_error:489]
+- `LOOP_RETRY_MAX_S`:36 / `TOTALS_EVERY_S`:37 / `IDLE_LOOK_S`:38 / `MAX_CRASHES`:39 / `SIDE_WORKERS`:40 / `LANES`:43 / _pool_process_start:46 / _lower_priority:53 / save_heights:67 / `CLOCK_SLACK_S`:77 / clock_warning:80 / analyse:93 / timed_analyse:136 / save_result:143 / _save_result:150 / `BONE_DATA_SINCE`:198 / _failed_on_bone_data:201 / requeue_unfinished_and_outdated:208 / claim_queued:231 / **class Worker**:274 [start:291, _new_pool:297, notify:302, run_side:305, _side_done:330, stop:340, busy:351, running:355, current:359, wait_idle:366, _claim:380, _tracks_file:394, _requeue:397, _recover_from_crash:402, _run:425, _step:442, _refresh_totals:486, _after_error:495]
 
 ### `app/parser/__init__.py` (22 lines)
 Echo VR replay parser. No database or web imports.
@@ -340,9 +348,9 @@ Raw line / JSON -> typed frame. Raises ValueError, KeyError or TypeError for a b
 Typed frame data. Only fields confirmed in docs/ReplayData.MD; add new ones here and in frames.py.
 - **class PlayerFrame**:10 / **class PayloadState**:33 / **class Frame**:43 / **class ReplayMeta**:63
 
-### `app/parser/reader.py` (564 lines)
+### `app/parser/reader.py` (597 lines)
 Streaming reader for .echoreplay files (zip or plain text, one `<timestamp>\t<json>` frame per line).
-- `ZIP_MAGIC`:18 / `SUPPORTED_MATCH_TYPE`:19 / `MAX_UNCOMPRESSED_BYTES`:20 / `BAD_LINE_ERRORS`:21 / _allowed_bad_lines:24 / _limited:28 / `READ_CHUNK`:37 / `META_CHUNK`:38 / _chunk_lines:41 / `LOCAL_HEADER`:59 / `SALVAGE_CHUNK`:60 / _salvage_zip_lines:63 / `CENTRAL_HEADER`:127 / `CENTRAL_MAGIC`:128 / `FRAME_START`:129 / `SESSION_IN_NAME`:130 / `HOLE`:131 / `CHECK_CHUNK`:132 / `LOOKAHEAD`:133 / `DIFF_UNIT`:134 / _zip_entries:137 / _same_copy:165 / _differences:181 / _is_frame:197 / **class _CheckedInflate**:207 [copy:220, feed:227, _check:250, take:264, finish:269] / _read_one:277 / _read_two:289 / _streams:324 / _frames:348 / _frames_in:361 / _merged:372 / _aggressive_lines:384 / _open_lines:398 / **class ClockJumps**:427 [add:445, fix:458, describe:461] / _nothing_recoverable:465 / **class ParsedReplay**:484 [_read_meta:498, frames:520] / open_replay:562
+- `ZIP_MAGIC`:18 / `SUPPORTED_MATCH_TYPE`:19 / `MAX_UNCOMPRESSED_BYTES`:20 / `BAD_LINE_ERRORS`:21 / _allowed_bad_lines:24 / _limited:28 / `READ_CHUNK`:37 / `META_CHUNK`:38 / _chunk_lines:41 / `LOCAL_HEADER`:59 / `SALVAGE_CHUNK`:60 / _salvage_zip_lines:63 / `CENTRAL_HEADER`:127 / `CENTRAL_MAGIC`:128 / `FRAME_START`:129 / `SESSION_IN_NAME`:130 / `HOLE`:131 / `CHECK_CHUNK`:132 / `LOOKAHEAD`:133 / `MAX_LINE_BYTES`:134 / `DIFF_UNIT`:135 / _zip_entries:138 / _same_copy:166 / _differences:182 / _is_frame:198 / **class _CheckedInflate**:208 [copy:221, feed:228, _check:251, take:268, ended_well:273, finish:277] / _read_one:289 / _decodes:301 / _read_two:320 / _streams:357 / _frames:381 / _frames_in:394 / _merged:405 / _aggressive_lines:417 / _open_lines:431 / **class ClockJumps**:460 [add:478, fix:491, describe:494] / _nothing_recoverable:498 / **class ParsedReplay**:517 [_read_meta:531, frames:553] / open_replay:595
 
 ### `app/admin_console.py` (1293 lines)
 Admin console: the only place data is changed (the website is read-only). Player merges, the challenge

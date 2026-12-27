@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import replay_factory as rf
 from app_helpers import add, app_client, make_settings
 
+from backend import gear_fill
 from backend.db import open_db
 from backend.gear import ORDNANCES, TACMODS, WEAPONS
 from backend.gear_from_kills import fill, weapons_for
@@ -132,7 +133,7 @@ def test_a_match_is_filled_when_it_is_saved():
         assert events[0].data == held("rifle") | {"weapon_from": "kills"} and events[1].data == held("")
 
 
-def test_stored_matches_are_filled_at_start(tmp_path):
+def test_stored_matches_are_filled_after_a_start(tmp_path):
     path = tmp_path / "t.db"
     open_db(path, 0)[0].dispose()
     con = sqlite3.connect(path)
@@ -161,8 +162,10 @@ def test_stored_matches_are_filled_at_start(tmp_path):
     con.execute("INSERT OR IGNORE INTO totals_dirty VALUES ('2026-10')")  # a month already noted must not stop it
     con.commit()
 
-    for _ in range(2):
-        open_db(path, 0)[0].dispose()
+    for changed in (2, 0):  # the second time there is nothing left to fill
+        engine = open_db(path, 0)[0]
+        assert gear_fill.backfill(engine, None, None) == {"equipment": 0, "kills": changed, "files": 0}
+        engine.dispose()
         rows = con.execute("SELECT match_id, player_id, weapon, frames FROM match_player_loadouts ORDER BY 1, 2").fetchall()
         assert rows == [(1, 1, "smg", 111), (2, 1, "", 100), (2, 2, "smg", 100), (3, 3, "", 100)]
         weapons = [json.loads(d)["weapon"] for d, in con.execute("SELECT data FROM events WHERE type = 'loadout_change' ORDER BY match_id, player_id")]

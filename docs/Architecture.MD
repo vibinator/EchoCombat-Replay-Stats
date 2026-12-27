@@ -51,6 +51,7 @@ GET /api/... ← React pages (home, matches, match, players, player, import stat
 | `backend/scanner.py` | `scan_once()` syncs `replays` with the share; `Scanner` thread (interval, `scan_soon()`); `ScanState` for the import page. Never writes to the share. |
 | `backend/worker.py` | `analyse()` (runs in pool), `save_result()`, `Worker` (claim newest-first, pool, crash recovery, `wait_idle()` for tests). |
 | `backend/gear.py` | Loadout code → in-game name / cut flag (incl. old hex codes). |
+| `backend/gear_fill.py`, `gear_from_equipment.py`, `gear_from_kills.py` | Names for gear a recording left empty: from the recorder's equipment messages (D75), then from kills (D74); when a match is saved and, in the background after a start, for stored matches; also in `tracks.bin`. |
 | `backend/tracks.py` | 2 Hz position tracks: `TrackRecorder` (fed by `stats.compute`), binary encode/decode, `tracks.bin` per replay (DataModel). |
 | `backend/heatmaps.py` | World → minimap cell mapping, line rasterising in numpy (D50; breaks on jumps > 12 m per sample), layer response. |
 | `backend/api/leaderboard.py`, `downloads.py` | Leaderboard (incl. `stat=achievements`); CSV/JSON download responses. |

@@ -339,3 +339,9 @@ def test_weapon_names():
         ("blaster", "Nova", 64), ("rocket", "Meteor", 52), ("?", UNKNOWN_WEAPON, 4), ("det", "Detonator", 3)]
     assert weapon_name("?") == UNKNOWN_WEAPON  # the recorder's mark for a shot whose replay frame named no weapon
     assert weapon_name("0x0f642a34f8d049ab") == "0x0f642a34f8d049ab"
+    # the reports' own spellings (2026-12-27): "Chain" is Blazar, a kill without a symbol is the Attack Drone's, and an
+    # item's symbol is the item
+    rows = _weapons(Counter({"Chain": 5, "chain": 2, "0xffffffffffffffff": 3, "0xFFFFFFFFFFFFFFFF": 1, "drone": 1,
+                             "0xc8e8d0b1a894e7fe": 2, "0x0000000000000000": 1}))
+    assert [(r["code"], r["name"], r["count"]) for r in rows] == [
+        ("chain", "Blazar", 7), ("drone", "Attack Drone", 5), ("det", "Detonator", 2), ("0x0000000000000000", "0x0000000000000000", 1)]

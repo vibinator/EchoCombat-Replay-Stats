@@ -84,9 +84,13 @@ The same match recorded in several files (D13): every copy has a match page, onl
 ### `tests/backend/test_gear.py` (2 tests)
 - test_matches_reference_table, test_lookup
 
+### `tests/backend/test_gear_fill.py` (12 tests)
+Gear a recording left empty, named by the recorder's equipment messages, in the stored match and in its position file
+- test_a_pick_before_the_respawn_names_what_is_empty, test_a_pick_must_agree_with_what_the_recording_names_and_name_experimental_gear, test_a_pick_counts_from_the_next_respawn, test_a_pick_just_after_the_respawn_still_counts, test_a_life_without_a_fitting_pick_stays_empty, test_a_named_slot_is_left_alone_whatever_named_it, test_reading_the_picks, test_gear_is_named_in_a_position_file, test_a_match_is_named_from_the_equipment_messages_when_it_is_saved, test_matches_saved_before_are_named_after_a_start, test_a_weapon_the_kills_name_later_is_named_in_the_position_file_too, test_weapons_an_earlier_version_named_only_in_the_database_get_into_the_position_file
+
 ### `tests/backend/test_gear_from_kills.py` (6 tests)
 Weapons a recording left empty, named by the player's own kills (gear_from_kills.py; user, 2026-12-27).
-- test_every_item_has_its_symbol, test_every_symbol_reaches_the_website_by_name, test_a_weapon_named_by_the_kill_record_reaches_the_website, test_only_a_weapon_the_kills_agree_on, test_a_match_is_filled_when_it_is_saved, test_stored_matches_are_filled_at_start
+- test_every_item_has_its_symbol, test_every_symbol_reaches_the_website_by_name, test_a_weapon_named_by_the_kill_record_reaches_the_website, test_only_a_weapon_the_kills_agree_on, test_a_match_is_filled_when_it_is_saved, test_stored_matches_are_filled_after_a_start
 
 ### `tests/backend/test_gear_use.py` (2 tests)
 Gear use: times each weapon / ordnance / tac mod was picked (no shot counts exist in replays), games used, time share.
@@ -113,9 +117,9 @@ Win-loss stats hidden from players (Console: Hide stats from players): left out 
 Load-time work of 2026-11-16: combat answers kept like the replay ones, the quick JSON reply, the start-up warm-up of
 - test_combat_answers_are_kept_and_follow_new_reports, test_json_reply_has_an_etag_and_answers_304, test_warm_fills_the_first_screens, test_fonts_and_pictures_come_from_the_site_itself, test_response_cache_size_is_a_setting, test_most_asked_answers_are_built_again_after_a_restart, test_rebuilding_is_off_without_the_setting, test_page_and_scripts_are_sent_from_memory_compressed_once, test_pictures_and_models_keep_their_etag_when_the_site_is_built_again, test_map_models_are_sent_with_brotli_and_addressed_by_their_content, test_gear_picks_use_the_by_player_index
 
-### `tests/backend/test_map_heat.py` (21 tests)
+### `tests/backend/test_map_heat.py` (22 tests)
 All-time heat on the home page's map cards (map_heat.py, /api/overview/map-heat).
-- test_team_heat_covers_the_minimap, test_gear_layers, test_favoured_view_shows_where_gear_is_held_more_than_usual, test_rare_gear_is_offered_gear_never_held_is_not, test_bad_layer, test_counted_once_a_month_and_kept_on_disk, test_a_replay_that_stops_counting_is_taken_out, test_hand_and_pose_layers, test_older_tracks_take_the_pose_from_the_3d_roll, test_tracks_keep_who_is_upside_down, test_compare_shows_where_each_layer_is_more_often, test_compare_api, test_payload_counts_per_metre_of_route, test_payload_band_along_the_route, test_payload_layers_only_when_a_payload_moved, test_result_speed_and_death_layers, test_deaths_are_counted_where_they_happened, test_sparse_favoured_view_measures_against_where_everybody_is, test_answers_say_how_to_read_them_and_are_cached, test_time_range_counts_only_recent_matches, test_counted_again_once_the_archive_has_been_read_again
+- test_team_heat_covers_the_minimap, test_gear_layers, test_favoured_view_shows_where_gear_is_held_more_than_usual, test_rare_gear_is_offered_gear_never_held_is_not, test_bad_layer, test_counted_once_a_month_and_kept_on_disk, test_a_replay_that_stops_counting_is_taken_out, test_hand_and_pose_layers, test_older_tracks_take_the_pose_from_the_3d_roll, test_tracks_keep_who_is_upside_down, test_compare_shows_where_each_layer_is_more_often, test_compare_api, test_payload_counts_per_metre_of_route, test_payload_band_along_the_route, test_payload_layers_only_when_a_payload_moved, test_result_speed_and_death_layers, test_deaths_are_counted_where_they_happened, test_sparse_favoured_view_measures_against_where_everybody_is, test_answers_say_how_to_read_them_and_are_cached, test_time_range_counts_only_recent_matches, test_counted_again_once_the_archive_has_been_read_again, test_counted_again_once_gear_was_named_in_position_files
 
 ### `tests/backend/test_mega_prizes_security.py` (13 tests)
 Mega Prizes security (user, 2026-11-04): the prize data is Preview-only, the winners report Console-only, and nothing about
@@ -164,8 +168,8 @@ The public player-stats API (/api/v1, user 2026-11-27): API keys from the admin 
 Remote processing: another PC reads the replays (backend/remote.py, api/remote_worker.py, app/remote_worker.py).
 - test_endpoints_need_the_secret_and_do_not_exist_without_one, test_a_pc_with_other_versions_is_turned_away, test_nothing_is_handed_out_while_remote_processing_is_off, test_the_pc_reads_a_replay_and_the_server_saves_it, test_a_result_for_a_replay_that_is_not_claimed_is_dropped, test_a_result_may_only_hold_result_classes, test_damaged_track_files_are_left_out_not_saved, test_a_failed_replay_is_saved_as_failed, test_turning_remote_processing_off_gives_the_server_its_replays_back, test_a_claim_with_no_answer_for_too_long_is_queued_again, test_the_console_says_where_replays_are_processed, test_web_console_commands, test_pack_round_trip, test_queue_missing_is_idempotent, test_both_mode_lets_the_server_and_the_pc_read_replays
 
-### `tests/backend/test_repair.py` (12 tests)
-- test_truncated_zip_is_salvaged, test_damaged_central_directory_recovers_everything, test_many_bad_lines_and_bad_first_line, test_nothing_readable_stays_failed, test_repair_from_admin_console, test_repair_all_failed, test_aggressive_takes_wiped_parts_from_the_second_copy, test_aggressive_never_guesses_past_damage_in_both_copies, test_aggressive_keeps_only_the_replays_own_session, test_aggressive_repair_from_admin_console, test_repaired_match_says_so, test_nothing_recoverable_says_why
+### `tests/backend/test_repair.py` (13 tests)
+- test_truncated_zip_is_salvaged, test_damaged_central_directory_recovers_everything, test_many_bad_lines_and_bad_first_line, test_nothing_readable_stays_failed, test_repair_from_admin_console, test_repair_all_failed, test_aggressive_takes_wiped_parts_from_the_second_copy, test_aggressive_never_guesses_past_damage_in_both_copies, test_aggressive_is_not_fooled_by_junk_that_decodes_without_a_line_end, test_aggressive_keeps_only_the_replays_own_session, test_aggressive_repair_from_admin_console, test_repaired_match_says_so, test_nothing_recoverable_says_why
 
 ### `tests/backend/test_review_fixes.py` (8 tests)
 Fixes from the 2026-11-07 review (docs/Review-2026-11-07.MD): a busy database postpones a replay instead of failing it
