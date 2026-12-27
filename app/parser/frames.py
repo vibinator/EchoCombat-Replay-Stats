@@ -26,6 +26,17 @@ HEX_CODES = {
     "0x41D2D4381430080C": "sensor",
     "0x41D2D43513260B1A": "shield",
     "0x41D2D02F1B2A1316": "wraith",
+    # the experimental gear (user, 2026-12-27); the kill record names these weapons by symbol (backend/gear_from_kills.py)
+    "0x41D2CA3C1D2D1213": "magnum",
+    "0xC8E8D0B1A883EFED": "smg",
+    "0xE32DC7D9D18E4DBE": "chain",
+    "0xE32DC7C8D08948B5": "rifle",
+    "0xC8E8D0B1A89CEDE9": "loc",
+    "0xC8E8D0B1A894EDFE": "dot",
+    "0xE32DC7DECB804AB5": "drone",
+    "0xC8C33E48386618B6": "buff",
+    "0xE32DC7C9D4804FB5": "smoke",
+    "0xE32DC7CAD6864AA4": "point",
 }
 
 

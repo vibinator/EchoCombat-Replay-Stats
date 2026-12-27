@@ -75,8 +75,8 @@ File-download responses for exports (CSV / JSON). Built in memory: exports are s
 Leaderboard (D15): the profile aggregates grouped by player, ranked by one stat.
 - `WIN_LOSS_STATS`:24 / `STATS`:26 / `GAMES_OF`:50 / `GROUPS`:53 / `HINTS`:64 / _aggregate:75 / _aggregate_totals:110 / _window:136 / _where:150 / _aggregate_rows:167 / _summary:177 / _values:188 / _rank:213 / _order:219 / `SORTS`:224 / _resort:227 / list_stats:244 / leaderboard:262 / _leaderboard:298 / _by_complete:348 / achievers:363 / list_gear:380 / `OVERVIEW_TOP`:387 / overview:391 / _overview:405 / `RECORDS_TOP`:431 / `RECORD_SCAN`:432 / `_METRES`:433 / `_IN_BOUNDS_S`:434 / `RECORDS`:436 / `_DIGITS`:447 / records:451 / _records:463
 
-### `app/backend/api/matches.py` (731 lines)
-- player_counts:36 / list_matches:44 / `CLOSE_LEFT_S`:66 / `STOMP_LEFT_S`:67 / `CLOSENESS`:71 / `FULL_LOBBY`:80 / _filtered:83 / _list_matches:114 / match_cards:124 / matches_summary:153 / _summary:170 / `MAX_THUMBNAILS`:190 / get_thumbnails:195 / _thumbnails:204 / _thumbnail:215 / _thumbnail_for:224 / player_row:230 / get_match:263 / match_detail:267 / story:318 / repair_note:335 / get_events:348 / _event_data:367 / _match_or_404:375 / _tracks:382 / get_timeline:390 / _timeline:395 / `MATCH_HEATMAP_MODES`:404 / get_match_heatmap:408 / _match_heatmap:422 / get_match_heatmap3d:445 / _match_heatmap3d:457 / `EXPORT_COLUMNS`:482 / export_rows:489 / export_match:502 / get_playback:512 / _playback:518 / `PLAYBACK_EVENTS`:554 / `MAPS_3D`:556 / `PAYLOAD_MODEL_MAPS`:557 / `MODEL_DIRS`:558 / `BUILD_WAIT_S`:559 / `MAX_BUILD_WAITERS`:560 / `FAILED_TTL_S`:561 / _recently_failed:568 / _remember_failure:573 / _tracks3d:582 / get_playback3d:644 / _playback3d:651 / model_url:679 / _map_objects:687 / _gear_names:704 / _speeds:708 / _loadout_runs:721
+### `app/backend/api/matches.py` (732 lines)
+- player_counts:36 / list_matches:44 / `CLOSE_LEFT_S`:66 / `STOMP_LEFT_S`:67 / `CLOSENESS`:71 / `FULL_LOBBY`:80 / _filtered:83 / _list_matches:114 / match_cards:124 / matches_summary:153 / _summary:170 / `MAX_THUMBNAILS`:190 / get_thumbnails:195 / _thumbnails:204 / _thumbnail:215 / _thumbnail_for:224 / player_row:230 / get_match:263 / match_detail:267 / story:318 / repair_note:335 / get_events:348 / _event_data:367 / _match_or_404:376 / _tracks:383 / get_timeline:391 / _timeline:396 / `MATCH_HEATMAP_MODES`:405 / get_match_heatmap:409 / _match_heatmap:423 / get_match_heatmap3d:446 / _match_heatmap3d:458 / `EXPORT_COLUMNS`:483 / export_rows:490 / export_match:503 / get_playback:513 / _playback:519 / `PLAYBACK_EVENTS`:555 / `MAPS_3D`:557 / `PAYLOAD_MODEL_MAPS`:558 / `MODEL_DIRS`:559 / `BUILD_WAIT_S`:560 / `MAX_BUILD_WAITERS`:561 / `FAILED_TTL_S`:562 / _recently_failed:569 / _remember_failure:574 / _tracks3d:583 / get_playback3d:645 / _playback3d:652 / model_url:680 / _map_objects:688 / _gear_names:705 / _speeds:709 / _loadout_runs:722
 
 ### `app/backend/api/overview.py` (550 lines)
 Home dashboard, archive activity and global search.
@@ -90,8 +90,8 @@ Permissions page (user, 2026-10-30): console users give or take away Admin (the 
 Pinned challenges (user, 2026-11-27): a player pins up to MAX_PINS challenges to work on; every visitor of their page
 - `MAX_PINS`:21 / owner_of:24 / pinned:34 / drop_completed:39 / _answer:53 / get_pins:60 / **class PinEdit**:67 / edit_pins:73
 
-### `app/backend/api/players.py` (580 lines)
-- `RECENT_MATCHES`:26 / games_of:29 / search_players:36 / _search_players:46 / _filters:72 / _profile:81 / _top_speed_match:148 / _site_averages:161 / compare_players:196 / _compare_players:202 / get_player:229 / _get_player:240 / `HEATMAP_MODES`:303 / `ALL_MATCHES`:304 / `HEATMAP_STAMP`:305 / heatmap_stamp:311 / _heatmap_job:336 / _heatmap3d_job:348 / **class _NoRequest**:363 / prebuild_heatmaps:370 / _player_heatmap:380 / get_player_heatmap:413 / `HEATMAP3D_MODES`:427 / _player_heatmap3d:430 / get_player_heatmap3d:450 / get_trends:463 / _get_trends:468 / `COMPANION_WINDOWS`:505 / _mine:509 / _together:519 / player_bio:531 / get_companions:542 / _get_companions:550
+### `app/backend/api/players.py` (604 lines)
+- `RECENT_MATCHES`:26 / games_of:29 / search_players:36 / _search_players:46 / _filters:72 / _profile:81 / _top_speed_match:148 / _site_averages:161 / compare_players:196 / _compare_players:202 / get_player:229 / _find_player:240 / _latest_level:250 / _player_stats:257 / _get_player:271 / `HEATMAP_MODES`:327 / `ALL_MATCHES`:328 / `HEATMAP_STAMP`:329 / heatmap_stamp:335 / _heatmap_job:360 / _heatmap3d_job:372 / **class _NoRequest**:387 / prebuild_heatmaps:394 / _player_heatmap:404 / get_player_heatmap:437 / `HEATMAP3D_MODES`:451 / _player_heatmap3d:454 / get_player_heatmap3d:474 / get_trends:487 / _get_trends:492 / `COMPANION_WINDOWS`:529 / _mine:533 / _together:543 / player_bio:555 / get_companions:566 / _get_companions:574
 
 ### `app/backend/api/profiles.py` (448 lines)
 Player profiles linked to Discord (user, 2026-11-02).
@@ -109,9 +109,9 @@ The remote PC's side of "Process replays on another PC" (remote.py): claim queue
 Replays found in the share (D25). Read-only: files are added by the scanner; reprocess / repair are in the
 - **class ReplayOut**:18 [_parse_warnings:39] / **class ReplayPage**:43 / _get:48 / _with_match_ids:55 / list_replays:63 / get_replay:79
 
-### `app/backend/api_keys.py` (134 lines)
+### `app/backend/api_keys.py` (140 lines)
 Keys for the public player-stats API (/api/v1, api/public.py; user, 2026-11-27: "open up an API for player stats",
-- `ROW`:22 / `PREFIX`:23 / `NAME_MAX`:24 / `MEMORY_S`:25 / `TOUCH_EVERY_S`:26 / `KEY`:28 / _hash:36 / redact:40 / _load:45 / create:56 / listing:73 / revoke:79 / forget:94 / find:98 / touch:113 / wait_for:131
+- `ROW`:23 / `PREFIX`:24 / `NAME_MAX`:25 / `MEMORY_S`:26 / `TOUCH_EVERY_S`:27 / `KEY`:29 / _hash:37 / redact:41 / _load:46 / create:57 / listing:74 / revoke:80 / forget:95 / find:99 / touch:114 / _write_last_used:124 / wait_for:137
 
 ### `app/backend/arena.py` (372 lines)
 Public Echo Arena matches per player, counted from the live Nakama match list (user, 2026-11-04). Completely
@@ -152,8 +152,8 @@ Echo Combat games the live match list missed (user, 2026-12-01: every valid game
 A second copy of every counted Mega Prize match, outside the database (user, 2026-11-30: "ensure Arena data is always
 - `FILE`:19 / `TABLES`:20 / `KEY`:23 / `KEY_PART`:24 / _data:27 / append:31 / read:50 / put_back:64 / _same:78 / sync:97
 
-### `app/backend/db.py` (249 lines)
-- **class Base**:12 / `BUSY_TIMEOUT_S`:16 / utcnow:19 / open_db:23 / open_reader:65 / commits:93 / _stop_watching:107 / warm:113 / _add_missing_columns:131 / _add_missing_indexes:147 / `DERIVED_TABLES`:157 / `PRESERVED_TABLES`:159 / `COMBAT_TABLES`:163 / `IN_PLACE_COLUMNS`:168 / _backfill_counted:171 / `LONE_ECHO_SINCE`:178 / _forget_old_lone_echo:181 / _hide_top_speeds:192 / _add_columns_in_place:207 / _stale:221 / _rebuild_stale_tables:227
+### `app/backend/db.py` (251 lines)
+- **class Base**:12 / `BUSY_TIMEOUT_S`:16 / utcnow:19 / open_db:23 / open_reader:67 / commits:95 / _stop_watching:109 / warm:115 / _add_missing_columns:133 / _add_missing_indexes:149 / `DERIVED_TABLES`:159 / `PRESERVED_TABLES`:161 / `COMBAT_TABLES`:165 / `IN_PLACE_COLUMNS`:170 / _backfill_counted:173 / `LONE_ECHO_SINCE`:180 / _forget_old_lone_echo:183 / _hide_top_speeds:194 / _add_columns_in_place:209 / _stale:223 / _rebuild_stale_tables:229
 
 ### `app/backend/discord_links.py` (234 lines)
 Which Discord account belongs to which replay player, in one place (user, 2026-11-25: links can be wrong or broken).
@@ -171,9 +171,13 @@ Duplicate recordings (D13, revised 2026-10-31): the same match saved in more tha
 One error shape for the whole API: {"error_code", "message"} (api.ts shows `message`). ApiError is raised by the
 - **class ApiError**:9 / api_error_handler:14 / _where:18 / validation_error_handler:23 / overflow_error_handler:33
 
-### `app/backend/gear.py` (52 lines)
+### `app/backend/gear.py` (54 lines)
 Loadout API codes -> in-game names (source: docs/reference/gear-table.json).
-- **class Gear**:9 / `WEAPONS`:14 / `ORDNANCES`:25 / `TACMODS`:35 / `NONE`:45 / lookup:47
+- **class Gear**:9 / `WEAPONS`:14 / `ORDNANCES`:25 / `TACMODS`:35 / `UNKNOWN`:47 / lookup:49
+
+### `app/backend/gear_from_kills.py` (130 lines)
+Weapons the recording left empty, filled in from the player's own kills (user, 2026-12-27).
+- `EXPERIMENTAL`:26 / `SOURCE`:27 / weapons_for:30 / _fill_change:46 / fill:52 / backfill:75
 
 ### `app/backend/gear_use.py` (84 lines)
 Gear use per player: how many times each weapon / ordnance / tac mod was picked, in how many games, and its share
@@ -234,7 +238,7 @@ The compiled replay reader (app/native, Rust; docs/Decisions.MD D70): the same s
 The server's own requests to other sites (the Nakama match list, Twitch, the league, Discord, VirusTotal), made
 - tls:24 / client:33 / _kept_client:37 / get:50
 
-### `app/backend/persist.py` (116 lines)
+### `app/backend/persist.py` (117 lines)
 MatchStats -> database rows. Callers commit, so a match is stored completely or not at all.
 - _iso:19 / _delete_rows:23 / delete_match:30 / _upsert_players:35 / _insert:51 / save_match:58
 
@@ -328,9 +332,9 @@ Echo VR replay parser. No database or web imports.
 ### `app/parser/errors.py` (17 lines)
 - **class ReplayError**:1 / **class UnsupportedReplay**:7 / **class CorruptReplay**:11 / **class IncompleteReplay**:15
 
-### `app/parser/frames.py` (213 lines)
+### `app/parser/frames.py` (224 lines)
 Raw line / JSON -> typed frame. Raises ValueError, KeyError or TypeError for a bad line.
-- `HEX_CODES`:16 / _gear_code:32 / gear_code:42 / `TIMESTAMP_FORMATS`:54 / `_TIMESTAMP`:58 / parse_timestamp:61 / split_line:78 / split_raw:89 / _float_user_id:109 / _vec:121 / _hand:126 / _player:132 / _team:159 / _payload:164 / _last_kill:177 / build_frame:183 / build_meta:202
+- `HEX_CODES`:16 / _gear_code:43 / gear_code:53 / `TIMESTAMP_FORMATS`:65 / `_TIMESTAMP`:69 / parse_timestamp:72 / split_line:89 / split_raw:100 / _float_user_id:120 / _vec:132 / _hand:137 / _player:143 / _team:170 / _payload:175 / _last_kill:188 / build_frame:194 / build_meta:213
 
 ### `app/parser/models.py` (72 lines)
 Typed frame data. Only fields confirmed in docs/ReplayData.MD; add new ones here and in frames.py.

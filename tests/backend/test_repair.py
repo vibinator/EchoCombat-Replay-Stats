@@ -1,5 +1,8 @@
 import io
+import json
 import zipfile
+import zlib
+from datetime import timedelta
 
 import pytest
 import replay_factory as rf
@@ -104,9 +107,12 @@ def test_repair_all_failed(tmp_path):
 # --- aggressive repair (D36b) ---------------------------------------------------------------------
 
 def noisy_lines(count=600, seed=1, **kw):
-    """Frames whose positions change every frame: compresses like a real replay (one 4 KB block = many frames)."""
+    """Frames whose positions change every frame: compresses like a real replay (one 4 KB block = many frames). The
+    session id comes from the seed, not from replay_factory's counter: where the damage of a test lands in the zip, and
+    what its junk bytes decode into, must not depend on which tests ran before."""
     import random
     rnd = random.Random(seed)
+    kw.setdefault("sessionid", f"00000000-0000-4000-8000-9{seed:011d}")
     frames = []
     for _ in range(count):
         blue, orange = rf.player(), rf.player(42, "Other", 1)
@@ -114,7 +120,7 @@ def noisy_lines(count=600, seed=1, **kw):
             p["head"] = dict(p["head"], position=[round(rnd.uniform(-50, 50), 3) for _ in range(3)])
             p["velocity"] = [round(rnd.uniform(-5, 5), 3) for _ in range(3)]
         frames.append(rf.frame(teams=[{"players": [blue]}, {"players": [orange]}, {}], **kw))
-    return rf.lines_from(frames)
+    return [f"{(rf.START + timedelta(seconds=i / 20)).strftime('%Y-%m-%d %H:%M:%S.%f')}\t{json.dumps(f)}" for i, f in enumerate(frames)]
 
 
 def entries(content):
@@ -170,6 +176,52 @@ def test_aggressive_never_guesses_past_damage_in_both_copies(tmp_path):
 def _write(path, content):
     path.write_bytes(content)
     return path
+
+
+def junk_without_a_line_end():
+    """(lines, zip, junk) where the junk, put in the middle of the frames, is decoded by zlib without an error into
+    text with no line end, and so is everything after it up to the stream's end: a line end is stored as a copy of
+    the one before, so once one is lost none comes back. About one block of random bytes in nine does this here; which
+    one depends on the zlib build, so it is looked for."""
+    import random
+    for seed in range(300):
+        lines = noisy_lines(seed=seed)
+        content = rf.zipped(lines)
+        _, d1, size = entries(content)[0]
+        junk = bytes(random.Random(seed).randrange(256) for _ in range(4096))
+        inflater = zlib.decompressobj(-15)
+        inflater.decompress(content[d1 : d1 + size // 2])
+        try:
+            text = inflater.decompress(junk + content[d1 + size // 2 + 4096 : d1 + size])
+        except zlib.error:
+            continue
+        if inflater.eof and b"\n" not in text and len(text) > 100_000:
+            return lines, content, junk
+    raise AssertionError("no such junk in 300 tries")
+
+
+def test_aggressive_is_not_fooled_by_junk_that_decodes_without_a_line_end(tmp_path):
+    lines, content, junk = junk_without_a_line_end()
+    (_, d1, size), (_, d2, _) = entries(content)
+    original = [f for f in open_replay(_write(tmp_path / "ok.echoreplay", content)).frames()]
+
+    def put(data, start):
+        return data[:start] + junk + data[start + len(junk) :]
+
+    # the same part lost in both copies (zero bytes in one, the junk in the other): the junk is not "the good copy"
+    both = _write(tmp_path / "both.echoreplay", put(damage(content, d1 + size // 2, 4096), d2 + size // 2))
+    # one copy only, with the junk in it: zlib reads on to the stream's end and reports nothing
+    single = rf.zipped(lines, extra_png=False)
+    (_, d, single_size), = entries(single)
+    assert single[d : d + single_size] == content[d1 : d1 + size]
+    one = _write(tmp_path / "one.echoreplay", put(single, d + size // 2))
+    for path in (both, one):
+        replay = open_replay(path, repair="aggressive")
+        got = [f for f in replay.frames()]
+        assert 2 <= len(got) < len(lines)
+        assert got == original[: len(got)]  # the frames before the junk, nothing after it
+        assert "frames after the damage lost" in replay.warnings[0], replay.warnings
+        assert "second copy" not in replay.warnings[0]
 
 
 def test_aggressive_keeps_only_the_replays_own_session(tmp_path):

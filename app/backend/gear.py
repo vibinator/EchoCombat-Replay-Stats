@@ -42,10 +42,12 @@ TACMODS = {
     "point": Gear("Neutron", cut=True),
 }
 
-NONE = Gear("None")
+# An empty code: the recording gives no name for the experimental gear in some matches (gear_from_kills.py). It was shown
+# as "None", which read as if the player had nothing equipped (user, 2026-12-27).
+UNKNOWN = Gear("Unknown (experimental)")
 
 def lookup(table: dict[str, Gear], code: str) -> Gear:
     if not code:
-        return NONE
+        return UNKNOWN
     code = gear_code(code)  # rows saved before the parser normalised hex symbols
     return table.get(code, Gear(code))

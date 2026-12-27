@@ -52,6 +52,8 @@ def open_db(db_path: Path, cache_mb: int = 0) -> tuple[Engine, sessionmaker]:
     _hide_top_speeds(engine)
     from .totals import setup
     setup(engine)
+    from .gear_from_kills import backfill  # after the totals' triggers: they note the months it changes
+    backfill(engine)
     from .restore_counted import restore  # here: it imports models, which import this module
     restore(engine, db_path.parent)
     from .counted_journal import sync

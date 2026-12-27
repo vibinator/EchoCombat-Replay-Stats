@@ -112,7 +112,7 @@ Index: `(status, source_mtime)` for newest-first claiming. Files removed from th
 |---|---|---|
 | match_id | INTEGER FK → matches ON DELETE CASCADE | PK part |
 | player_id | INTEGER FK → players | PK part |
-| weapon | TEXT NOT NULL | PK part; `""` allowed |
+| weapon | TEXT NOT NULL | PK part; `""` = not named by the recording; filled in from the player's kills where they agree (`gear_from_kills.py`, D74; the `loadout_change` event then has `weapon_from: "kills"`) |
 | tacmod | TEXT NOT NULL | PK part |
 | ordnance | TEXT NOT NULL | PK part |
 | frames | INTEGER NOT NULL | in-bounds frames using this combo |

@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from backend.gear import NONE, ORDNANCES, TACMODS, WEAPONS, lookup
+from backend.gear import ORDNANCES, TACMODS, UNKNOWN, WEAPONS, lookup
 
 REFERENCE = Path(__file__).resolve().parents[2] / "docs" / "reference" / "gear-table.json"
 
@@ -16,6 +16,6 @@ def test_matches_reference_table():
 
 def test_lookup():
     assert lookup(WEAPONS, "rifle") == ("Starburst", True)
-    assert lookup(TACMODS, "") is NONE
+    assert lookup(TACMODS, "") is UNKNOWN
     assert lookup(ORDNANCES, "new_thing").display_name == "new_thing"
     assert lookup(WEAPONS, "0x2fd69c8c5f615b9e").display_name == "Pulsar"

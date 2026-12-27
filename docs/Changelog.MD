@@ -18,6 +18,27 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.12.27.1 — 01:43
+
+- **Experimental weapons without a name are credited where the player's kills name them** (Schmoculus on Discord, 26 Dec: "I Use
+  All the Loadouts" misses loadouts, the match page says "None"). Some recordings leave the name of experimental gear empty. The
+  kill record still names the weapon, so the empty weapon is filled in when all of the player's kills made without a named weapon
+  in that match are with one weapon, and one of them was with the same ordnance and tac mod. It counts for the loadout and
+  weapon challenges, profiles, the leaderboard and the match page. Checked on matches that do name them: 97.8 % of the time
+  filled in is right. On the dev PC's archive (to 27 Nov): 361 matches changed.
+- **"Unknown (experimental)" instead of "None"** where the name is still missing: no such kill, or an empty ordnance or tac
+  mod. Those still do not count for challenges. Heatmaps and the replay viewer's player list still leave them out.
+- Matches before 4 November have no kill record and stay as they are.
+- Not yet: the replay viewer's player list and the heatmap by weapon read the position files, which have no weapon there, so a
+  weapon filled in this way shows as "–" in the viewer and has no heatmap layer.
+- The symbols of all 22 items are known to the replay reader (user's table), not just the 12 standard ones.
+- Checked end to end on a copy of the live database of 27 Dec (user: "full end to end testing on those symbols"): six test
+  recordings carrying all 22 symbols and ten real ones, through both readers, the import, the stored rows, the API and the pages.
+  840 empty weapon entries are filled in 424 matches (about 50 h). Of the 772 that the game's own equipment messages let us
+  check, all name a weapon the player did hold. Two tests now take the symbols from a recording to the match page.
+- **To do:** upload, wait for the build, Recreate. Nothing is read again: the stored matches are filled in at the first start (about
+  a second on the dev PC).
+
 ## 2026.12.20.3 — 00:50
 
 - **Position data (heatmaps, playback) takes 44 % less memory** (user, 20 Dec: where can memory use be improved). 3,987 matches:

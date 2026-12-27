@@ -84,6 +84,10 @@ The same match recorded in several files (D13): every copy has a match page, onl
 ### `tests/backend/test_gear.py` (2 tests)
 - test_matches_reference_table, test_lookup
 
+### `tests/backend/test_gear_from_kills.py` (6 tests)
+Weapons a recording left empty, named by the player's own kills (gear_from_kills.py; user, 2026-12-27).
+- test_every_item_has_its_symbol, test_every_symbol_reaches_the_website_by_name, test_a_weapon_named_by_the_kill_record_reaches_the_website, test_only_a_weapon_the_kills_agree_on, test_a_match_is_filled_when_it_is_saved, test_stored_matches_are_filled_at_start
+
 ### `tests/backend/test_gear_use.py` (2 tests)
 Gear use: times each weapon / ordnance / tac mod was picked (no shot counts exist in replays), games used, time share.
 - test_pick_rule, test_match_and_player_pages_show_gear_use
@@ -152,9 +156,9 @@ Discord-linked player profiles (user, 2026-11-02): the bot links, the linked per
 Discord-keyed profiles (user, 2026-11-05): the Discord id comes from the Nakama match list or is a recent replay player's id.
 - test_known_ids_and_bio_cleaning, test_my_profile_is_editable_only_by_the_logged_in_account, test_player_profile_shows_the_linked_account_without_the_discord_id
 
-### `tests/backend/test_public_api.py` (6 tests)
+### `tests/backend/test_public_api.py` (8 tests)
 The public player-stats API (/api/v1, user 2026-11-27): API keys from the admin console, profile stats only.
-- test_player_stats_with_a_key, test_no_key_wrong_key_revoked_key, test_limit_per_key, test_listed_as_json_without_a_key, test_hidden_win_loss_stays_hidden, test_console_commands_show_the_key_once
+- test_player_stats_with_a_key, test_builds_only_what_it_shares, test_answers_while_something_else_writes, test_no_key_wrong_key_revoked_key, test_limit_per_key, test_listed_as_json_without_a_key, test_hidden_win_loss_stays_hidden, test_console_commands_show_the_key_once
 
 ### `tests/backend/test_remote.py` (15 tests)
 Remote processing: another PC reads the replays (backend/remote.py, api/remote_worker.py, app/remote_worker.py).

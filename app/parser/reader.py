@@ -131,6 +131,7 @@ SESSION_IN_NAME = re.compile(r"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9
 HOLE = re.compile(rb"\x00{64,}")  # never in deflate data or frame text: a wiped disk block
 CHECK_CHUNK = 16 * 1024  # compressed bytes per step: on a decode error only this much output is lost
 LOOKAHEAD = 64 * 1024  # compressed bytes decoded past a patched range to tell which copy is right
+MAX_LINE_BYTES = 8 * 1024**2  # no frame is near this long: decoded text that goes on without a line end is junk
 DIFF_UNIT = 64  # granularity of the comparison of two copies
 
 
@@ -250,6 +251,9 @@ class _CheckedInflate:
     def _check(self, decoded: bytes) -> None:
         lines = (self.tail + decoded).split(b"\n")
         self.tail = lines.pop()
+        if len(self.tail) > MAX_LINE_BYTES:  # junk can decode without an error and without a line end, to the stream's end
+            self.dead = True
+            self.tail = b""
         good = []
         for line in lines:
             if line.strip() and not _is_frame(line):
@@ -266,11 +270,19 @@ class _CheckedInflate:
         self.out = []
         return taken
 
+    def ended_well(self) -> bool:
+        """The stream's own end was reached and the text before it is whole: nothing, or one last frame."""
+        return self.eof and not self.dead and (not self.tail.strip() or _is_frame(self.tail))
+
     def finish(self) -> bytes:
-        """Output still pending; the last line only if the stream really ended (a cut line is junk)."""
+        """Output still pending; the last line only if the stream really ended (a cut line is junk). A stream that ends
+        on text that is no frame was decoded from damaged data: that is damage too, though zlib found no error."""
         taken = self.take()
-        if self.eof and not self.dead and _is_frame(self.tail):
-            taken += self.tail
+        if self.eof and not self.dead:
+            if _is_frame(self.tail):
+                taken += self.tail
+            elif self.tail.strip():
+                self.dead = True
         return taken
 
 
@@ -284,6 +296,25 @@ def _read_one(body: bytes, stored: bool, label: str, notes: list[str]) -> Iterat
     yield state.finish()
     if state.dead:
         notes.append(f"{label}: damaged; frames after the damage lost")
+
+
+def _decodes(trial: _CheckedInflate, option: bytes, lookahead: bytes) -> bool:
+    """These bytes are the right ones: they decode, and a whole frame comes out after them. Decoding without an error
+    is not enough: junk can decode into text without one line end, and the right bytes after it then give none either
+    (a line end is stored as a copy of the one before), so the only good line would be the one that ended before the
+    junk. Where the bytes after the option cannot say (the stream ends, or the next difference is too near), it is
+    the end of the stream that has to be whole, or the old rule: no error and at least one good line."""
+    if not trial.feed(option):
+        return False
+    lines = trial.good_lines
+    alive = trial.feed(lookahead)
+    if trial.good_lines > lines:
+        return True
+    if not alive:
+        return False
+    if trial.eof:
+        return trial.ended_well()
+    return len(lookahead) < LOOKAHEAD and bool(trial.good_lines or not lookahead)
 
 
 def _read_two(a: bytes, b: bytes, stored: bool, label: str, notes: list[str]) -> Iterator[bytes]:
@@ -300,11 +331,13 @@ def _read_two(a: bytes, b: bytes, stored: bool, label: str, notes: list[str]) ->
         lookahead = a[end : min(next_start, end + LOOKAHEAD)]
         options = sorted((a[start:end], b[start:end]), key=lambda o: o.count(0))
         for option in options:
-            trial = state.copy()
-            if trial.feed(option) and trial.feed(lookahead) and (trial.good_lines or trial.eof or not lookahead):
+            if _decodes(state.copy(), option, lookahead):
                 break
-        else:
-            option = options[0]  # neither copy is intact here: read up to the damage
+        else:  # neither copy is intact here: the frames up to the damage, and nothing after it
+            state.feed(options[0])
+            state.dead = True
+            yield state.take()
+            break
         if option != a[start:end]:
             patched += end - start
         state.feed(option)

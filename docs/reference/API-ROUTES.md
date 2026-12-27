@@ -84,12 +84,12 @@ path is in middleware.WRITES / BOT. Console routes need auth.has_console; profil
 | GET | `/api/matches/thumbnails` | get_thumbnails | app/backend/api/matches.py:194 | Team heat over the minimap for a page of match cards, as PNG data URLs keyed by match id (matches without |
 | GET | `/api/matches/{match_id}` | get_match | app/backend/api/matches.py:262 |  |
 | GET | `/api/matches/{match_id}/events` | get_events | app/backend/api/matches.py:347 |  |
-| GET | `/api/matches/{match_id}/export` | export_match | app/backend/api/matches.py:501 |  |
-| GET | `/api/matches/{match_id}/heatmap` | get_match_heatmap | app/backend/api/matches.py:407 |  |
-| GET | `/api/matches/{match_id}/heatmap3d` | get_match_heatmap3d | app/backend/api/matches.py:444 |  |
-| GET | `/api/matches/{match_id}/playback` | get_playback | app/backend/api/matches.py:511 | Player positions at 2 Hz in minimap image space (u, v in 0..1; null = absent / off the image), |
-| GET | `/api/matches/{match_id}/playback3d` | get_playback3d | app/backend/api/matches.py:643 | Head positions (decimetres), facing (yaw 0-255, pitch degrees), team and hands (relative to the head, 2 cm ste |
-| GET | `/api/matches/{match_id}/timeline` | get_timeline | app/backend/api/matches.py:389 | Objective progress (2 Hz) + events, for the match timeline. |
+| GET | `/api/matches/{match_id}/export` | export_match | app/backend/api/matches.py:502 |  |
+| GET | `/api/matches/{match_id}/heatmap` | get_match_heatmap | app/backend/api/matches.py:408 |  |
+| GET | `/api/matches/{match_id}/heatmap3d` | get_match_heatmap3d | app/backend/api/matches.py:445 |  |
+| GET | `/api/matches/{match_id}/playback` | get_playback | app/backend/api/matches.py:512 | Player positions at 2 Hz in minimap image space (u, v in 0..1; null = absent / off the image), |
+| GET | `/api/matches/{match_id}/playback3d` | get_playback3d | app/backend/api/matches.py:644 | Head positions (decimetres), facing (yaw 0-255, pitch degrees), team and hands (relative to the head, 2 cm ste |
+| GET | `/api/matches/{match_id}/timeline` | get_timeline | app/backend/api/matches.py:390 | Objective progress (2 Hz) + events, for the match timeline. |
 | GET | `/api/overview` | overview | app/backend/api/overview.py:24 | Archive totals, today / this week, most-played map, top players this week, latest matches. |
 | GET | `/api/overview/activity` | activity | app/backend/api/overview.py:253 | Matches per period over the whole archive (recorder-local dates), split by map for the stacked chart. |
 | GET | `/api/overview/last-match` | last_match | app/backend/api/overview.py:176 | When the newest match ended, for the home page's "Last match" card: the overview is rebuilt at most every |
@@ -102,11 +102,11 @@ path is in middleware.WRITES / BOT. Console routes need auth.has_console; profil
 | GET | `/api/players/compare/{user_ids}` | compare_players | app/backend/api/players.py:195 | Profiles of 2-4 players side by side + head-to-head record of the first two. |
 | GET | `/api/players/{user_id}` | get_player | app/backend/api/players.py:228 |  |
 | GET | `/api/players/{user_id}/achievements` | player_achievements | app/backend/api/achievements.py:213 |  |
-| GET | `/api/players/{user_id}/bio` | player_bio | app/backend/api/players.py:530 | The player's bio and picture as everybody who is not logged in sees them (never `editable`): the same for ever |
-| GET | `/api/players/{user_id}/companions` | get_companions | app/backend/api/players.py:541 |  |
-| GET | `/api/players/{user_id}/heatmap` | get_player_heatmap | app/backend/api/players.py:412 |  |
-| GET | `/api/players/{user_id}/heatmap3d` | get_player_heatmap3d | app/backend/api/players.py:449 |  |
-| GET | `/api/players/{user_id}/trends` | get_trends | app/backend/api/players.py:462 |  |
+| GET | `/api/players/{user_id}/bio` | player_bio | app/backend/api/players.py:554 | The player's bio and picture as everybody who is not logged in sees them (never `editable`): the same for ever |
+| GET | `/api/players/{user_id}/companions` | get_companions | app/backend/api/players.py:565 |  |
+| GET | `/api/players/{user_id}/heatmap` | get_player_heatmap | app/backend/api/players.py:436 |  |
+| GET | `/api/players/{user_id}/heatmap3d` | get_player_heatmap3d | app/backend/api/players.py:473 |  |
+| GET | `/api/players/{user_id}/trends` | get_trends | app/backend/api/players.py:486 |  |
 | GET | `/api/profiles/discord/{discord_id}` | get_discord_profile | app/backend/api/profiles.py:199 |  |
 | POST | `/api/profiles/discord/{discord_id}` | edit_discord_profile | app/backend/api/profiles.py:210 | Only the bio and the avatar choice, only by that Discord account itself (logged in with Discord). |
 | GET | `/api/profiles/me` | my_profile | app/backend/api/profiles.py:121 | The logged-in visitor's own profile (from the Discord login only; nothing about anyone else is asked for). |

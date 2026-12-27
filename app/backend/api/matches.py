@@ -369,6 +369,7 @@ def _event_data(e: Event) -> dict | None:
     if data and e.type == "loadout_change":  # codes -> in-game names
         for key, table in (("weapon", WEAPONS), ("tacmod", TACMODS), ("ordnance", ORDNANCES)):
             data[key] = gear_lookup(table, data.get(key, "")).display_name
+        data.pop("weapon_from", None)  # gear_from_kills: for us, not part of the answer
     return data
 
 
