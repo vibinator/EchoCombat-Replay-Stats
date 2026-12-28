@@ -327,6 +327,8 @@ def _get_player(request: Request, user_id: str, period: str, map: str | None, v:
 HEATMAP_MODES = heatmaps.TRACK_MODES + ("deaths",)
 ALL_MATCHES = 5000  # "All" in the page's Matches list
 HEATMAP_STAMP = 1  # another number when a heatmap is worked out differently: every kept one is then built again
+TACMOD_NAMES_STAMP = 1  # another number when a tac mod is renamed (1: Neutron -> Circuit Breaker, 2026-12-28): the kept heatmaps
+# by tac mod and by loadout have the names in them; the others (the ones written ahead too) stay as they are
 
 
 _heatmap_stamps: dict[tuple, tuple] = {}  # (user id, map, period) -> (state of the archive, stamp)
@@ -357,10 +359,14 @@ def heatmap_stamp(app, user_id: str, map_: str, period: str) -> tuple:
     return stamp
 
 
+def _names_stamp(mode: str) -> tuple:
+    return (TACMOD_NAMES_STAMP,) if mode in ("tacmod", "loadout") else ()
+
+
 def _heatmap_job(request, user_id: str, map_: str, mode: str, period: str, last: int, cell: float) -> dict:
     return {"name": "player-heatmap", "params": (user_id, map_, mode, period, last, cell),
             "compute": lambda: _player_heatmap(request, user_id, map_, mode, period, last, cell),
-            "stamp": lambda: heatmap_stamp(request.app, user_id, map_, period), "daily": period != "all"}
+            "stamp": lambda: (*heatmap_stamp(request.app, user_id, map_, period), *_names_stamp(mode)), "daily": period != "all"}
 
 
 # 3D heatmaps that leave matches out because their 3D tracks are not there yet (an archive still being backfilled):
@@ -379,7 +385,7 @@ def _heatmap3d_job(request, user_id: str, map_: str, mode: str, period: str, las
 
     def stamp() -> tuple:
         day = datetime.now().date().isoformat() if params in _partial_3d else None
-        return (*heatmap_stamp(request.app, user_id, map_, period), day)
+        return (*heatmap_stamp(request.app, user_id, map_, period), day, *_names_stamp(mode))
 
     return {"name": "player-heatmap3d", "params": params, "compute": compute, "stamp": stamp, "daily": period != "all"}
 

@@ -3,8 +3,8 @@ release time. Never edit by hand: `python app/bump_version.py` sets both and add
 VERSION (full) tags the Docker image, GitHub commits and changelog entries; people see the short form (user,
 2026-11-01): "Beta v26.11.1-7" in the website footer, /api/health and the admin console."""
 
-VERSION = "2026.12.27.2"
-RELEASED = "2026-12-27T07:22"  # local time of the release
+VERSION = "2026.12.28.1"
+RELEASED = "2026-12-28T14:00"  # local time of the release
 
 
 def short(version: str) -> str:

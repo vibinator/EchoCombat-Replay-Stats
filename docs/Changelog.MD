@@ -18,6 +18,17 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.12.28.1 — 14:00
+
+- **The tac mod Neutron is now called Circuit Breaker** (user, 28 Dec; `point` in the replays): everywhere the site names
+  gear, and in the challenges ("Circuit Breaker Veteran", "Play games using only Circuit Breaker ..."). Its two
+  other challenges are renamed too (user): Neutron Star -> **Tripped the Breaker** (only Circuit Breaker in 24 hours),
+  Neutron Flux -> **Blackout Week** (in 7 days); targets and medals stay. The icon is the same (its files are still
+  `neutron*.png`).
+- Player heatmaps by tac mod and by loadout that were kept on disk have the old name in them: each is built again when it
+  is next opened (`TACMOD_NAMES_STAMP`). The other heatmaps are kept. The challenge results are worked out again once
+  after the update, as after any change to the gear table.
+
 ## 2026.12.27.2 — 07:22
 
 - **Empty weapons, ordnances and tac mods get their names from the game's equipment messages** (user, 27 Dec: "sure, 1,2,3,4";

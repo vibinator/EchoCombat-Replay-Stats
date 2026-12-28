@@ -27,7 +27,8 @@ MEDAL_LEVELS = (5, 10, 25, 50, 75)  # replaced by TUNED_LEVELS[126] = 25 / 75 / 
 MAPS = ("dyson", "combustion", "fission", "surge")
 UNRELEASED_WEAPONS = [("rifle", "Starburst"), ("magnum", "Protostar"), ("smg", "Quark"), ("chain", "Blazar")]
 # Badge art for the gear released 2026-10-30 (made from the loadout icons in public/icons; Dot Field from the user's
-# art, 2026-11-20, like Overcharge, Attack Drone, Umbral Veil and Neutron; the sources are in images/, buff.png is Overcharge).
+# art, 2026-11-20, like Overcharge, Attack Drone, Umbral Veil and Circuit Breaker; the sources are in images/, buff.png is Overcharge).
+# Circuit Breaker (`point`) was called Neutron until 2026-12-28 (user): its art files keep that name.
 GEAR_ICONS = {"rifle": "starburst", "magnum": "protostar", "smg": "quark", "chain": "blazar", "loc": "translocator", "dot": "dot_field",
               "buff": "overcharge", "drone": "attack_drone", "smoke": "umbral_veil", "point": "neutron"}
 # Gear given its challenges on 2026-11-20 (user): (slot, code, name tag, "only X" in a day name, "only X" in 7 days name).
@@ -35,7 +36,7 @@ GEAR_ICONS = {"rifle": "starburst", "magnum": "protostar", "smg": "quark", "chai
 # Test Drive ids 179-197 and the 240 released loadouts stay as they were.
 LATE_GEAR = (("ordnance", "drone", "Ordnance", "Attack Drone Ace", "Attack Drone Swarm"),
              ("tacmod", "smoke", "Tac Mod", "Behind the Umbral Veil", "Shrouded in the Umbral Veil"),
-             ("tacmod", "point", "Tac Mod", "Neutron Star", "Neutron Flux"))
+             ("tacmod", "point", "Tac Mod", "Tripped the Breaker", "Blackout Week"))
 
 ONLY_SHARE = 0.90  # "use only X": X is at least 90 % of the game's loadout time (was 95; user, 2026-11-04: room for mistakes)
 USED_SHARE = 0.10  # below 10 % of the game does not count as "used" (was 5 %, the old loadoutCutoff; user, 2026-11-04)
@@ -478,9 +479,9 @@ TUNED_LEVELS: dict[int, tuple[float, ...]] = {
     269: (20, 40, 60, 100, 200),  # Umbral Veil Veteran
     270: (2, 4, 6, 8, 10),  # Behind the Umbral Veil
     271: (5, 8, 10, 15, 20),  # Shrouded in the Umbral Veil
-    273: (20, 40, 60, 100, 200),  # Neutron Veteran
-    274: (2, 4, 6, 8, 10),  # Neutron Star
-    275: (5, 8, 10, 15, 20),  # Neutron Flux
+    273: (20, 40, 60, 100, 200),  # Circuit Breaker Veteran
+    274: (2, 4, 6, 8, 10),  # Tripped the Breaker
+    275: (5, 8, 10, 15, 20),  # Blackout Week
     142: (50, 55, 60, 67.5, 75),  # Statue (2026-11-11, user: eased and rounded after the play-area bounds, spawn points and death rules were corrected (stats version 16), which made it harder; was 54/61/67/73/80)  # loosened 2026-11-11 (user): steps of at least 8 % of the crown, the lower medals eased; was 50/55/60/70/75
     143: (70, 72, 75, 80, 87.5),  # crown 87.5 (user, 2026-11-28), was 85 (evenly spaced, 17 %); slightly easier (user, 2026-11-28): 70 / 75 / 80 / 88 = 68 / 48 / 27 / 10 %, was 75 / 80 / 85 / 90; Lone Echo at 10 m (user, 2026-11-28: 3.5 m was too close, "10 meters, but a lower percentage"): 75 / 80 / 85 / 90 = 48 / 27 / 17 / 8 % of the 130 regulars in the 1,657 local recent replays, 4+ min 3v3 games (the same pass at 3.5 m gave 51 / 21 / 11 / 8 % on the old targets); was (95, 96, 98, 99, 99.5) at 3.5 m (2026-11-26, user: harder, 95 / 98 / 99 / 99.5 = 53 / 24 / 13 / 9 % of the 219 regulars in the local stats-version-20 matches, 4+ min 3v3 games; 93 / 97 / 98 / 99 was 72 / 35 / 24 / 13 %) (2026-11-11, user: eased and rounded after the play-area bounds, spawn points and death rules were corrected (stats version 16), which made it harder; was 94.6/96.4/98.2/99.1/100)
     48: (2.6, 2.8, 3.0, 3.3, 3.65),  # above Cyberkinetic Enhancements at every medal (user, 2026-11-28: 7 days harder than all time): 75 / 50 / 22 / 5.3 % of the 95 regulars, was 2.25 / 2.75 / 3.25 / 3.65 = 90 / 65 / 27 / 5.3 %; The Wings of RAD_Wyvern (2026-11-11, user: crown for about 7.5 % of regulars after the death and bounds corrections; was 2.75/3/3.25/3.5/3.75)  # loosened 2026-11-11 (user): steps of at least 8 % of the crown, the lower medals eased; was 2.75/3/3.25/3.5/3.65

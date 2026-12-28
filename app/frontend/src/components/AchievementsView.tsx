@@ -160,7 +160,7 @@ function packGroups(groups: [string, AnyBadge[]][]): { title: string; items: Any
 
 const WEAPONS = ["pulsar", "nova", "comet", "meteor", "blazar", "protostar", "quark", "starburst"];
 const ORDNANCES = ["detonator", "stun field", "arc mine", "instant repair", "attack drone", "dot field", "translocator"];
-const TAC_MODS = ["repair matrix", "threat scanner", "energy barrier", "phase shift", "overcharge", "neutron", "umbral veil"];
+const TAC_MODS = ["repair matrix", "threat scanner", "energy barrier", "phase shift", "overcharge", "circuit breaker", "umbral veil"];
 const MAPS = ["dyson", "combustion", "fission", "surge"];
 /** Topic boxes inside a tab, in this order (user, 2026-11-26: weapons, ordnances, tac mods, Payload, Capture Point ...). */
 const TOPICS = ["Profile", "George League", "Weapons", "Ordnances", "Tac mods", "Loadouts", "Payload", "Capture Point", "Maps", "Movement", "Positioning", "Survival", "Emotes", "Wins", "Activity", "Award cards", "Combat", "Other"];

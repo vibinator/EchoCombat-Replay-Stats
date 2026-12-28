@@ -39,7 +39,7 @@ TACMODS = {
     "wraith": Gear("Phase Shift"),
     "buff": Gear("Overcharge", cut=True),
     "smoke": Gear("Umbral Veil", cut=True),
-    "point": Gear("Neutron", cut=True),
+    "point": Gear("Circuit Breaker", cut=True),  # called Neutron until 2026-12-28 (user)
 }
 
 # An empty code: the recording gives no name for the experimental gear in some matches (gear_from_kills.py). It was shown

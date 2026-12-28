@@ -17,5 +17,6 @@ def test_matches_reference_table():
 def test_lookup():
     assert lookup(WEAPONS, "rifle") == ("Starburst", True)
     assert lookup(TACMODS, "") is UNKNOWN
+    assert lookup(TACMODS, "point") == ("Circuit Breaker", True)  # called Neutron until 2026-12-28 (user)
     assert lookup(ORDNANCES, "new_thing").display_name == "new_thing"
     assert lookup(WEAPONS, "0x2fd69c8c5f615b9e").display_name == "Pulsar"
