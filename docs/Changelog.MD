@@ -18,6 +18,14 @@ Working record of what changed in each release, newest first.
 
 ---
 
+## 2026.12.28.2 — 14:15
+
+- **The challenge Blackout Week is now called Short Circuit** (user, 28 Dec): only Circuit Breaker in 7 days (Neutron Flux
+  until 2026.12.28.1). Targets and medals stay.
+- **Every challenge result is worked out again** after this update (user, 28 Dec): the saved ones belong to the previous
+  challenge code (`_signature`), so none is reused. The ranking starts by itself when the server starts; a player's own page
+  can show the previous results once, on the first visit, while the new ones are made.
+
 ## 2026.12.28.1 — 14:00
 
 - **The tac mod Neutron is now called Circuit Breaker** (user, 28 Dec; `point` in the replays): everywhere the site names
